@@ -1,0 +1,96 @@
+// Control API and live stream for the panel (local only). Merges what the Personal Agents do
+// (their calls, from the runner) with what the Company records (audit events).
+import { readFile } from "node:fs/promises";
+import Fastify, { type FastifyInstance } from "fastify";
+import type { AppConfig } from "../shared/config.ts";
+import type { ScenarioRunner } from "./runner.ts";
+
+type StreamItem = { kind: "call"; scenario: string; call: unknown } | { kind: "audit"; event: unknown } | { kind: "scenario"; id: string; status: string };
+
+const PANEL_DIR = new URL("../panel/", import.meta.url);
+const STATIC: Record<string, string> = { "index.html": "text/html; charset=utf-8", "panel.js": "text/javascript; charset=utf-8", "panel.css": "text/css; charset=utf-8" };
+
+export function buildControl(opts: { config: AppConfig; runner: ScenarioRunner; adminToken: string; scenarioIds: string[] }): FastifyInstance {
+    const { config, runner, adminToken } = opts;
+    const app = Fastify();
+    const clients = new Set<(item: StreamItem) => void>();
+    const broadcast = (item: StreamItem) => clients.forEach((send) => send(item));
+    runner.onCall = (scenario, call) => broadcast({ kind: "call", scenario, call });
+
+    // Relays the audit collector's stream to the panel.
+    async function followAudit(): Promise<void> {
+        for (;;) {
+            try {
+                const res = await fetch(`${config.internal.services.audit}/stream`, { headers: { "x-admin-token": adminToken } });
+                const reader = res.body!.getReader();
+                const decoder = new TextDecoder();
+                let buf = "";
+                for (;;) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    buf += decoder.decode(value, { stream: true });
+                    let i: number;
+                    while ((i = buf.indexOf("\n\n")) >= 0) {
+                        const chunk = buf.slice(0, i);
+                        buf = buf.slice(i + 2);
+                        const data = chunk.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trim()).join("");
+                        if (data) broadcast({ kind: "audit", event: JSON.parse(data) });
+                    }
+                }
+            } catch {
+                // collector restarting: try again
+            }
+            await new Promise((r) => setTimeout(r, 1000));
+        }
+    }
+    void followAudit();
+
+    app.get("/", async (_req, reply) => reply.redirect("/index.html"));
+    app.get("/:file", async (req, reply) => {
+        const file = (req.params as { file: string }).file;
+        const type = STATIC[file];
+        if (!type) return reply.code(404).send();
+        return reply.type(type).header("cache-control", "no-store").send(await readFile(new URL(file, PANEL_DIR)));
+    });
+
+    app.get("/api/config", async () => ({
+        brands: config.brandsResolved.map((b) => ({ id: b.id, name: b.name, domain: b.domain })),
+        issuer: config.issuer,
+        scopes: Object.keys(config.scopes),
+        services: Object.keys(config.internal.services).filter((s) => s !== "login-admin" && s !== "audit"),
+    }));
+    app.get("/api/scenarios", async () => runner.list());
+    app.get("/api/scenarios/:id", async (req, reply) => runner.results.get((req.params as { id: string }).id) ?? reply.code(404).send({ error: "not_run" }));
+    app.post("/api/reset", async () => {
+        await runner.reset();
+        broadcast({ kind: "scenario", id: "*", status: "reset" });
+        return { reset: true };
+    });
+    app.post("/api/scenarios/:id/run", async (req, reply) => {
+        const id = (req.params as { id: string }).id;
+        if (!opts.scenarioIds.includes(id)) return reply.code(404).send({ error: "unknown_scenario" });
+        broadcast({ kind: "scenario", id, status: "running" });
+        const result = await runner.run(id);
+        broadcast({ kind: "scenario", id, status: result.status });
+        return result;
+    });
+    app.get("/api/audit", async (req) => {
+        const q = new URLSearchParams(req.query as Record<string, string>);
+        const res = await fetch(`${config.internal.services.audit}/events?${q}`, { headers: { "x-admin-token": adminToken } });
+        return res.json();
+    });
+
+    app.get("/api/stream", (req, reply) => {
+        reply.hijack();
+        const res = reply.raw;
+        res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
+        const send = (item: StreamItem) => res.write(`data: ${JSON.stringify(item)}\n\n`);
+        clients.add(send);
+        const beat = setInterval(() => res.write(": ping\n\n"), 15000);
+        req.raw.on("close", () => {
+            clearInterval(beat);
+            clients.delete(send);
+        });
+    });
+    return app;
+}

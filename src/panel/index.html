@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurora · Personal Agent Protocol</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Aurora Retail Group · Personal Agent Protocol</h1>
+    <p class="sub">Un assistente AI lavora con il negozio per conto di Marta: cosa può fare, con quali permessi, e come il negozio resta in controllo.</p>
+  </div>
+  <div class="legend" aria-label="Legenda dei colori dei campi">
+    <span class="k o-poppy">Poppy</span><span class="k o-std">standard (OAuth, HTTP, MCP)</span><span class="k o-company">scelto da Aurora</span>
+  </div>
+</header>
+<main>
+  <section id="left" aria-label="Scenari">
+    <h2>Scenari</h2>
+    <ol id="scenarios"></ol>
+    <div class="actions">
+      <button id="reset" type="button">Reset ambiente</button>
+      <label class="toggle"><input type="checkbox" id="compare"> Confronto "senza Poppy" (stima)</label>
+    </div>
+    <div id="steps" aria-live="polite"></div>
+  </section>
+  <section id="center" aria-label="Diagramma di sequenza">
+    <h2>Chi chiama chi <span id="running" class="muted"></span></h2>
+    <div id="diagram"><p class="muted">Esegui uno scenario: le chiamate compaiono qui in tempo reale.</p></div>
+    <div id="comparison" hidden></div>
+  </section>
+  <section id="right" aria-label="Ispettore">
+    <h2>Ispettore</h2>
+    <div id="inspector"><p class="muted">Seleziona una freccia del diagramma.</p></div>
+  </section>
+  <section id="bottom" aria-label="Audit">
+    <h2>Audit per servizio</h2>
+    <div class="filters">
+      <label>Session (sid) <input id="sid" placeholder="tutte" size="28"></label>
+      <label>Componente <select id="component"><option value="">tutti</option></select></label>
+      <button id="clear-filter" type="button">Tutte</button>
+    </div>
+    <div class="table-wrap"><table id="audit"><thead><tr><th>Ora</th><th>Componente</th><th>Azione</th><th>Esito</th><th>sid</th><th>Personal Agent</th><th>Scope</th><th>Dettaglio</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+<script src="panel.js"></script>
+</body>
+</html>

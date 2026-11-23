@@ -1,0 +1,180 @@
+{
+  "protocolVersion": "1.0",
+  "group": {
+    "name": "Aurora Retail Group",
+    "issuerHost": "login.aurora-group.localhost",
+    "defaultAudience": "urn:aurora-group:api"
+  },
+  "brands": [
+    {
+      "id": "aurora-outdoor",
+      "host": "aurora-outdoor.localhost",
+      "name": "Aurora Outdoor",
+      "interfaces": [
+        "openapi",
+        "mcp",
+        "tasks",
+        "conversations",
+        "web"
+      ],
+      "description": "Abbigliamento e attrezzatura outdoor"
+    },
+    {
+      "id": "aurora-home",
+      "host": "aurora-home.localhost",
+      "name": "Aurora Home",
+      "interfaces": [
+        "openapi",
+        "mcp",
+        "tasks",
+        "conversations",
+        "web"
+      ],
+      "description": "Casa e arredo"
+    }
+  ],
+  "scopes": {
+    "orders:read": {
+      "description": "Vedere i tuoi ordini e i resi. Serve per seguire un ordine o trovarne uno da rendere",
+      "hints": {
+        "changes": "none",
+        "personal_data": true
+      }
+    },
+    "returns:create": {
+      "description": "Aprire resi e cambi, con rimborso sul metodo di pagamento originale. Serve per rendere un articolo",
+      "hints": {
+        "changes": "irreversible",
+        "personal_data": true
+      }
+    },
+    "addresses:write": {
+      "description": "Vedere e modificare gli indirizzi di spedizione salvati. Non serve per inserire un indirizzo al checkout",
+      "hints": {
+        "changes": "reversible",
+        "personal_data": true
+      }
+    },
+    "loyalty:read": {
+      "description": "Vedere il saldo punti fedeltà. Non serve per fare acquisti",
+      "hints": {
+        "changes": "none",
+        "personal_data": true
+      }
+    },
+    "poppy:browser-sign-in": {
+      "description": "Usare il sito con l'accesso che approvi, senza altri permessi"
+    }
+  },
+  "session": {
+    "iatWindowSeconds": 60,
+    "maxDelegationSeconds": 86400,
+    "sessionIdleSeconds": 7200,
+    "endedSessionMemorySeconds": 86400
+  },
+  "tokens": {
+    "accessTokenSeconds": 600,
+    "refreshTokenSeconds": 1209600,
+    "introspectionCacheSeconds": 0
+  },
+  "rateLimit": {
+    "windowSeconds": 60,
+    "maxRequestsPerClient": 600,
+    "maxNewSessionsPerClient": 120
+  },
+  "fetch": {
+    "timeoutMs": 3000,
+    "maxBytes": 65536,
+    "cacheMinSeconds": 30,
+    "cacheMaxSeconds": 3600
+  },
+  "clients": {
+    "blocked": []
+  },
+  "internal": {
+    "tokenSeconds": 30,
+    "services": {
+      "catalog": "http://catalog:3000",
+      "inventory": "http://inventory:3000",
+      "orders": "http://orders:3000",
+      "returns": "http://returns:3000",
+      "payments": "http://payments:3000",
+      "loyalty": "http://loyalty:3000",
+      "shipping": "http://shipping:3000",
+      "contact-center": "http://contact-center:3000",
+      "audit": "http://audit:3000",
+      "login-admin": "http://login:3001"
+    },
+    "gatewayJwks": {
+      "gateway-aurora-outdoor": "http://gateway-outdoor:3001/internal/jwks",
+      "gateway-aurora-home": "http://gateway-home:3001/internal/jwks"
+    },
+    "requestTimeoutMs": 2000
+  },
+  "tasks": {
+    "excluded": [
+      {
+        "task": "Pagare con una gift card",
+        "alternative": {
+          "instructions": "Le gift card si usano solo alla cassa del sito o in negozio.",
+          "references": [
+            {
+              "type": "web",
+              "path": "/gift-card"
+            }
+          ]
+        }
+      },
+      {
+        "task": "Chiudere l'account"
+      }
+    ],
+    "feedback": true
+  },
+  "agents": [
+    {
+      "id": "demo-agent",
+      "host": "demo-agent.localhost",
+      "name": "Demo Agent",
+      "delegationSeconds": 3600
+    },
+    {
+      "id": "agent-b",
+      "host": "agent-b.localhost",
+      "name": "Agente B",
+      "delegationSeconds": 3600
+    }
+  ],
+  "imitators": [
+    {
+      "host": "aurora-outdoor-copia.localhost",
+      "kind": "copy",
+      "of": "aurora-outdoor"
+    },
+    {
+      "host": "aurora-outdoor-saldi.localhost",
+      "kind": "claims-issuer",
+      "of": "aurora-outdoor"
+    }
+  ],
+  "faults": {
+    "payments": {
+      "responseDelayMs": 3000
+    }
+  },
+  "contactCenter": {
+    "operators": [
+      {
+        "id": "op_giulia",
+        "name": "Giulia"
+      }
+    ],
+    "joinAfterMs": 1500,
+    "available": true
+  },
+  "orchestration": {
+    "refundAttempts": 3,
+    "retryBackoffMs": 200,
+    "idempotencyKeySeconds": 86400
+  }
+}

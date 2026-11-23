@@ -1,0 +1,8 @@
+node_modules
+vendor
+.poppy
+.local
+.git
+test
+docs
+plan

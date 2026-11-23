@@ -1,0 +1,20 @@
+{
+  "locations": [
+    { "id": "MAG-VR", "name": "Magazzino centrale Verona", "type": "warehouse" },
+    { "id": "NEG-MI", "name": "Negozio Milano Brera", "type": "store" },
+    { "id": "NEG-TO", "name": "Negozio Torino Centro", "type": "store" }
+  ],
+  "stock": [
+    { "sku": "OUT-JKT-STORM", "size": "M", "location": "MAG-VR", "quantity": 12 },
+    { "sku": "OUT-JKT-STORM", "size": "M", "location": "NEG-MI", "quantity": 1 },
+    { "sku": "OUT-JKT-STORM", "size": "M", "location": "NEG-TO", "quantity": 0 },
+    { "sku": "OUT-JKT-STORM", "size": "L", "location": "MAG-VR", "quantity": 4 },
+    { "sku": "OUT-JKT-STORM-INS", "size": "M", "location": "MAG-VR", "quantity": 3 },
+    { "sku": "OUT-JKT-STORM-INS", "size": "M", "location": "NEG-MI", "quantity": 2 },
+    { "sku": "OUT-JKT-STORM-INS", "size": "L", "location": "NEG-TO", "quantity": 1 },
+    { "sku": "OUT-BOOT-RIDGE", "size": "42", "location": "MAG-VR", "quantity": 7 },
+    { "sku": "OUT-PACK-30", "size": "U", "location": "MAG-VR", "quantity": 20 },
+    { "sku": "HOME-LAMP-LUNA", "size": "U", "location": "MAG-VR", "quantity": 9 },
+    { "sku": "HOME-THROW-LANA", "size": "U", "location": "NEG-MI", "quantity": 5 }
+  ]
+}

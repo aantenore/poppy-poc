@@ -1,0 +1,42 @@
+# Edge: TLS with Caddy's internal CA and routing by host. Every protocol URL is HTTPS (spec 3).
+{
+	skip_install_trust
+	local_certs
+	auto_https disable_redirects
+	https_port {$EDGE_PORT:443}
+}
+
+login.aurora-group.localhost {
+	reverse_proxy login:3000
+}
+
+aurora-outdoor.localhost {
+	reverse_proxy gateway-outdoor:3000
+}
+
+aurora-home.localhost {
+	reverse_proxy gateway-home:3000
+}
+
+# Static hosting for the validator's test Personal Agent: only its two public documents.
+pa-validator.localhost {
+	root * /srv/pa-validator
+	@public path /agent.json /jwks.json
+	handle @public {
+		header Cache-Control "max-age=60"
+		file_server
+	}
+	handle {
+		respond 404
+	}
+}
+
+# Personal Agents of the demo: client metadata documents and key sets (spec 4.1).
+demo-agent.localhost, agent-b.localhost {
+	reverse_proxy agents:3000
+}
+
+# Lookalike domains for scenario S1.
+aurora-outdoor-copia.localhost, aurora-outdoor-saldi.localhost {
+	reverse_proxy imitator:3000
+}

@@ -1,0 +1,141 @@
+// Loads the group configuration (config/aurora.json) and applies environment overrides.
+// Every host, port, scope, lifetime and limit used by the services comes from here.
+import { readFileSync } from "node:fs";
+import { z } from "zod";
+
+const ScopeHints = z.object({
+    changes: z.enum(["none", "reversible", "irreversible"]),
+    personal_data: z.boolean(),
+});
+
+const Interface = z.enum(["openapi", "mcp", "conversations", "web", "tasks"]);
+
+const ConfigFile = z.object({
+    protocolVersion: z.string().regex(/^\d+\.\d+$/),
+    group: z.object({
+        name: z.string(),
+        issuerHost: z.string(),
+        defaultAudience: z.string(),
+    }),
+    brands: z
+        .array(
+            z.object({
+                id: z.string(),
+                host: z.string(),
+                name: z.string(),
+                interfaces: z.array(Interface),
+                description: z.string(),
+            }),
+        )
+        .min(1),
+    scopes: z.record(z.string(), z.object({ description: z.string(), hints: ScopeHints.optional() })),
+    session: z.object({
+        iatWindowSeconds: z.number().int().positive(),
+        maxDelegationSeconds: z.number().int().positive().max(86400),
+        sessionIdleSeconds: z.number().int().positive(),
+        endedSessionMemorySeconds: z.number().int().positive(),
+    }),
+    tokens: z.object({
+        accessTokenSeconds: z.number().int().positive(),
+        refreshTokenSeconds: z.number().int().positive(),
+        introspectionCacheSeconds: z.number().int().nonnegative(),
+    }),
+    rateLimit: z.object({
+        windowSeconds: z.number().int().positive(),
+        maxRequestsPerClient: z.number().int().positive(),
+        maxNewSessionsPerClient: z.number().int().positive(),
+    }),
+    fetch: z.object({
+        timeoutMs: z.number().int().positive(),
+        maxBytes: z.number().int().positive(),
+        cacheMinSeconds: z.number().int().nonnegative(),
+        cacheMaxSeconds: z.number().int().positive(),
+    }),
+    clients: z.object({ blocked: z.array(z.string()) }),
+    internal: z.object({
+        tokenSeconds: z.number().int().positive(),
+        services: z.record(z.string(), z.string()),
+        gatewayJwks: z.record(z.string(), z.string()),
+        requestTimeoutMs: z.number().int().positive(),
+    }),
+    tasks: z.object({
+        excluded: z.array(
+            z.object({
+                task: z.string(),
+                alternative: z
+                    .object({
+                        instructions: z.string().optional(),
+                        references: z
+                            .array(
+                                z.union([
+                                    z.object({ type: z.literal("web"), path: z.string() }),
+                                    z.object({ type: z.literal("openapi"), operation_id: z.string() }),
+                                    z.object({ type: z.literal("mcp"), tool: z.string() }),
+                                ]),
+                            )
+                            .optional(),
+                    })
+                    .optional(),
+            }),
+        ),
+        feedback: z.boolean(),
+    }),
+    agents: z.array(z.object({ id: z.string(), host: z.string(), name: z.string(), delegationSeconds: z.number().int().positive().max(86400) })),
+    orchestration: z.object({
+        refundAttempts: z.number().int().positive(),
+        retryBackoffMs: z.number().int().nonnegative(),
+        idempotencyKeySeconds: z.number().int().positive(),
+    }),
+    faults: z.object({ payments: z.object({ responseDelayMs: z.number().int().nonnegative() }) }),
+    contactCenter: z.object({
+        operators: z.array(z.object({ id: z.string(), name: z.string() })),
+        joinAfterMs: z.number().int().nonnegative(),
+        available: z.boolean(),
+    }),
+    imitators: z.array(z.object({ host: z.string(), kind: z.enum(["copy", "claims-issuer"]), of: z.string() })),
+});
+
+export type ConfigFile = z.infer<typeof ConfigFile>;
+export type Brand = ConfigFile["brands"][number] & { origin: string; domain: string };
+
+export type AppConfig = ConfigFile & {
+    edgePort: number;
+    issuer: string;
+    brandsResolved: Brand[];
+    // Host patterns ("*.localhost") the services may reach on loopback or private addresses.
+    // Spec section 3 allows this only when configured on purpose.
+    allowPrivateHosts: string[];
+};
+
+// `host[:port]`, with the port only when it isn't 443 (spec 3.1).
+export function hostWithPort(host: string, port: number): string {
+    return port === 443 ? host.toLowerCase() : `${host.toLowerCase()}:${port}`;
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+    const path = env.CONFIG_PATH ?? new URL("../../config/aurora.json", import.meta.url).pathname;
+    const file = ConfigFile.parse(JSON.parse(readFileSync(path, "utf8")));
+    const edgePort = Number(env.EDGE_PORT ?? 443);
+    if (!Number.isInteger(edgePort) || edgePort <= 0) throw new Error("EDGE_PORT must be a port number");
+    const issuer = `https://${hostWithPort(file.group.issuerHost, edgePort)}`;
+    const brandsResolved = file.brands.map((b) => {
+        const domain = hostWithPort(b.host, edgePort);
+        return { ...b, domain, origin: `https://${domain}` };
+    });
+    // Internal URLs can be overridden per service, e.g. SERVICE_URL_CATALOG=http://localhost:4001.
+    for (const name of Object.keys(file.internal.services)) {
+        const override = env[`SERVICE_URL_${name.toUpperCase().replace(/-/g, "_")}`];
+        if (override) file.internal.services[name] = override;
+    }
+    const allowPrivateHosts = (env.ALLOW_PRIVATE_HOSTS ?? "")
+        .split(",")
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+    return { ...file, edgePort, issuer, brandsResolved, allowPrivateHosts };
+}
+
+export function brandById(config: AppConfig, id: string): Brand {
+    const brand = config.brandsResolved.find((b) => b.id === id);
+    if (!brand) throw new Error(`Unknown brand "${id}"`);
+    return brand;
+}

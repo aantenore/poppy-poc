@@ -1,0 +1,145 @@
+name: aurora-poppy
+
+x-node: &node
+  build: .
+  image: aurora-poppy-node:local
+  env_file: .local/secrets.env
+  environment: &node-env
+    EDGE_PORT: ${EDGE_PORT:-443}
+    ALLOW_PRIVATE_HOSTS: ${ALLOW_PRIVATE_HOSTS:-*.localhost}
+    NODE_EXTRA_CA_CERTS: /ca/root.crt
+    LOG_LEVEL: ${LOG_LEVEL:-info}
+  volumes:
+    - ca:/ca:ro
+  depends_on:
+    edge:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  edge:
+    image: caddy:2.10-alpine
+    environment:
+      EDGE_PORT: ${EDGE_PORT:-443}
+    ports:
+      - "${EDGE_PORT:-443}:${EDGE_PORT:-443}"
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - ca:/ca
+      - ./.local/pa-validator:/srv/pa-validator:ro
+    # Publishes the internal root certificate so the Node services can trust it.
+    healthcheck:
+      test: ["CMD-SHELL", "cp /data/caddy/pki/authorities/local/root.crt /ca/root.crt && chmod 644 /ca/root.crt"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    networks:
+      default:
+        aliases:
+          - login.aurora-group.localhost
+          - aurora-outdoor.localhost
+          - aurora-home.localhost
+          - pa-validator.localhost
+          - demo-agent.localhost
+          - agent-b.localhost
+          - aurora-outdoor-copia.localhost
+          - aurora-outdoor-saldi.localhost
+
+  login:
+    <<: *node
+    command: ["node", "src/login/main.ts"]
+    environment:
+      <<: *node-env
+      DEBUG_INTERACTIONS: ${DEBUG_INTERACTIONS:-}
+
+  gateway-outdoor:
+    <<: *node
+    command: ["node", "src/gateway/main.ts"]
+    environment:
+      <<: *node-env
+      BRAND_ID: aurora-outdoor
+
+  gateway-home:
+    <<: *node
+    command: ["node", "src/gateway/main.ts"]
+    environment:
+      <<: *node-env
+      BRAND_ID: aurora-home
+
+  catalog:
+    <<: *node
+    command: ["node", "src/services/main.ts"]
+    environment:
+      <<: *node-env
+      SERVICE: catalog
+
+  inventory:
+    <<: *node
+    command: ["node", "src/services/main.ts"]
+    environment:
+      <<: *node-env
+      SERVICE: inventory
+
+  orders:
+    <<: *node
+    command: ["node", "src/services/main.ts"]
+    environment:
+      <<: *node-env
+      SERVICE: orders
+
+  returns:
+    <<: *node
+    command: ["node", "src/services/main.ts"]
+    environment:
+      <<: *node-env
+      SERVICE: returns
+
+  payments:
+    <<: *node
+    command: ["node", "src/services/main.ts"]
+    environment:
+      <<: *node-env
+      SERVICE: payments
+
+  loyalty:
+    <<: *node
+    command: ["node", "src/services/main.ts"]
+    environment:
+      <<: *node-env
+      SERVICE: loyalty
+
+  shipping:
+    <<: *node
+    command: ["node", "src/services/main.ts"]
+    environment:
+      <<: *node-env
+      SERVICE: shipping
+
+  contact-center:
+    <<: *node
+    command: ["node", "src/services/main.ts"]
+    environment:
+      <<: *node-env
+      SERVICE: contact-center
+
+  audit:
+    <<: *node
+    command: ["node", "src/services/main.ts"]
+    environment:
+      <<: *node-env
+      SERVICE: audit
+
+  agents:
+    <<: *node
+    command: ["node", "src/agent/main.ts"]
+    ports:
+      - "127.0.0.1:${CONTROL_PORT:-8088}:8088"
+
+  imitator:
+    <<: *node
+    command: ["node", "src/imitator/main.ts"]
+
+volumes:
+  caddy_data:
+  ca:
