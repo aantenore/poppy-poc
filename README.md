@@ -20,7 +20,7 @@ open http://localhost:8088
 
 - `make up`: genera i segreti locali in `.local/`, scarica il kit del protocollo in `vendor/` con verifica del checksum, avvia lo stack e pubblica la CA locale.
 - `make demo`: esegue tutti gli scenari e stampa l'esito di ciascun passo. Per uno solo: `make demo SCENARIO=S5`.
-- `http://localhost:8088`: il pannello. A sinistra la **chat**: scrivi come Marta al suo assistente. A destra il **Teatro**: personaggi animati che mostrano in diretta chi parla con chi. Sotto, richiudibili, gli **scenari guidati** S1–S9 e i **dettagli tecnici** (diagramma di sequenza e audit).
+- `http://localhost:8088`: il pannello. Il **diagramma di sequenza** occupa tutta la finestra e si riempie riga per riga: chi parla con chi, con quale credenziale e con quale esito. Clic su una freccia per il dettaglio (spiegazione, richiesta, risposta, credenziali decodificate, chiamate collegate, copia come curl). In basso a destra la **chat**: scrivi come Marta al suo assistente. Nel menu ⚙ agente, negozio, motore e gli **scenari guidati** S1–S9, che popolano lo stesso diagramma.
 
 Altri comandi:
 

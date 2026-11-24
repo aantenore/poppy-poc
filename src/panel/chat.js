@@ -1,15 +1,17 @@
-// Chat with Marta's assistant. Text from the assistant and the Company is always shown as text,
-// never as HTML. Consent and confirmation cards are answered here by Marta, not by the assistant.
-// The chat is a second view of the Theater's timeline: each protocol step appears as a small line
-// when its beat starts on stage, and the answer (or card) when the turn's final beat starts, so
-// pause, step and speed apply to both. "Istantaneo" shows the text without waiting.
-import { iconSvg } from "./cast-icons.js";
-import { createChatPacer, turnSteps } from "./theater-core.js";
+// Chat with Marta's assistant: a small card in the corner, closable to a single input. Text from
+// the assistant and the Company is always shown as text, never as HTML. Consent and confirmation
+// cards are answered here by Marta, not by the assistant. The protocol steps are in the diagram;
+// the answer (or card) shows when the diagram draws the turn's last line, so pause, step and speed
+// apply to both. "Istantaneo" shows it without waiting.
+import { createChatPacer } from "./sequence-core.js";
 
 const $ = (s) => document.querySelector(s);
-const state = { info: null, busy: false, scopeLabels: {}, scopeHints: {}, steps: null, shownSteps: new Map(), turns: new Map() };
+// inflight: a request to the agent is running; turns: answers waiting for the diagram's last line.
+const state = { info: null, inflight: null, scopeLabels: {}, scopeHints: {}, turns: new Map() };
 const pacer = createChatPacer();
-const FALLBACK_MS = 5000; // the stream lost the turn's final line: show the answer anyway
+const FALLBACK_MS = 5000; // the answer is back but the diagram is not there yet: speed it up, then draw it
+// This panel's id: lines another panel sent on the same stack are marked as such in the diagram.
+window.panelClient = window.panelClient ?? Math.random().toString(36).slice(2, 10);
 
 function el(tag, cls, text) {
     const n = document.createElement(tag);
@@ -32,215 +34,179 @@ function scrollLog() {
     log.scrollTop = log.scrollHeight;
 }
 
-// Same icon, colour and label as in the Theater: Persona, Agente AI (whose), Sistema.
-function avatar(id) {
-    const a = window.theater?.actor(id);
-    const span = el("span", `av k-${a?.kind ?? "system"}`);
-    span.innerHTML = iconSvg(a?.icon ?? "person", 14); // static icon markup, no data
-    span.append(` ${a?.name ?? id} `, el("span", "tag", a?.tag ?? ""));
-    return span;
-}
-
-function bubble(who, text, extra) {
+function bubble(who, text) {
     const li = el("li", `msg ${who}`);
-    const head = el("span", "who");
-    if (who === "user") head.append(avatar("marta"));
-    else if (who === "agent") head.append(avatar(window.theater?.actorOfLabel(state.agentName)?.id ?? "demo"));
-    else head.textContent = "Pannello";
-    li.append(head, el("p", "", text));
-    if (extra) li.append(extra);
+    if (who === "agent") li.append(el("span", "av", ""), el("p", "", text));
+    else li.append(el("p", "", text));
     $("#chat-log").append(li);
     scrollLog();
     return li;
 }
 
-// "What happened" under a reply: counts from the calls of this turn; click opens the inspector.
-function whatHappened(r) {
-    const s = r.summary;
-    const parts = [`${s.calls} ${s.calls === 1 ? "chiamata" : "chiamate"}`];
-    if (s.signIn) parts.push("login sulla pagina di Aurora");
-    if (s.scopes.length) parts.push(`permesso: ${s.scopes.map(label).join(", ")}`);
-    if (s.refusals) parts.push(`${s.refusals} ${s.refusals === 1 ? "rifiuto" : "rifiuti"} del negozio`);
-    if (r.brain === "anthropic" && r.usage.inputTokens) parts.push(`${r.usage.inputTokens}+${r.usage.outputTokens} token`);
-    const b = el("button", "happened", `${parts.join(" · ")} ›`);
-    b.type = "button";
-    b.title = "Apri l'ultima chiamata nell'ispettore e guarda il Teatro";
-    b.disabled = !r.calls.length;
-    b.addEventListener("click", () => {
-        const last = r.calls[r.calls.length - 1];
-        if (last) window.panel?.inspect("call", last);
-        $("#center").scrollIntoView({ behavior: "smooth", block: "nearest" });
-    });
-    return b;
+function card(kind, title, body, primary, scopes) {
+    const c = el("div", `card ${kind}`);
+    c.append(el("h3", "", title), el("p", "", body));
+    let list;
+    if (scopes) {
+        list = el("div", "scopes");
+        for (const s of scopes) {
+            const l = el("label");
+            const cb = el("input");
+            cb.type = "checkbox";
+            cb.checked = true;
+            cb.value = s;
+            l.append(cb, ` ${label(s)}`);
+            if (state.scopeHints[s] === "irreversible") l.append(el("span", "warn", " · non si può annullare"));
+            list.append(l);
+        }
+        c.append(list);
+    }
+    const row = el("div", "row");
+    const yes = el("button", "primary", primary);
+    const no = el("button", "secondary", "No");
+    yes.type = no.type = "button";
+    row.append(yes, no);
+    c.append(row);
+    return { c, yes, no, list };
 }
 
 function consentCard(p) {
-    const card = el("div", "card consent");
-    card.append(el("h3", "", "Il negozio chiede il permesso di Marta"), el("p", "", `${p.reason} L'assistente chiede:`));
-    const list = el("div", "scopes");
-    for (const s of p.scopes) {
-        const l = el("label");
-        const cb = el("input");
-        cb.type = "checkbox";
-        cb.checked = true;
-        cb.value = s;
-        l.append(cb, ` ${label(s)}`);
-        if (state.scopeHints[s] === "irreversible") l.append(el("span", "warn", " · include azioni che non si possono annullare"));
-        list.append(l);
-    }
-    card.append(list, el("p", "muted", "Marta accede sulla pagina di Aurora e sceglie lei: la password non passa mai dall'assistente."));
-    const ok = el("button", "run", "Accedi e approva");
-    const no = el("button", "", "Non ora");
-    ok.type = no.type = "button";
-    ok.addEventListener("click", () => resolve(card, p.id, true, [...list.querySelectorAll("input:checked")].map((i) => i.value)));
-    no.addEventListener("click", () => resolve(card, p.id, false));
-    const row = el("div", "row");
-    row.append(ok, no);
-    card.append(row);
-    return card;
+    const { c, yes, no, list } = card("consent", "Il negozio chiede il permesso di Marta", `${p.reason} Marta accede sul sito del negozio: la password non passa dall'agente.`, "Consenti", p.scopes);
+    yes.addEventListener("click", () => resolve(c, p.id, true, [...list.querySelectorAll("input:checked")].map((i) => i.value)));
+    no.addEventListener("click", () => resolve(c, p.id, false));
+    return c;
 }
 
 function confirmCard(p) {
-    const card = el("div", "card confirm");
-    card.append(el("h3", "", "Conferma di Marta"), el("p", "", p.summary), el("p", "muted", "Testo preparato dal sistema con i dati dell'ordine, non dall'assistente."));
-    const ok = el("button", "run", "Sì, procedi");
-    const no = el("button", "", "No");
-    ok.type = no.type = "button";
-    ok.addEventListener("click", () => resolve(card, p.id, true));
-    no.addEventListener("click", () => resolve(card, p.id, false));
-    const row = el("div", "row");
-    row.append(ok, no);
-    card.append(row);
-    return card;
+    const { c, yes, no } = card("confirm", "Confermi?", p.summary, "Conferma");
+    c.append(el("p", "muted", "Testo preparato dal codice con i dati dell'ordine, non dal modello."));
+    yes.addEventListener("click", () => resolve(c, p.id, true));
+    no.addEventListener("click", () => resolve(c, p.id, false));
+    return c;
 }
 
 function show(r) {
-    const after = r.calls?.length || r.steps?.length ? whatHappened(r) : undefined;
-    if (r.reply) bubble("agent", r.reply, after);
-    if (r.stopped) bubble("system", `Agente fermato: ${r.stopped.message}`, after);
+    if (r.reply) bubble("agent", r.reply);
+    if (r.stopped) bubble("banner", `Agente fermato: ${r.stopped.message}`);
     if (r.error) {
-        const li = bubble("system", r.error, after);
+        const li = bubble("banner", r.error);
         if (state.info?.settings.brain === "anthropic") {
-            const b = el("button", "", "Passa alla modalità a regole");
+            const b = el("button", "secondary", "Passa alla modalità a regole");
             b.type = "button";
             b.addEventListener("click", () => restart({ brain: "rules" }));
             li.append(b);
         }
     }
     if (r.pause) {
-        const li = bubble("agent", r.pause.kind === "consent" ? "Per continuare serve il tuo permesso." : "Prima di procedere ti chiedo conferma.", after);
+        setOpen(true); // Marta must see the card, even with the chat closed
+        const li = bubble("agent", r.pause.kind === "consent" ? "Per continuare serve il tuo permesso." : "Prima di procedere ti chiedo conferma.");
         li.append(r.pause.kind === "consent" ? consentCard(r.pause) : confirmCard(r.pause));
         li.querySelector(".card button")?.focus();
     }
 }
 
-// ---- steps, in the Theater's rhythm ------------------------------------------------------
-
-// A turn's steps go in a list right after the line that started it (Marta's message or answer).
-function openSteps() {
-    const li = el("li", "turn-steps");
-    const ol = el("ol", "steps");
-    ol.setAttribute("aria-label", "Cosa succede, passo per passo");
-    li.append(ol);
-    $("#chat-log").append(li);
-    state.steps = ol;
-}
-
-function markCurrent(index) {
-    document.querySelectorAll("#chat-log .step.current").forEach((n) => n.classList.remove("current"));
-    state.shownSteps.get(index)?.classList.add("current");
-}
-
-function addStep(beat, index) {
-    if (state.shownSteps.has(index)) return markCurrent(index); // replayed by Riavvolgi
-    if (!state.steps) openSteps();
-    const li = el("li", `step ${beat.outcome ? (beat.outcome.ok ? "ok" : "ko") : ""}`);
-    li.dataset.index = String(index);
-    li.tabIndex = 0;
-    li.classList.add(`ch-${beat.channel ?? "none"}`);
-    const head = el("span", "who");
-    head.append(avatar(beat.from));
-    if (beat.from !== beat.to) head.append(el("span", "arrow", "→"), avatar(beat.to));
-    else head.append(` ${(window.theater?.label(beat) ?? "").split(" ").pop()}`);
-    li.append(head, document.createTextNode(": "), el("span", "", beat.text));
-    if (beat.badge) li.append(el("span", `badge ch-${beat.channel ?? "none"}`, beat.badge));
-    li.title = `${window.theater?.channels?.[beat.channel] ?? ""} · passa sopra per vederlo nel Teatro, doppio clic per l'ispettore`;
-    if (beat.outcome) li.append(el("span", `res ${beat.outcome.ok ? "ok" : "ko"}`, beat.outcome.ok ? `✓ ${beat.outcome.reason || "ok"}` : `✕ ${beat.outcome.reason}`));
-    const focus = (on) => document.dispatchEvent(new CustomEvent("chat:focus", { detail: { index: on ? index : null } }));
-    li.addEventListener("mouseenter", () => focus(true));
-    li.addEventListener("focus", () => focus(true));
-    li.addEventListener("mouseleave", () => focus(false));
-    li.addEventListener("click", () => focus(true));
-    li.addEventListener("dblclick", () => {
-        const ref = beat.ref;
-        if (ref && (ref.kind === "call" || ref.kind === "audit")) window.panel?.inspect(ref.kind, ref.data);
-    });
-    state.steps.append(li);
-    state.shownSteps.set(index, li);
-    markCurrent(index);
-    scrollLog();
-}
-
 function act(actions) {
-    for (const a of actions) {
-        if (a.type === "step") addStep(a.beat, a.index);
-        else if (a.type === "final") finishTurn(a.turnId, a.reply);
-    }
+    for (const a of actions) if (a.type === "final") finishTurn(a.turnId, a.reply);
 }
 
 function finishTurn(turnId, reply) {
     const t = state.turns.get(turnId);
     if (!t) return;
     state.turns.delete(turnId);
-    if (pacer.instant) {
-        // Steps the Theater hasn't played yet, from the same timeline.
-        const queue = window.theater?.queue() ?? [];
-        for (const b of turnSteps(queue, turnId)) addStep(b, queue.indexOf(b));
-    }
     t.wait.remove();
-    state.steps = null;
     show(reply);
-    state.busy = false;
-    $("#chat-form button").disabled = false;
-    $("#chat-input").focus();
+    window.panel?.busy(false);
+    if (!reply.pause) $("#chat-input").focus();
+    status();
+}
+
+// Every turn ends with a line in the diagram and an answer here, whatever happens: an answer that
+// is back waits for its line at most FALLBACK_MS, then the diagram speeds up, then it jumps there;
+// a line that never arrived (stream lost) does not hold the answer back.
+function settle(turnId) {
+    setTimeout(() => {
+        if (!state.turns.has(turnId)) return;
+        const queued = (window.sequence?.queue() ?? []).some((b) => b.final && b.turnId === turnId);
+        if (!queued) return act(pacer.flush(turnId));
+        window.sequence?.hurry();
+        setTimeout(() => {
+            if (state.turns.has(turnId) && window.sequence?.progress().playing) window.sequence.skip();
+        }, FALLBACK_MS);
+    }, FALLBACK_MS);
 }
 
 async function busy(fn) {
-    state.busy = true;
+    state.inflight = Date.now();
+    window.panel?.busy(true);
     $("#chat-form button").disabled = true;
-    openSteps();
-    const wait = bubble("system", `${state.agentName} sta lavorando… (al ritmo del Teatro)`);
+    const wait = bubble("agent", "…");
     wait.classList.add("working");
+    status();
     let reply;
     try {
         reply = await fn();
     } catch (e) {
+        state.inflight = null;
         wait.remove();
-        bubble("system", `Errore: ${e.message}`);
-        state.busy = false;
+        bubble("banner", `Errore: ${e.message}`);
+        // The diagram closes the turn too.
+        window.sequence?.addChat({ kind: "chat", at: new Date().toISOString(), turnId: `local_${Date.now()}`, type: "error", agent: state.info?.agents.find((a) => a.id === state.info.settings.agent)?.name ?? "Demo Agent", text: e.message });
+        window.panel?.busy(false);
         $("#chat-form button").disabled = false;
+        status();
         return;
     }
+    state.inflight = null;
+    $("#chat-form button").disabled = false;
     const turnId = reply.turnId ?? `local_${Date.now()}`;
     state.turns.set(turnId, { wait });
     if (!reply.turnId) return finishTurn(turnId, reply);
     if (pacer.instant) setTimeout(() => act(pacer.onReply(turnId, reply)), 300); // let late stream lines land
     else act(pacer.onReply(turnId, reply));
-    setTimeout(() => {
-        const queued = (window.theater?.queue() ?? []).some((b) => b.final && b.turnId === turnId);
-        if (!queued) act(pacer.flush(turnId));
-    }, FALLBACK_MS);
+    settle(turnId);
+    status();
 }
 
-async function resolve(card, pauseId, approve, scopes) {
-    if (state.busy) return;
-    card.querySelectorAll("button, input").forEach((b) => (b.disabled = true));
-    card.append(el("p", "decision", approve ? "Marta: sì" : "Marta: no"));
-    await busy(() => api("/api/chat/resolve", { pauseId, approve, scopes }));
+// What is going on, always in words: in the top bar and in the chat's waiting line.
+function status() {
+    const p = window.sequence?.progress() ?? { drawn: 0, total: 0, behind: 0, playing: true };
+    const card = document.querySelector("#chat-log .card:not(.closed) button:not(:disabled)")?.closest(".card");
+    let text = "";
+    let kind = "";
+    if (card) {
+        text = `Serve la tua risposta: ${card.classList.contains("consent") ? "consenso" : "conferma"}`;
+        kind = "answer";
+    } else if (state.inflight) {
+        const s = Math.floor((Date.now() - state.inflight) / 1000);
+        text = `${state.info?.settings.brain === "anthropic" ? "Il modello sta pensando" : "L'agente lavora"} · ${s} s`;
+    } else if (!p.playing && p.behind > 0) {
+        text = "In pausa · premi ▶";
+        kind = "paused";
+    } else if (p.behind > 0) text = `Diagramma al passo ${p.drawn} di ${p.total}`;
+    const el = $("#status-text");
+    if (el.textContent !== text) el.textContent = text;
+    $("#status").dataset.kind = kind;
+    $("#sq-skip").hidden = !(p.behind > 0 && !card);
+    document.body.classList.toggle("needs-answer", Boolean(card));
+    for (const t of state.turns.values()) t.wait.querySelector("p").textContent = text || "…";
+    const working = document.querySelector("#chat-log .msg.working p");
+    if (working && state.inflight) working.textContent = text;
+}
+
+async function resolve(c, pauseId, approve, scopes) {
+    if (state.inflight) return;
+    c.querySelectorAll("button, input").forEach((b) => (b.disabled = true));
+    c.append(el("p", "decision", approve ? "Marta: sì" : "Marta: no"));
+    await busy(() => api("/api/chat/resolve", { pauseId, approve, scopes, client: window.panelClient }));
 }
 
 async function send(text) {
-    if (state.busy || !text.trim()) return;
+    if (state.inflight || !text.trim()) return;
+    // An answer still waiting for the diagram shows now: the new message starts a new turn.
+    if (state.turns.size) window.sequence?.skip();
+    for (const id of [...state.turns.keys()]) act(pacer.flush(id));
+    $("#chat-examples").hidePopover?.();
+    setOpen(true);
     // An open card is abandoned by writing something else: the action does not happen.
     document.querySelectorAll("#chat-log .card:not(.closed)").forEach((c) => {
         c.classList.add("closed");
@@ -248,7 +214,7 @@ async function send(text) {
     });
     bubble("user", text);
     $("#chat-input").value = "";
-    await busy(() => api("/api/chat/message", { text }));
+    await busy(() => api("/api/chat/message", { text, client: window.panelClient }));
 }
 
 function renderSettings() {
@@ -259,79 +225,76 @@ function renderSettings() {
     };
     opts($("#chat-agent"), i.agents, i.settings.agent);
     opts($("#chat-brand"), i.brands, i.settings.brand);
-    opts($("#chat-brain"), [{ id: "anthropic", name: `Modello (${i.model})` }, { id: "rules", name: "Regole (demo ripetibile)" }], i.settings.brain);
+    opts($("#chat-brain"), [{ id: "anthropic", name: i.llmAvailable ? `Modello (${i.model})` : "Modello (chiave non configurata)" }, { id: "rules", name: "Regole (demo ripetibile)" }], i.settings.brain);
     $("#chat-brain").options[0].disabled = !i.llmAvailable;
-    state.agentName = i.agents.find((a) => a.id === i.settings.agent)?.name ?? "Assistente";
-    $("#chat-note").textContent = i.llmAvailable
-        ? i.settings.brain === "anthropic"
-            ? `Risponde il modello ${i.model}. Ogni messaggio ha un limite di azioni e di tempo.`
-            : "Modalità a regole: circa dieci frasi tipiche, risposte ripetibili."
-        : "Chiave ANTHROPIC_API_KEY non configurata: la chat usa la modalità a regole.";
-    const box = $("#chat-suggest");
-    box.innerHTML = "";
-    for (const s of i.suggestions ?? []) {
-        const b = el("button", "chip", s);
-        b.type = "button";
-        b.addEventListener("click", () => send(s));
-        box.append(b);
+    for (const [box, list] of [
+        [$("#chat-suggest"), i.suggestions ?? []],
+        [$("#sq-empty-suggest"), (i.suggestions ?? []).slice(0, 4)],
+    ]) {
+        box.innerHTML = "";
+        for (const s of list) {
+            const b = el("button", "chip", s);
+            b.type = "button";
+            b.addEventListener("click", () => send(s));
+            box.append(b);
+        }
     }
 }
 
 async function restart(settings = {}) {
-    if (state.busy) return;
-    state.busy = true;
+    if (state.inflight) return;
+    state.inflight = Date.now();
     try {
         state.info = await api("/api/chat/restart", { agent: $("#chat-agent").value || undefined, brand: $("#chat-brand").value || undefined, brain: $("#chat-brain").value || undefined, ...settings });
         renderSettings();
         $("#chat-log").innerHTML = "";
-        state.steps = null;
         state.turns.clear();
-        state.shownSteps.clear();
-        bubble("system", `Nuova chat con ${state.agentName} su ${state.info.brands.find((b) => b.id === state.info.settings.brand)?.name}. L'ambiente è tornato ai dati iniziali.`);
     } catch (e) {
-        bubble("system", `Errore: ${e.message}`);
+        bubble("banner", `Errore: ${e.message}`);
     } finally {
-        state.busy = false;
+        state.inflight = null;
+        status();
     }
+}
+
+// Closed, the chat is only its input: the header and the messages step aside.
+function setOpen(on) {
+    $("#chat").classList.toggle("open", on);
+    $(".chat-head").hidden = !on;
+    $("#chat-log").hidden = !on;
+    const t = $("#chat-toggle");
+    t.setAttribute("aria-expanded", String(on));
+    t.setAttribute("aria-label", on ? "Riduci la chat" : "Apri la chat");
+    document.body.classList.toggle("chat-open", on);
 }
 
 async function init() {
     try {
-        const script = await (await fetch("theater-script.json")).json();
+        const script = await (await fetch("sequence-script.json")).json();
         state.scopeLabels = script.scopes ?? {};
-    } catch {
-        // labels are cosmetic
-    }
-    try {
         const doc = await (await fetch("/api/config")).json();
         state.scopeHints = doc.scopeHints ?? {};
     } catch {
-        // hints are cosmetic
+        // labels and hints are cosmetic
     }
     state.info = await api("/api/chat");
     renderSettings();
-    bubble("system", "Scrivi come se fossi Marta, oppure scegli una frase qui sotto.");
+    setOpen(true);
     $("#chat-form").addEventListener("submit", (e) => {
         e.preventDefault();
         send($("#chat-input").value);
     });
+    $("#chat-input").addEventListener("focus", () => setOpen(true));
+    $("#chat-toggle").addEventListener("click", () => setOpen(!$("#chat").classList.contains("open")));
     $("#chat-restart").addEventListener("click", () => restart());
     $("#chat-instant").addEventListener("change", (e) => act(pacer.setInstant(e.target.checked)));
-    document.addEventListener("theater:beat", (e) => act(pacer.onBeatStart(e.detail.beat, e.detail.index)));
-    document.addEventListener("theater:act", () => {
-        state.shownSteps.clear();
-        // The stage was cleared (reset elsewhere, new act): answers waiting for it show now.
+    document.addEventListener("timeline:beat", (e) => act(pacer.onBeatStart(e.detail.beat, e.detail.index)));
+    // The diagram was emptied (reset elsewhere, new act): answers waiting for it show now.
+    document.addEventListener("timeline:act", () => {
         for (const turnId of [...state.turns.keys()]) act(pacer.flush(turnId));
     });
-    document.addEventListener("theater:focus", (e) => {
-        const li = state.shownSteps.get(e.detail.index);
-        if (!li) return;
-        li.scrollIntoView({ block: "nearest", behavior: "smooth" });
-        li.classList.remove("flash");
-        void li.offsetWidth;
-        li.classList.add("flash");
-    });
     for (const id of ["#chat-agent", "#chat-brand", "#chat-brain"]) $(id).addEventListener("change", () => restart());
+    setInterval(status, 250);
 }
 
 init();

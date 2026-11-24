@@ -1,5 +1,5 @@
 // Line icons on a 24×24 grid, drawn in the colour of the actor's kind (Persona, Agente AI,
-// Sistema). Shared by the Theater and the chat.
+// Sistema). Used by the sequence diagram's column headers.
 export const ICONS = {
     person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
     robot: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M10 16h4"/><circle cx="12" cy="3.5" r="1.2"/><circle cx="9.5" cy="12.5" r="1.2"/><circle cx="14.5" cy="12.5" r="1.2"/>',
@@ -17,5 +17,3 @@ export const ICONS = {
     truck: '<path d="M3 6h11v10H3zM14 9h4l3 3v4h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
     headset: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="6" rx="1"/><rect x="17" y="13" width="4" height="6" rx="1"/><path d="M19 19c0 1.5-2 2.5-5 2.5"/>',
 };
-
-export const iconSvg = (name, size = 16) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" class="ico">${ICONS[name] ?? ICONS.person}</svg>`;

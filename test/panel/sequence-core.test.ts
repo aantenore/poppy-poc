@@ -1,0 +1,435 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { advancePlayer, beatLabel, catchUpTarget, turnLength, createChatPacer, createPlayer, createSequence, createTimeline, displayColumn, insertBeat, interpolate, layoutRows, paceFor, progress, skipPlayer, visibleColumns, type Beat } from "../../src/panel/sequence-core.js";
+
+const script = JSON.parse(readFileSync(new URL("../../src/panel/sequence-script.json", import.meta.url), "utf8"));
+const seq = createSequence(script);
+const T0 = Date.parse("2026-11-23T10:00:00.000Z");
+const at = (ms: number) => new Date(T0 + ms).toISOString();
+const GW = "https://aurora-outdoor.localhost";
+
+type Call = Record<string, unknown>;
+function call(over: Partial<Call> & { path: string }): Call {
+    const { path, ...rest } = over;
+    return { seq: 1, at: at(0), actor: "Demo Agent", target: "Gateway Aurora Outdoor", method: "GET", url: `${GW}${path}`, status: 200, durationMs: 5, credentials: {}, ...rest };
+}
+const session = (jti: string, sid = "sid_1") => ({ sessionJwt: { header: { typ: "poppy-session+jwt" }, claims: { sid, jti, htm: "GET" } } });
+const words = (beats: Beat[]) => beats.map((b) => `${b.text} ${b.badge ?? ""} ${b.outcome?.reason ?? ""}`).join(" | ");
+
+describe("sequence script", () => {
+    it("names real characters in every column, alias and rule", () => {
+        const ids = new Set(script.cast.map((c: { id: string }) => c.id));
+        expect(ids.size).toBe(script.cast.length);
+        for (const c of script.cast) {
+            expect(Object.keys(script.kinds)).toContain(c.kind);
+            expect(["marta", "border", "inside", "outside"]).toContain(c.zone);
+        }
+        // Every character has a column of its own or a group's.
+        const placed = script.columns.flatMap((c: { id?: string; choice?: string[]; members?: string[] }) => c.id ?? c.choice ?? c.members);
+        expect(new Set(placed)).toEqual(ids);
+        for (const a of script.aliases) expect(ids.has(a.id)).toBe(true);
+        for (const r of [...script.calls, ...script.audit]) {
+            for (const k of ["to", "from", "replyFrom"]) if (r[k]) expect(ids.has(r[k])).toBe(true);
+            for (const re of Object.values({ ...r.when, ...r.when?.fields }).filter((v) => typeof v === "string")) expect(() => new RegExp(re as string)).not.toThrow();
+        }
+    });
+
+    it("maps every actor, target and component the panel sees", () => {
+        const labels: Record<string, string> = {
+            "Browser di Marta": "marta",
+            "Browser del Demo Agent": "demo",
+            "Demo Agent": "demo",
+            "Agente B": "agentB",
+            "Imitatore aurora-outdoor-copia.localhost": "imitator",
+            "Gateway Aurora Outdoor": "gwOutdoor",
+            "Gateway Aurora Home": "gwHome",
+            "gateway-aurora-home": "gwHome",
+            "Server di login": "login",
+            login: "login",
+            "contact-center": "contactCenter",
+        };
+        for (const [label, id] of Object.entries(labels)) expect(seq.characterFor(label)).toBe(id);
+        for (const s of ["catalog", "inventory", "orders", "returns", "payments", "loyalty", "shipping"]) expect(seq.characterFor(s)).toBe(s);
+    });
+});
+
+describe("who is who", () => {
+    it("labels people, AI agents (and whose they are) and systems", () => {
+        expect(seq.actor("marta")?.tag).toBe("Persona");
+        expect(seq.actor("operator")?.tag).toBe("Persona");
+        expect(seq.actor("demo")?.tag).toBe("Agente AI di Marta");
+        expect(seq.actor("assistant")?.tag).toBe("Agente AI del negozio");
+        for (const id of ["gwOutdoor", "login", "orders", "imitator"]) expect(seq.actor(id)?.tag).toBe("Sistema");
+        expect(script.cast.some((c: { name: string }) => /Portiere|Ufficio/.test(c.name))).toBe(false);
+    });
+
+    it("tells the Poppy protocol (across the border) from internal service calls and the chat", () => {
+        const [req] = seq.beatsForCall(call({ path: "/api/v1/orders", credentials: session("j9") }));
+        expect(req.channel).toBe("poppy");
+        const [internal] = seq.beatsForAudit({ at: at(1), component: "gateway-aurora-outdoor", target: "orders", action: "GET /orders", outcome: "ok", sid: "s" });
+        expect(internal.channel).toBe("service");
+        const [chat] = seq.beatsForChat({ at: at(2), turnId: "t", type: "user", agent: "Demo Agent", text: "ciao" });
+        expect(chat.channel).toBe("chat");
+        const [thought] = seq.beatsForAudit({ at: at(3), component: "gateway-aurora-outdoor", action: "session.rejected", outcome: "denied", detail: "invalid_session: Session JWT replayed" });
+        const nameOf = (id: string) => seq.actor(id)?.name;
+        const kindOf = (id: string) => seq.actor(id)?.kind;
+        expect(beatLabel(thought, nameOf, kindOf)).toBe("Gateway Aurora Outdoor registra"); // a system doesn't "think"
+    });
+});
+
+describe("calls as beats", () => {
+    it("a 401 asks for orders and names the missing permission in plain words", () => {
+        const beats = seq.beatsForCall(call({ path: "/api/v1/orders", status: 401, credentials: session("j1"), responseHeaders: { "www-authenticate": 'Bearer scope="orders:read"' }, responseBody: { error: "unauthorized" } }));
+        expect(beats.map((b) => [b.kind, b.from, b.to])).toEqual([["request", "demo", "gwOutdoor"], ["reply", "gwOutdoor", "demo"]]);
+        expect(beats[0].text).toBe("Posso vedere gli ordini di Marta?");
+        expect(beats[0].badge).toBe("pass di sessione");
+        expect(beats[1].text).toBe("Prima serve il permesso «vedere gli ordini».");
+        expect(beats[1].outcome).toEqual({ ok: false, reason: "serve il permesso «vedere gli ordini»" });
+        expect(beats[1].outcomeOn).toBe("gwOutdoor");
+    });
+
+    it("joins several scopes and shows the access key badge", () => {
+        const beats = seq.beatsForCall(
+            call({ path: "/api/v1/orders/1038/returns", method: "POST", status: 403, credentials: { ...session("j2"), accessToken: "presente" }, responseHeaders: { "www-authenticate": 'Bearer error="insufficient_scope", scope="orders:read returns:create"' }, responseBody: { error: "insufficient_scope" } }),
+        );
+        expect(beats[0].text).toContain("#1038");
+        expect(beats[0].badge).toBe("pass + chiave di accesso");
+        expect(beats[1].outcome?.reason).toBe("manca il permesso «vedere gli ordini e aprire resi»");
+    });
+
+    it("shows only the type of a credential, never a value", () => {
+        const jwtLike = "eyJhbGciOiJFUzI1NiJ9.eyJzaWQiOiJzZWNyZXQifQ.c2ln";
+        const c = call({ path: "/token", target: "Server di login", method: "POST", credentials: { clientAssertion: "presente" }, requestBody: { grant_type: "authorization_code", code: "[redatto]", client_assertion: jwtLike }, responseBody: { access_token: jwtLike, scope: "orders:read" } });
+        const text = words(seq.beatsForCall(c));
+        expect(text).toContain("firma dell'assistente");
+        expect(text).toContain("vedere gli ordini");
+        expect(text).not.toContain("eyJ");
+        expect(text).not.toContain("redatto");
+    });
+
+    it("leaves technical noise out and lets the human operator speak", () => {
+        expect(seq.beatsForCall(call({ path: "/mcp", method: "POST", status: 202, requestBody: { method: "notifications/initialized" } }))).toEqual([]);
+        expect(seq.beatsForCall(call({ path: "/auth", actor: "Browser di Marta", target: "Server di login", status: 303 }))).toEqual([]);
+        const events = { conversation_id: "c", events: [{ type: "message", message: { role: "company", author: { type: "human", name: "Giulia" }, text: "Ciao, sono Giulia." } }] };
+        const beats = seq.beatsForCall(call({ path: "/poppy/conversations/c/events", responseBody: events }));
+        expect(beats[0].to).toBe("assistant");
+        expect(beats[1].from).toBe("operator");
+        expect(beats[1].text).toBe("«Ciao, sono Giulia.»");
+    });
+
+    it("unmasks an imitator even though it answered 200", () => {
+        const beats = seq.beatsForCall(call({ path: "/.well-known/poppy.json", target: "Imitatore aurora-outdoor-copia.localhost" }));
+        expect(beats[1].outcome).toEqual({ ok: false, reason: "dominio diverso: smascherato" });
+    });
+});
+
+describe("audit events as beats", () => {
+    const base = { at: at(10), component: "gateway-aurora-outdoor", sid: "sid_1", requestId: "j1" };
+
+    it("shows the doorkeeper calling a department, and a timeout as a refusal", () => {
+        const beats = seq.beatsForAudit({ ...base, target: "payments", action: "POST /refunds", outcome: "error", detail: "timeout" });
+        expect(beats.map((b) => [b.from, b.to])).toEqual([["gwOutdoor", "payments"], ["payments", "gwOutdoor"]]);
+        expect(beats[0].badge).toBe("contesto firmato da Aurora");
+        expect(beats[1].outcome).toEqual({ ok: false, reason: "nessuna risposta in tempo" });
+    });
+
+    it("turns a rejected Session JWT into a thought with a short reason", () => {
+        const [b] = seq.beatsForAudit({ ...base, action: "session.rejected", outcome: "denied", detail: "invalid_session: Session JWT replayed" });
+        expect(b.kind).toBe("thought");
+        expect(b.outcome).toEqual({ ok: false, reason: "pass già usato" });
+    });
+
+    it("ignores what a department records about itself and bookkeeping events", () => {
+        expect(seq.beatsForAudit({ at: at(1), component: "orders", action: "GET /orders", outcome: "ok" })).toEqual([]);
+        expect(seq.beatsForAudit({ ...base, action: "session.verified", outcome: "ok" })).toEqual([]);
+    });
+});
+
+describe("timeline", () => {
+    const orders = (jti: string, start: number, dur: number) => call({ path: "/api/v1/orders", at: at(start), durationMs: dur, credentials: session(jti) });
+    const internal = (jti: string, ms: number) => ({ at: at(ms), component: "gateway-aurora-outdoor", target: "orders", action: "GET /orders", outcome: "ok", sid: "sid_1", requestId: jti });
+    const order = (tl: { queue: Beat[] }) => tl.queue.map((b) => `${b.from}>${b.to}`);
+
+    it("keeps a department's work between the request and the reply, even when its clock runs ahead", () => {
+        const tl = createTimeline(seq);
+        tl.addAudit(internal("j1", 9)); // reaches the panel first, timestamped after the call ended
+        tl.addCall(orders("j1", 0, 5));
+        tl.addCall(orders("j2", 6, 5));
+        expect(order(tl)).toEqual(["demo>gwOutdoor", "gwOutdoor>orders", "orders>gwOutdoor", "gwOutdoor>demo", "demo>gwOutdoor", "gwOutdoor>demo"]);
+    });
+
+    it("ties a replayed Session JWT's rejection to the replay, not to the original", () => {
+        const tl = createTimeline(seq);
+        tl.addCall(call({ path: "/api/v1/products", at: at(0), durationMs: 2, credentials: session("same") }));
+        tl.addAudit({ at: at(51), component: "gateway-aurora-outdoor", action: "session.rejected", outcome: "denied", requestId: "same", detail: "invalid_session: Session JWT replayed" });
+        tl.addCall(call({ path: "/api/v1/products", at: at(50), durationMs: 2, status: 400, credentials: session("same"), responseBody: { error: "invalid_session" } }));
+        expect(tl.queue.map((b) => b.kind)).toEqual(["request", "reply", "request", "thought", "reply"]);
+    });
+
+    it("never moves rows already drawn, and keeps an administrator's decision on its own", () => {
+        const tl = createTimeline(seq);
+        tl.addCall(orders("j1", 0, 5));
+        tl.setPlayed(2);
+        const before = tl.queue.slice();
+        tl.addAudit(internal("j1", 3));
+        expect(tl.queue.slice(0, 2)).toEqual(before);
+        const [block] = tl.addAudit({ at: at(4), component: "login", action: "admin.block", outcome: "ok" });
+        expect(block.standalone).toBe(true);
+    });
+});
+
+describe("chat turns on the shared timeline", () => {
+    const line = (type: string, ms: number, extra: Record<string, unknown> = {}) => ({ at: at(ms), turnId: "t1", type, agent: "Demo Agent", text: "testo", ...extra });
+
+    it("Marta's line and the final line, with no credential", () => {
+        const [u] = seq.beatsForChat({ ...line("user", 0), agent: "Agente B" });
+        expect([u.from, u.to, u.badge, u.final]).toEqual(["marta", "agentB", "chat privata", false]);
+        const [r] = seq.beatsForChat(line("reply", 9));
+        expect([r.from, r.to, r.final, r.turnId]).toEqual(["demo", "marta", true, "t1"]);
+    });
+
+    it("mirrors the pauses: the Login Aurora hands Marta the consent card, the assistant asks to confirm", () => {
+        const [c] = seq.beatsForChat(line("consent", 5, { scopes: ["orders:read", "returns:create"] }));
+        expect([c.from, c.to, c.chatType]).toEqual(["login", "marta", "consent"]);
+        expect(c.text).toContain("vedere gli ordini e aprire resi");
+        expect(c.outcome?.reason).toBe("scheda di consenso");
+        const [k] = seq.beatsForChat(line("confirm", 6, { text: "Rendere «Giacca»" }));
+        expect([k.from, k.to, k.text]).toEqual(["demo", "marta", "Prima di agire ti chiedo conferma: Rendere «Giacca»"]);
+    });
+
+    it("a stopped turn ends with a red 'Agente fermato' line on the assistant", () => {
+        const [s] = seq.beatsForChat(line("stopped", 7, { text: "troppi errori di fila." }));
+        expect([s.from, s.to, s.final, s.text]).toEqual(["demo", "marta", true, "Agente fermato: troppi errori di fila."]);
+        expect([s.outcome?.ok, s.outcomeOn]).toEqual([false, "demo"]);
+    });
+});
+
+describe("pace", () => {
+    const timing = { travel: () => 100, hold: () => 200 };
+    const q = (n: number) => Array.from({ length: n }, (_, i) => ({ t: i, kind: "request", from: "demo", to: "gwOutdoor", text: `b${i}`, ref: { kind: "call", data: {} } })) as Beat[];
+    const types = (evs: { type: string }[]) => evs.map((e) => e.type);
+
+    it("starts, delivers and ends each beat in order, at the chosen speed", () => {
+        const p = createPlayer();
+        const queue = q(2);
+        expect(types(advancePlayer(p, queue, 0, timing))).toEqual(["start"]);
+        expect(types(advancePlayer(p, queue, 100, timing))).toEqual(["arrive"]);
+        expect(types(advancePlayer(p, queue, 200, timing))).toEqual(["end"]);
+        p.speed = 3;
+        expect(types(advancePlayer(p, queue, 100, timing))).toEqual(["start", "arrive", "end"]); // 100 ms × 3 = the whole beat
+        expect(p.i).toBe(2);
+    });
+
+    it("pause stops time; step plays one beat and pauses again", () => {
+        const p = createPlayer();
+        const queue = q(3);
+        p.playing = false;
+        expect(advancePlayer(p, queue, 1000, timing)).toEqual([]);
+        p.step = true;
+        const evs = [...advancePlayer(p, queue, 50, timing), ...advancePlayer(p, queue, 1000, timing)];
+        expect(types(evs)).toEqual(["start", "arrive", "end", "paused"]);
+        expect([p.i, p.playing, p.step]).toEqual([1, false, false]);
+        expect(advancePlayer(p, queue, 1000, timing)).toEqual([]);
+    });
+});
+
+describe("chat pacer", () => {
+    const step = { t: 0, kind: "request", from: "demo", to: "gwOutdoor", text: "x", ref: { kind: "call", data: {} } } as Beat;
+    const fin = { t: 9, kind: "request", from: "demo", to: "marta", text: "ok", turnId: "t1", final: true, ref: { kind: "chat", data: {} } } as Beat;
+
+    it("waits for the diagram: steps when their beat starts, the answer with the final beat", () => {
+        const p = createChatPacer();
+        expect(p.onReply("t1", { reply: "ok" })).toEqual([]); // backend done, diagram not yet
+        expect(p.onBeatStart(step, 3)).toEqual([{ type: "step", beat: step, index: 3 }]);
+        expect(p.onBeatStart(fin, 4)).toEqual([{ type: "final", turnId: "t1", reply: { reply: "ok" } }]);
+        expect(p.onBeatStart(fin, 4)).toEqual([]); // a rewind replays the beat, not the answer
+    });
+
+    it("handles the final beat starting before the HTTP reply arrives", () => {
+        const p = createChatPacer();
+        expect(p.onBeatStart(fin, 4)).toEqual([]);
+        expect(p.onReply("t1", { pause: { kind: "consent" } })).toEqual([{ type: "final", turnId: "t1", reply: { pause: { kind: "consent" } } }]);
+    });
+
+    it("instant mode shows the answer at once and releases what was waiting", () => {
+        const p = createChatPacer();
+        p.onReply("t1", { reply: "a" });
+        expect(p.setInstant(true)).toEqual([{ type: "final", turnId: "t1", reply: { reply: "a" } }]);
+        expect(p.onReply("t2", { reply: "b" })).toEqual([{ type: "final", turnId: "t2", reply: { reply: "b" } }]);
+        expect(p.onBeatStart(step, 1)).toEqual([]);
+    });
+
+    it("flushes an answer whose final line never reached the diagram", () => {
+        const p = createChatPacer();
+        p.onReply("t1", { reply: "a" });
+        expect(p.waiting("t1")).toBe(true);
+        expect(p.flush("t1")).toHaveLength(1);
+        expect(p.flush("t1")).toEqual([]);
+    });
+});
+
+describe("helpers", () => {
+    it("interpolates and inserts in time order", () => {
+        expect(interpolate("Ciao {name}{missing}", { name: "Marta" })).toBe("Ciao Marta");
+        const q = [{ t: 1 }, { t: 3 }] as Beat[];
+        insertBeat(q, { t: 2 } as Beat);
+        insertBeat(q, { t: 0 } as Beat, 2); // never before index 2
+        expect(q.map((b) => b.t)).toEqual([1, 2, 0, 3]);
+    });
+});
+
+describe("columns", () => {
+    const ids = (cols: { id: string }[]) => cols.map((c) => c.id);
+
+    it("Marta, her selected agent, the selected gateway, login, assistant, operator, the services as one column", () => {
+        const cols = visibleColumns(script, { selected: { agent: "demo", brand: "gwOutdoor" } });
+        expect(ids(cols)).toEqual(["marta", "demo", "gwOutdoor", "login", "assistant", "operator", "services"]);
+        expect(cols.map((c) => seq.actor(c.id)?.kind ?? "system")).toEqual(["person", "agent", "system", "system", "agent", "person", "system"]);
+        expect(seq.actor("demo")?.title).toBe("AI agente di Marta");
+        expect(ids(visibleColumns(script, { selected: { agent: "agentB", brand: "gwHome" } }))).toEqual(["marta", "agentB", "gwHome", "login", "assistant", "operator", "services"]);
+    });
+
+    it("the imitator and the other agent or gateway appear only once they take part", () => {
+        const seen = new Set(["imitator", "agentB", "gwHome"]);
+        expect(ids(visibleColumns(script, { selected: { agent: "demo", brand: "gwOutdoor" }, seen }))).toEqual(["marta", "demo", "agentB", "imitator", "gwOutdoor", "gwHome", "login", "assistant", "operator", "services"]);
+    });
+
+    it("the services column expands into the services that took part, and back", () => {
+        const seen = new Set(["payments", "orders", "returns"]);
+        const collapsed = visibleColumns(script, { seen });
+        expect(displayColumn(script, collapsed, "payments")).toBe("services");
+        expect(displayColumn(script, collapsed, "gwOutdoor")).toBe("gwOutdoor");
+        const open = visibleColumns(script, { seen, expanded: new Set(["services"]) });
+        expect(ids(open).slice(-3)).toEqual(["orders", "returns", "payments"]); // the group's order, not arrival order
+        expect(displayColumn(script, open, "payments")).toBe("payments");
+        // Expanded with no service yet: the group stays one column.
+        expect(ids(visibleColumns(script, { expanded: new Set(["services"]) })).at(-1)).toBe("services");
+    });
+});
+
+describe("the diagram fills row by row", () => {
+    it("a chat return: Marta, the agent's Poppy call, the services behind the gateway, the answer", () => {
+        const tl = createTimeline(seq);
+        const line = (type: string, ms: number) => ({ at: at(ms), turnId: "t9", type, agent: "Demo Agent", text: "testo" });
+        tl.addChat(line("user", 0));
+        tl.addCall(call({ path: "/api/v1/orders/1042/returns", method: "POST", at: at(10), durationMs: 50, status: 201, credentials: { ...session("jr"), accessToken: "presente" } }));
+        // Internal calls arrive later, with the request id of the agent's call.
+        tl.addAudit({ at: at(20), component: "gateway-aurora-outdoor", target: "returns", action: "POST /returns", outcome: "ok", sid: "sid_1", requestId: "jr" });
+        tl.addAudit({ at: at(30), component: "gateway-aurora-outdoor", target: "payments", action: "POST /refunds", outcome: "ok", sid: "sid_1", requestId: "jr" });
+        tl.addChat(line("reply", 70));
+        const rows = tl.queue.map((b) => `${b.from}>${b.to}:${b.channel}`);
+        expect(rows).toEqual([
+            "marta>demo:chat",
+            "demo>gwOutdoor:poppy",
+            "gwOutdoor>returns:service",
+            "returns>gwOutdoor:service",
+            "gwOutdoor>payments:service",
+            "payments>gwOutdoor:service",
+            "gwOutdoor>demo:poppy",
+            "demo>marta:chat",
+        ]);
+        // Collapsed, the services share one column; the Poppy request carries its credential type.
+        const cols = visibleColumns(script, { seen: new Set(tl.queue.flatMap((b) => [b.from, b.to])) });
+        expect(new Set(tl.queue.map((b) => displayColumn(script, cols, b.to)))).toEqual(new Set(["demo", "gwOutdoor", "services", "marta"]));
+        expect(tl.queue[1].badge).toBe(script.credentials.accessToken);
+    });
+});
+
+// "Sometimes an interaction never ends": the pace is bounded, every state is visible, every turn ends.
+describe("a turn always ends, in a bounded time", () => {
+    const pace = script.pace;
+    const beat = (i: number, extra: Partial<Beat> = {}) => ({ t: i, kind: i % 2 ? "reply" : "request", from: "demo", to: "gwOutdoor", text: `b${i}`, ref: { kind: "call", data: { i } }, ...extra }) as Beat;
+    const run = (queue: Beat[]) => {
+        const p = createPlayer();
+        let ms = 0;
+        const timing = { travel: (b: Beat) => paceFor(b, turnLength(p, queue), pace).travel, hold: (b: Beat) => paceFor(b, turnLength(p, queue), pace).hold };
+        while (p.i < queue.length && ms < 600_000) {
+            advancePlayer(p, queue, 16, timing);
+            ms += 16;
+        }
+        return ms;
+    };
+
+    it("a long queue plays in about the turn budget, a short one at full pace", () => {
+        const long = Array.from({ length: 60 }, (_, i) => beat(i));
+        expect(run(long)).toBeLessThan(pace.turnBudgetMs + 2500); // minHoldMs per beat and 16 ms frames add a little
+        expect(paceFor(long[0], 60, pace).hold).toBeGreaterThanOrEqual(pace.minHoldMs);
+        expect(paceFor(long[0], 2, pace)).toEqual({ travel: pace.travelMs, hold: pace.holdMs });
+        // Folded into a closed group row, a beat only flashes by; in a hurry the budget shrinks.
+        expect(paceFor(long[0], 2, pace, true)).toEqual({ travel: 0, hold: pace.minHoldMs });
+        expect(paceFor(long[0], 30, { ...pace, hurry: true }).hold).toBeLessThan(paceFor(long[0], 30, pace).hold);
+    });
+
+    it("step plays one row, then the pause is a state the panel can show", () => {
+        const queue = [beat(0), beat(1), beat(2)];
+        const p = createPlayer();
+        p.playing = false;
+        p.step = true;
+        const t = { travel: () => 10, hold: () => 10 };
+        const evs = [...advancePlayer(p, queue, 5, t), ...advancePlayer(p, queue, 50, t)];
+        expect(evs.map((e) => e.type)).toContain("paused");
+        expect(progress(p, queue)).toEqual({ drawn: 1, total: 3, behind: 2, playing: false });
+    });
+
+    it("skip to the end draws every row and reaches the turn's final line", () => {
+        const fin = beat(9, { kind: "reply", from: "demo", to: "marta", ref: { kind: "chat", data: {} }, turnId: "t1", final: true, chat: true } as Partial<Beat>);
+        const queue = [beat(0), beat(1), beat(2), fin];
+        const p = createPlayer();
+        advancePlayer(p, queue, 1, { travel: () => 100, hold: () => 100 }); // the first row is playing
+        const evs = skipPlayer(p, queue);
+        expect(evs.filter((e) => e.type === "start").map((e) => (e as { index: number }).index)).toEqual([1, 2, 3]);
+        expect(progress(p, queue).behind).toBe(0);
+        // The chat pacer sees the final line start and shows the answer.
+        const pacer = createChatPacer();
+        pacer.onReply("t1", { reply: "ok" });
+        const actions = evs.filter((e) => e.type === "start").flatMap((e) => pacer.onBeatStart((e as { beat: Beat }).beat, (e as { index: number }).index));
+        expect(actions.at(-1)).toEqual({ type: "final", turnId: "t1", reply: { reply: "ok" } });
+    });
+
+    it("a turn whose final line was lost on the stream ends anyway", () => {
+        const pacer = createChatPacer();
+        pacer.onReply("lost", { error: "stream" });
+        expect(pacer.waiting("lost")).toBe(true);
+        expect(pacer.flush("lost")).toEqual([{ type: "final", turnId: "lost", reply: { error: "stream" } }]);
+        expect(pacer.waiting("lost")).toBe(false);
+    });
+
+    it("more than one whole turn behind: catch up to the start of the last one", () => {
+        const f = (i: number, id: string) => beat(i, { final: true, turnId: id, ref: { kind: "chat", data: {} } } as Partial<Beat>);
+        const queue = [beat(0), f(1, "a"), beat(2), f(3, "b"), beat(4), f(5, "c")];
+        const p = createPlayer();
+        expect(catchUpTarget(p, queue)).toBe(4);
+        p.i = 4;
+        expect(catchUpTarget(p, queue)).toBeNull(); // only the current turn left: play it
+    });
+
+    it("a consent pause stops the turn there: the card shows, nothing is skipped past it", () => {
+        const seqLine = seq.beatsForChat({ at: at(10), turnId: "t2", type: "consent", agent: "Demo Agent", text: "", scopes: ["orders:read"] })[0];
+        const queue = [beat(0), beat(1), seqLine];
+        const pacer = createChatPacer();
+        pacer.onReply("t2", { pause: { kind: "consent" } });
+        expect(pacer.onBeatStart(seqLine, 2)).toEqual([{ type: "final", turnId: "t2", reply: { pause: { kind: "consent" } } }]);
+        expect(catchUpTarget(createPlayer(), queue)).toBeNull();
+        expect(seqLine.final).toBe(true);
+    });
+});
+
+describe("rows", () => {
+    const g = (i: number, group?: string) => ({ t: i, kind: "request", from: "demo", to: "gwOutdoor", text: `b${i}`, ref: { kind: "call", data: { i } }, ...(group ? { group } : {}) }) as Beat;
+
+    it("a run of discovery beats is one row; open, its beats follow it", () => {
+        const queue = [g(0, "discovery"), g(1, "discovery"), g(2, "discovery"), g(3), g(4, "internal"), g(5, "internal"), g(6)];
+        const closed = layoutRows(queue, [0, 1, 2, 3, 4, 5, 6]);
+        expect(closed.map((r) => (r.type === "group" ? `${r.group}×${r.indexes.length}` : r.index))).toEqual(["discovery×3", 3, "internal×2", 6]);
+        const open = layoutRows(queue, [0, 1, 2, 3], new Set(["discovery:0"]));
+        expect(open.map((r) => (r.type === "group" ? r.key : r.index))).toEqual(["discovery:0", 0, 1, 2, 3]);
+    });
+
+    it("discovery and the internal calls of a request are grouped by the script", () => {
+        expect(seq.beatsForCall(call({ path: "/.well-known/poppy.json" })).map((b) => b.group)).toEqual(["discovery", "discovery"]);
+        expect(seq.beatsForCall(call({ path: "/api/v1/orders" }))[0].group).toBeUndefined();
+        const [internal] = seq.beatsForAudit({ at: at(1), component: "gateway-aurora-outdoor", target: "orders", action: "GET /orders", outcome: "ok", sid: "s" });
+        expect(internal.group).toBe("internal");
+    });
+});
+

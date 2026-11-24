@@ -1,5 +1,5 @@
 // Chat session for the control panel: one conversation at a time (single-user demo), sharing the
-// environment with the guided scenarios. Every call goes through the trace (Theater, diagram) and
+// environment with the guided scenarios. Every call goes through the trace (sequence diagram) and
 // the Company's audit; each turn adds its own metrics to the audit.
 import { randomBytes } from "node:crypto";
 import type { AppConfig } from "../../shared/config.ts";
@@ -12,7 +12,7 @@ import type { AgentBrain } from "./brain.ts";
 import { PoppyRuntime } from "./poppy-runtime.ts";
 import { RulesBrain } from "./rules-brain.ts";
 
-export type ChatItem = { kind: "chat"; at: string; turnId: string; type: "user" | "reply" | "consent" | "confirm" | "error" | "stopped"; agent: string; text: string; scopes?: string[] };
+export type ChatItem = { kind: "chat"; at: string; turnId: string; type: "user" | "reply" | "consent" | "confirm" | "error" | "stopped"; agent: string; text: string; scopes?: string[]; client?: string };
 export type ChatSettings = { agent: string; brand: string; brain: AgentBrain["id"] };
 export type ChatReply = TurnResult & { turnId?: string; calls: CallRecord[]; summary: { calls: number; signIn: boolean; scopes: string[]; refusals: number } };
 
@@ -61,8 +61,9 @@ export class ChatService {
         return this.info();
     }
 
-    async message(text: string): Promise<ChatReply> {
-        return this.turn(text, (a) => a.send(text));
+    // `client`: the panel that sent it, so other panels on the same stack can say so.
+    async message(text: string, client?: string): Promise<ChatReply> {
+        return this.turn(text, (a) => a.send(text), client);
     }
 
     async resolve(pauseId: string, approve: boolean, scopes?: string[]): Promise<ChatReply> {
@@ -92,15 +93,15 @@ export class ChatService {
     }
 
     // One turn = Marta's line, the protocol calls it causes, then one final line (answer, consent
-    // request, confirmation or error). The chat and the Theater show the same sequence: every line
+    // request, confirmation or error). The chat and the diagram show the same sequence: every line
     // carries the turn id, and the HTTP reply carries it too.
-    private turn(userText: string | undefined, act: (a: ChatAgent) => Promise<TurnResult>): Promise<ChatReply> {
+    private turn(userText: string | undefined, act: (a: ChatAgent) => Promise<TurnResult>, client?: string): Promise<ChatReply> {
         return this.runner.exclusive(async () => {
             const turnId = `turn_${randomBytes(6).toString("base64url")}`;
             const agentName = this.runner.agent(this.settings.agent)?.name ?? "Personal Agent";
             const line = (item: Omit<ChatItem, "kind" | "at" | "agent" | "turnId">) => this.emit({ kind: "chat", at: new Date().toISOString(), agent: agentName, turnId, ...item });
-            if (!this.agent) this.emit({ kind: "scenario", id: "CHAT", status: "running" }); // a new act in the Theater
-            if (userText) line({ type: "user", text: userText });
+            if (!this.agent) this.emit({ kind: "scenario", id: "CHAT", status: "running" }); // a new act in the diagram
+            if (userText) line({ type: "user", text: userText, ...(client ? { client } : {}) });
             let r: TurnResult;
             let before = 0;
             try {

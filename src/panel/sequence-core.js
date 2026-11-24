@@ -1,6 +1,6 @@
-// Theater view, pure part: turns the panel's call records and audit events into "beats" (one
-// character speaking to another) using the phrase map in theater-script.json. No DOM here, so the
-// same module runs in the browser and in the tests.
+// Sequence diagram, pure part: turns the panel's call records, audit events and chat lines into
+// "beats" (one arrow between two columns) using the phrase map in sequence-script.json, and decides
+// which columns are on screen. No DOM here, so the same module runs in the browser and in the tests.
 
 const MAX_TEXT = 140;
 // Company events tied to a call sit at start + n × STEP; the reply never comes before them.
@@ -17,24 +17,6 @@ export function interpolate(template, vars) {
     return String(template ?? "").replace(/\{(\w+)\}/g, (_, k) => (vars[k] === undefined || vars[k] === null ? "" : String(vars[k])));
 }
 
-// Splits text into lines of at most `max` characters, on spaces when possible.
-export function wrapText(text, max) {
-    const lines = [];
-    let line = "";
-    for (let word of String(text).split(/\s+/).filter(Boolean)) {
-        while (word.length > max) {
-            if (line) lines.push(line), (line = "");
-            lines.push(word.slice(0, max));
-            word = word.slice(max);
-        }
-        if (!line) line = word;
-        else if (line.length + 1 + word.length <= max) line += ` ${word}`;
-        else lines.push(line), (line = word);
-    }
-    if (line) lines.push(line);
-    return lines;
-}
-
 // Inserts a beat keeping the not-yet-played part of the queue ordered by time.
 export function insertBeat(queue, beat, fromIndex = 0) {
     let i = queue.length;
@@ -49,7 +31,7 @@ function get(obj, path) {
 
 const scopeList = (v) => (Array.isArray(v) ? v : typeof v === "string" ? v.split(/\s+/) : []).filter(Boolean);
 
-export function createTheater(script) {
+export function createSequence(script) {
     const aliases = script.aliases.map((a) => ({ re: new RegExp(a.match, "i"), id: a.id }));
     const cast = new Map(script.cast.map((c) => [c.id, c]));
     const labels = (v) => scopeList(v).map((s) => script.scopes[s] ?? s);
@@ -63,7 +45,7 @@ export function createTheater(script) {
         const c = cast.get(id);
         if (!c) return undefined;
         const kind = script.kinds?.[c.kind];
-        return { id, name: c.name, kind: c.kind, kindLabel: kind?.label ?? c.kind, tag: c.owner ? `${kind?.label ?? c.kind} ${c.owner}` : (kind?.label ?? c.kind), icon: c.icon, zone: c.zone };
+        return { id, name: c.name, title: c.title ?? c.name, sub: c.sub ?? "", kind: c.kind, kindLabel: kind?.label ?? c.kind, tag: c.owner ? `${kind?.label ?? c.kind} ${c.owner}` : (kind?.label ?? c.kind), icon: c.icon, zone: c.zone };
     }
 
     // Crossing between Marta's side (or another site) and the shop's border is the Poppy protocol;
@@ -183,9 +165,10 @@ export function createTheater(script) {
         const replyFrom = rule.replyFrom ?? to;
         const outcome = outcomeFor(ok, vars.error, vars, rule.outcome);
         const reply = clip(interpolate(rule.reply, vars)) || (outcome.ok ? "Ok." : outcome.reason);
+        const group = rule.group ? { group: rule.group } : {};
         return [
-            { t, kind: "request", from, to, text: clip(interpolate(rule.say, vars)), badge: badgeFor(call, rule), ref },
-            { t: t + Math.max(MIN_REPLY_MS, call.durationMs ?? 0), kind: "reply", from: replyFrom, to: from, text: reply, outcome, outcomeOn: to, ref },
+            { t, kind: "request", from, to, text: clip(interpolate(rule.say, vars)), badge: badgeFor(call, rule), ref, ...group },
+            { t: t + Math.max(MIN_REPLY_MS, call.durationMs ?? 0), kind: "reply", from: replyFrom, to: from, text: reply, outcome, outcomeOn: to, ref, ...group },
         ];
     }
 
@@ -202,7 +185,7 @@ export function createTheater(script) {
         return undefined;
     }
 
-    // What the Company recorded: internal calls between the doorkeeper and the departments, and
+    // What the Company recorded: internal calls between the gateway and the services, and
     // decisions worth showing (rejections, blocks). Everything else stays in the audit table.
     function beatsForAudit(e) {
         const rule = auditRuleFor(e);
@@ -215,15 +198,17 @@ export function createTheater(script) {
         const say = clip(interpolate(rule.say, vars));
         if (rule.self) {
             const outcome = rule.outcome ? outcomeFor(rule.outcome.ok, "", vars, rule.outcome) : undefined;
-            return [{ t, kind: "thought", from, to: from, text: say, outcome, outcomeOn: outcome ? from : undefined, standalone: Boolean(rule.standalone), ref }];
+            return [{ t, kind: "thought", from, to: from, text: say, outcome, outcomeOn: outcome ? from : undefined, standalone: Boolean(rule.standalone), ref, ...(rule.group ? { group: rule.group } : {}) }];
         }
         const to = characterFor(e.target);
         if (!to) return [];
         vars.toName = cast.get(to)?.name ?? "";
         const outcome = outcomeFor(e.outcome === "ok", e.outcome === "error" ? "timeout" : "default", vars, rule.outcome);
+        // Internal calls of one request read as a single expandable row ("Chiamate interne · 12").
+        const group = rule.group ?? "internal";
         return [
-            { t: t - 1, kind: "request", from, to, text: say, badge: script.credentials.internal, ref },
-            { t, kind: "reply", from: to, to: from, text: clip(interpolate(rule.reply ?? "", vars)) || (outcome.ok ? "Ok." : outcome.reason), outcome, outcomeOn: to, ref },
+            { t: t - 1, kind: "request", from, to, text: say, badge: script.credentials.internal, ref, group },
+            { t, kind: "reply", from: to, to: from, text: clip(interpolate(rule.reply ?? "", vars)) || (outcome.ok ? "Ok." : outcome.reason), outcome, outcomeOn: to, ref, group },
         ];
     }
 
@@ -276,11 +261,11 @@ const WINDOW_BEFORE_MS = 10;
 const WINDOW_AFTER_MS = 30;
 const MAX_EVENTS = 200;
 
-export function createTimeline(theater) {
+export function createTimeline(seq) {
     const queue = [];
     const spans = [];
     const events = []; // Company events: { beats, requestId, sid, from, t, span }
-    let played = 0; // beats before this index are on stage already and never move
+    let played = 0; // beats before this index are drawn already and never move
 
     const place = (b) => insertBeat(queue, b, played);
     const movable = (ev) => ev.beats.every((b) => queue.indexOf(b) >= played);
@@ -310,7 +295,7 @@ export function createTimeline(theater) {
             if (i >= 0) queue.splice(i, 1);
             b.t = span.start + ++span.n * ATTACH_STEP_MS; // after the request, before the reply
             if (span.via) {
-                // The doorkeeper acted for the chat assistant: show the assistant doing it.
+                // The gateway acted for the chat assistant: show the assistant doing it.
                 for (const k of ["from", "to", "outcomeOn"]) if (b[k] === span.to) b[k] = span.via;
             }
             place(b);
@@ -324,28 +309,28 @@ export function createTimeline(theater) {
             played = i;
         },
         addCall(call) {
-            const beats = theater.beatsForCall(call);
+            const beats = seq.beatsForCall(call);
             beats.forEach(place);
             if (!beats.length) return beats;
             const start = Date.parse(call.at);
             const claims = call.credentials?.sessionJwt?.claims ?? {};
-            const to = theater.characterFor(call.target);
+            const to = seq.characterFor(call.target);
             spans.push({ jti: claims.jti, sid: claims.sid, to, via: beats[0].to !== to ? beats[0].to : undefined, start, end: start + (call.durationMs ?? 0), n: 0 });
             const span = spans[spans.length - 1];
             for (const ev of events) if ((!ev.span || (ev.requestId && ev.requestId === span.jti)) && movable(ev)) settle(ev);
             return beats;
         },
         addChat(item) {
-            const beats = theater.beatsForChat(item);
+            const beats = seq.beatsForChat(item);
             beats.forEach(place);
             return beats;
         },
         addAudit(event) {
-            const beats = theater.beatsForAudit(event);
+            const beats = seq.beatsForAudit(event);
             if (!beats.length) return beats;
             beats.forEach(place);
             if (beats[0].standalone) return beats; // a decision of its own (an administrator's), not part of a call
-            const ev = { beats, requestId: event.requestId, sid: event.sid, from: theater.characterFor(event.component), t: Date.parse(event.at), span: undefined };
+            const ev = { beats, requestId: event.requestId, sid: event.sid, from: seq.characterFor(event.component), t: Date.parse(event.at), span: undefined };
             settle(ev);
             events.push(ev);
             if (events.length > MAX_EVENTS) events.shift();
@@ -354,7 +339,114 @@ export function createTimeline(theater) {
     };
 }
 
-// ---- shared by the Theater and the chat ----------------------------------------------------
+// ---- pace and rows ---------------------------------------------------------------------------
+
+const isSeparatorBeat = (b) => b.ref?.kind === "chat" && b.chatType === "user";
+
+// How long a beat stays on screen. The longer the turn, the shorter each of its beats (down to
+// minHoldMs), so a turn reads in about turnBudgetMs whatever its length; beats folded into a group
+// row only flash by. `beats` is the length of the turn being played (see turnLength).
+export function paceFor(beat, beats, pace, folded = false) {
+    if (folded) return { travel: 0, hold: pace.minHoldMs };
+    const hold = isSeparatorBeat(beat) ? pace.separatorMs : beat.kind === "thought" ? pace.thoughtMs : beat.kind === "reply" ? pace.replyHoldMs : pace.holdMs;
+    const travel = beat.kind === "thought" || isSeparatorBeat(beat) ? 0 : pace.travelMs;
+    const budget = pace.hurry ? pace.hurryBudgetMs : pace.turnBudgetMs;
+    const full = travel + hold;
+    if (beats * full <= budget) return { travel, hold };
+    const scale = budget / (beats * full);
+    return { travel: Math.round(travel * scale), hold: Math.max(pace.minHoldMs, Math.round(hold * scale)) };
+}
+
+// The turn being played: from its first beat (after the previous turn's final line) to the last
+// beat queued so far. Its length sets the pace of every beat in it.
+export function turnLength(p, queue) {
+    let start = Math.min(p.i, queue.length);
+    while (start > 0 && !queue[start - 1].final) start--;
+    return Math.max(1, queue.length - start);
+}
+
+// Where the diagram stands: drawn so far, total, whether it is moving.
+export function progress(p, queue) {
+    const drawn = Math.min(queue.length, p.i + (p.current ? 1 : 0));
+    return { drawn, total: queue.length, behind: queue.length - drawn, playing: p.playing };
+}
+
+// Draws every beat up to `until` at once ("Salta alla fine", back from a hidden tab). The same
+// start/arrive/end events as advancePlayer, so the chat sees every step and the final line.
+export function skipPlayer(p, queue, until = queue.length) {
+    const events = [];
+    if (p.current) {
+        events.push({ type: "end", index: p.i, beat: p.current });
+        p.current = null;
+        p.i++;
+    }
+    for (; p.i < Math.min(until, queue.length); p.i++) {
+        const beat = queue[p.i];
+        events.push({ type: "start", index: p.i, beat }, { type: "arrive", index: p.i, beat }, { type: "end", index: p.i, beat });
+    }
+    return events;
+}
+
+// More than one whole turn still to play: catch up to the start of the last one.
+export function catchUpTarget(p, queue) {
+    const finals = [];
+    for (let i = p.i + (p.current ? 1 : 0); i < queue.length; i++) if (queue[i].final) finals.push(i);
+    return finals.length >= 2 ? finals[finals.length - 2] + 1 : null;
+}
+
+// Rows on screen from the beats drawn. A run of consecutive beats of the same group (discovery,
+// the internal calls of one request) is one row, "Discovery · 5 chiamate"; open, its beats follow
+// it. Ungrouped beats are rows of their own.
+export function layoutRows(queue, shown, open = new Set()) {
+    const rows = [];
+    let run = null;
+    for (const index of shown) {
+        const b = queue[index];
+        if (!b?.group) {
+            run = null;
+            rows.push({ type: "beat", index });
+            continue;
+        }
+        if (!run || run.group !== b.group) {
+            run = { type: "group", group: b.group, key: `${b.group}:${index}`, indexes: [] };
+            rows.push(run);
+        }
+        run.indexes.push(index);
+        if (open.has(run.key)) rows.push({ type: "beat", index, key: run.key });
+    }
+    return rows;
+}
+
+// ---- columns -------------------------------------------------------------------------------
+
+// The columns on screen, left to right. Fixed ones always; of a choice (Demo Agent or Agente B, one
+// gateway or the other) the selected one and any other that took part; optional ones (the
+// imitator) only once they take part. A group (the internal services) is one column, or, expanded,
+// one column per member that took part.
+export function visibleColumns(script, { selected = {}, seen = new Set(), expanded = new Set() } = {}) {
+    const out = [];
+    for (const c of script.columns) {
+        if (c.id) {
+            if (!c.optional || seen.has(c.id)) out.push({ id: c.id });
+        } else if (c.choice) {
+            const pick = selected[c.selected] ?? c.choice[0];
+            for (const id of c.choice) if (id === pick || seen.has(id)) out.push({ id });
+        } else if (c.group) {
+            const members = c.members.filter((m) => seen.has(m));
+            if (expanded.has(c.group) && members.length) for (const id of members) out.push({ id, group: c.group });
+            else out.push({ id: c.group, group: c.group, collapsed: true, name: c.name, sub: c.sub, icon: c.icon, members: c.members });
+        }
+    }
+    return out;
+}
+
+// The column a character is drawn in: its own, or its group's while the group is collapsed.
+export function displayColumn(script, columns, id) {
+    if (columns.some((c) => c.id === id)) return id;
+    return script.columns.find((c) => c.group && c.members.includes(id))?.group ?? id;
+}
+
+// ---- shared by the diagram and the chat ----------------------------------------------------
 
 // "Who → who" as every view prints it. A system checks; only people and agents think.
 export function beatLabel(beat, nameOf, kindOf = () => undefined) {
@@ -364,17 +456,8 @@ export function beatLabel(beat, nameOf, kindOf = () => undefined) {
     return kindOf(beat.from) === "system" ? `${from} registra` : `${from} pensa`;
 }
 
-// Protocol steps of a chat turn: the beats between the previous chat line and the turn's final line.
-export function turnSteps(queue, turnId) {
-    const end = queue.findIndex((b) => b.final && b.turnId === turnId);
-    if (end < 0) return [];
-    let start = end - 1;
-    while (start >= 0 && queue[start].ref?.kind !== "chat") start--;
-    return queue.slice(start + 1, end).filter((b) => b.ref?.kind === "call" || b.ref?.kind === "audit");
-}
-
-// The one clock both views follow. A beat starts, its message arrives (travel), it stays readable
-// (hold), it ends. Pause, step and speed act here, so the chat keeps the Theater's pace.
+// The one clock the diagram and the chat follow. A beat starts, its arrow is drawn (travel), it
+// stays current (hold), it ends. Pause, step and speed act here, so the chat keeps the same pace.
 export function createPlayer() {
     return { i: 0, current: null, elapsed: 0, arrived: false, playing: true, step: false, speed: 1 };
 }
@@ -416,7 +499,7 @@ export function advancePlayer(p, queue, dt, timing) {
     return events;
 }
 
-// Keeps the chat in step with the Theater: a protocol step shows when its beat starts; the turn's
+// Keeps the chat in step with the diagram: a protocol step shows when its beat starts; the turn's
 // answer (or card) shows when the turn's final beat starts, whichever of beat and HTTP reply comes
 // first. In instant mode the answer shows as soon as the reply arrives.
 export function createChatPacer() {

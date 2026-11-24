@@ -1,6 +1,6 @@
 // The Personal Agent's HTTP client: every call goes through the address policy and is recorded.
 import { httpRequest, type FetchPolicy, type RawResponse } from "../shared/safe-fetch.ts";
-import { describeSessionJwt, keepHeaders, redactBody, type CallRecord, type Trace } from "./trace.ts";
+import { describeRequest, keepHeaders, redactBody, redactUrl, type CallRecord, type Trace } from "./trace.ts";
 
 export type AgentResponse = RawResponse & { json: unknown; call: CallRecord };
 
@@ -25,7 +25,7 @@ export class AgentHttp {
     async send(
         method: string,
         url: string,
-        opts: { headers?: Record<string, string>; json?: unknown; form?: Record<string, string> | URLSearchParams; credentials?: CallRecord["credentials"]; timeoutMs?: number } = {},
+        opts: { headers?: Record<string, string>; json?: unknown; form?: Record<string, string> | URLSearchParams; timeoutMs?: number } = {},
     ): Promise<AgentResponse> {
         const headers: Record<string, string> = { accept: "application/json", ...(opts.headers ?? {}) };
         let body: string | undefined;
@@ -36,18 +36,18 @@ export class AgentHttp {
             body = new URLSearchParams(opts.form).toString();
             headers["content-type"] = "application/x-www-form-urlencoded";
         }
-        const credentials = { ...(opts.credentials ?? {}) };
-        if (headers["poppy-session"]) credentials.sessionJwt = describeSessionJwt(headers["poppy-session"]);
-        if (headers.authorization) credentials.accessToken = "presente";
+        const sent = opts.json !== undefined ? opts.json : opts.form ? (opts.form instanceof URLSearchParams ? formObject(opts.form) : opts.form) : undefined;
+        const { requestHeaders, credentials } = describeRequest(headers, sent && typeof sent === "object" ? (sent as Record<string, unknown>) : undefined);
         const started = Date.now();
         const base = {
             at: new Date(started).toISOString(),
             actor: this.actor,
             target: this.labelFor(new URL(url).host),
             method,
-            url,
+            url: redactUrl(url),
             credentials,
-            requestBody: opts.json !== undefined ? redactBody(opts.json) : opts.form ? redactBody(opts.form instanceof URLSearchParams ? formObject(opts.form) : opts.form) : undefined,
+            requestHeaders,
+            requestBody: sent !== undefined ? redactBody(sent) : undefined,
         };
         try {
             const res = await httpRequest(url, { method, headers, body }, opts.timeoutMs ? { ...this.policy, timeoutMs: opts.timeoutMs } : this.policy);

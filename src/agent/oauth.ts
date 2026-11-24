@@ -50,7 +50,7 @@ export class OAuthClient {
     }
 
     private token(form: Record<string, string>) {
-        return this.http.send("POST", this.meta.token_endpoint, { form, credentials: { clientAssertion: "presente" } });
+        return this.http.send("POST", this.meta.token_endpoint, { form });
     }
 
     async signIn(scopes: string[], browser: UserBrowser): Promise<Tokens> {
@@ -74,7 +74,6 @@ export class OAuthClient {
             // 4.2: use PAR whenever the metadata lists it.
             const par = await this.http.send("POST", this.meta.pushed_authorization_request_endpoint, {
                 form: { ...params, ...(await this.assertion()) },
-                credentials: { clientAssertion: "presente" },
             });
             const body = par.json as { request_uri?: string; error?: string; error_description?: string };
             if (par.status !== 201 || !body.request_uri) throw new SignInError(body.error ?? "par_failed", body.error_description ?? `PAR HTTP ${par.status}`);
@@ -109,7 +108,6 @@ export class OAuthClient {
     async revoke(refreshToken: string): Promise<number> {
         const res = await this.http.send("POST", this.meta.revocation_endpoint, {
             form: { token: refreshToken, token_type_hint: "refresh_token", ...(await this.assertion()) },
-            credentials: { clientAssertion: "presente" },
         });
         return res.status;
     }

@@ -14,9 +14,12 @@ const STATIC: Record<string, string> = {
     "index.html": "text/html; charset=utf-8",
     "panel.js": "text/javascript; charset=utf-8",
     "panel.css": "text/css; charset=utf-8",
-    "theater.js": "text/javascript; charset=utf-8",
-    "theater-core.js": "text/javascript; charset=utf-8",
-    "theater-script.json": "application/json; charset=utf-8",
+    "sequence.js": "text/javascript; charset=utf-8",
+    "sequence-core.js": "text/javascript; charset=utf-8",
+    "sequence-script.json": "application/json; charset=utf-8",
+    "detail.js": "text/javascript; charset=utf-8",
+    "detail-core.js": "text/javascript; charset=utf-8",
+    "explanations.json": "application/json; charset=utf-8",
     "chat.js": "text/javascript; charset=utf-8",
     "cast-icons.js": "text/javascript; charset=utf-8",
 };
@@ -100,9 +103,11 @@ export function buildControl(opts: { config: AppConfig; runner: ScenarioRunner; 
         }
     });
     app.post("/api/chat/message", async (req, reply) => {
-        const text = (req.body as { text?: unknown } | undefined)?.text;
+        const b = (req.body ?? {}) as { text?: unknown; client?: unknown };
+        const text = b.text;
         if (typeof text !== "string" || !text.trim() || text.length > 2000) return reply.code(400).send({ error: "testo mancante o troppo lungo" });
-        return chat.message(text.trim());
+        const client = typeof b.client === "string" && /^[a-z0-9]{1,16}$/.test(b.client) ? b.client : undefined;
+        return chat.message(text.trim(), client);
     });
     app.post("/api/chat/resolve", async (req, reply) => {
         const b = (req.body ?? {}) as { pauseId?: unknown; approve?: unknown; scopes?: unknown };
@@ -111,11 +116,6 @@ export function buildControl(opts: { config: AppConfig; runner: ScenarioRunner; 
         return chat.resolve(b.pauseId, b.approve, scopes);
     });
 
-    app.get("/api/audit", async (req) => {
-        const q = new URLSearchParams(req.query as Record<string, string>);
-        const res = await fetch(`${config.internal.services.audit}/events?${q}`, { headers: { "x-admin-token": adminToken } });
-        return res.json();
-    });
 
     app.get("/api/stream", (req, reply) => {
         reply.hijack();

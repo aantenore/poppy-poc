@@ -4,7 +4,7 @@ Profondità: **Standard**. Il sistema scrive su servizi interni (reso, irreversi
 
 ## 1. Obiettivo
 
-Marta scrive in linguaggio naturale al Demo Agent (o ad Agente B). L'agente capisce l'intento, usa Poppy verso il brand scelto e risponde. Teatro e diagramma mostrano ogni passo. Utile = il pubblico vede, da una frase, quali chiamate partono, con quale credenziale, dove serve il consenso di Marta e dove il negozio dice di no.
+Marta scrive in linguaggio naturale al Demo Agent (o ad Agente B). L'agente capisce l'intento, usa Poppy verso il brand scelto e risponde. Il diagramma di sequenza mostra ogni passo. Utile = il pubblico vede, da una frase, quali chiamate partono, con quale credenziale, dove serve il consenso di Marta e dove il negozio dice di no.
 
 Non obiettivi: memoria tra sessioni, più agenti che collaborano, streaming token per token, agente lato Company con LLM (resta a regole, D10).
 
@@ -56,7 +56,7 @@ Il ciclo non può girare all'infinito. Un turno va dal messaggio di Marta alla r
 
 Scope negati: se Marta nega uno scope, il codice lo blocca fino al suo messaggio successivo. Non compare una nuova scheda di consenso e l'azione torna "declined"; per gli strumenti che lo richiedono la chiamata al negozio non parte.
 
-All'arresto, ogni chiamata ancora aperta riceve "Non eseguito", così lo storico resta valido. In chat e nel Teatro compare il passo rosso "Agente fermato: …", e l'audit `chat.turn` registra `stop_reason`. Ogni tool call riceve sempre un risultato, anche se negato o scaduto, e finisce nell'audit.
+All'arresto, ogni chiamata ancora aperta riceve "Non eseguito", così lo storico resta valido. In chat e nel diagramma di sequenza compare il passo rosso "Agente fermato: …", e l'audit `chat.turn` registra `stop_reason`. Ogni tool call riceve sempre un risultato, anche se negato o scaduto, e finisce nell'audit.
 
 ## 5. Strumenti (pochi, a livello di dominio)
 
@@ -136,7 +136,7 @@ Metriche per messaggio nell'audit: passi, token in/out, token in cache, latenza,
 
 1. Porta `AgentBrain`, `RulesBrain`, registro strumenti sopra i client esistenti, motore dei permessi con le due pause.
 2. Redattore e test sul payload in uscita.
-3. Chat nel pannello (Chat + Teatro affiancati), schede consenso e conferma.
+3. Chat nel pannello (chat e diagramma di sequenza affiancati), schede consenso e conferma.
 4. `AnthropicBrain`, budget, fail closed, metriche nell'audit.
 5. Casi di valutazione e scenario di injection.
 6. Aggiornare `DEMO-SCRIPT.md`, `README.md`, `DECISIONS.md`.
@@ -147,4 +147,4 @@ Metriche per messaggio nell'audit: passi, token in/out, token in cache, latenza,
 - Il test sul payload in uscita non trova credenziali.
 - Il reso non parte mai senza la conferma di Marta, anche se il modello lo chiede.
 - Con la chiave assente o il modello in errore, nessuna azione parte e la chat lo dice.
-- Una prova dal vivo con il modello sul caso del reso mostra consenso, conferma e traccia completa nel Teatro.
+- Una prova dal vivo con il modello sul caso del reso mostra consenso, conferma e traccia completa nel diagramma di sequenza.

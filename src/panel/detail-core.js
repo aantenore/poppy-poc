@@ -1,0 +1,150 @@
+// Detail of one interaction, pure part: explanation from explanations.json, status meaning, the
+// origin of each field (Poppy, standard, Aurora), "copy as curl" with placeholders, and the calls
+// tied to it (a 401, the sign-in it caused, the retry). Reads only what the trace recorded, which
+// is already redacted; no call is made again.
+
+// Field names by origin: Personal Agent Protocol, existing standards (OAuth, HTTP, MCP), or chosen
+// by Aurora.
+const POPPY = new Set(["poppy-session", "poppy-version", "poppy-extensions", "poppy_dlg", "sid", "agent_id", "protocol_version", "organization", "scope_hints", "changes", "personal_data", "apis", "agent", "protocols", "web", "browser_session_endpoint", "tasks", "excluded_tasks", "alternative", "instructions", "references", "feedback", "conversation_id", "events", "cursor", "has_more", "working", "handoff", "responder", "closed", "author", "role", "as_of_request", "as_of_cursor", "context", "user_available", "parent_conversation_id", "user_requested_event_id", "protected_resources", "task", "description"]);
+const STD = new Set(["authorization", "www-authenticate", "access_token", "refresh_token", "token_type", "expires_in", "scope", "scopes_supported", "iss", "aud", "iat", "exp", "nbf", "jti", "sub", "htm", "htu", "ath", "kid", "alg", "typ", "cnf", "client_id", "client_assertion", "client_assertion_type", "code", "code_verifier", "code_challenge", "code_challenge_method", "state", "redirect_uri", "request_uri", "response_type", "prompt", "resource", "authorization_servers", "issuer", "jsonrpc", "method", "params", "result", "id", "accept", "content-type", "cache-control", "retry-after", "location", "set-cookie", "cookie", "idempotency-key", "idempotent-replayed", "allow", "openapi", "servers", "paths", "error", "error_description", "grant_type", "token_endpoint", "revocation_endpoint", "authorization_endpoint", "grant_types_supported", "structuredContent", "content", "protocolVersion", "capabilities", "clientInfo", "serverInfo", "type", "text", "mcp-protocol-version", "username", "password", "arguments", "name"]);
+
+export function originOf(name) {
+    const k = String(name).toLowerCase();
+    return POPPY.has(k) ? "poppy" : STD.has(k) ? "std" : "company";
+}
+
+const HIDDEN = /\[oscurato · ([^·\]]+) · (\d+) caratteri\]/;
+
+// "[oscurato · access token · 43 caratteri]" → { kind, length }; anything else → null.
+export function hiddenValue(v) {
+    const m = typeof v === "string" ? v.match(new RegExp(`^${HIDDEN.source}$`)) : null;
+    return m ? { kind: m[1], length: Number(m[2]) } : null;
+}
+
+function get(obj, path) {
+    return path.split(".").reduce((o, k) => (o === undefined || o === null ? undefined : o[k]), obj);
+}
+
+function matches(when, call) {
+    const path = new URL(call.url).pathname;
+    if (when.path && !new RegExp(when.path).test(path)) return false;
+    if (when.method && when.method !== call.method) return false;
+    if (when.status !== undefined && when.status !== call.status) return false;
+    if (when.fields && !Object.entries(when.fields).every(([k, re]) => get(call, k) !== undefined && new RegExp(re).test(String(get(call, k))))) return false;
+    return true;
+}
+
+const linkOf = (content, r) => (r.url ? r.url : r.rfc ? `${content.rfc}${r.rfc}` : `${content.spec}${r.spec ? `#${r.spec}` : ""}`);
+
+// What happens, why, what it enables, and where it is written.
+export function explain(content, ref) {
+    const pick = ref.kind === "audit" ? content.audit.find((r) => new RegExp(r.when.action).test(ref.data.action ?? "")) : ref.kind === "call" ? content.calls.find((r) => matches(r.when, ref.data)) : undefined;
+    if (!pick) return undefined;
+    return { title: pick.title, what: pick.what, why: pick.why, enables: pick.enables, refs: (pick.refs ?? []).map((r) => ({ label: r.label, href: linkOf(content, r) })) };
+}
+
+export function statusMeaning(content, call) {
+    const base = content.status[String(call.status)] ?? String(call.status);
+    const err = call.responseBody && typeof call.responseBody === "object" ? call.responseBody.error : undefined;
+    return typeof err === "string" && call.status !== 200 ? `${base} (${err})` : base;
+}
+
+// ---- copy as curl ----------------------------------------------------------------------------
+
+// Our placeholders travel between two NUL markers, which recorded text never contains, so a
+// "${HOME}" written by a user or the shop stays literal text.
+const MARK = "\u0000";
+const placeholder = (kind) => `${MARK}${kind.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "")}${MARK}`;
+const unhide = (s) => String(s).replaceAll(MARK, "").replace(new RegExp(HIDDEN.source, "g"), (_m, kind) => placeholder(kind));
+const PLACEHOLDER = new RegExp(`${MARK}([A-Z0-9_]+)${MARK}`, "g");
+const sq = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;
+// One shell word: recorded text in single quotes (nothing in it is expanded, whatever the shop or
+// a user wrote), our own placeholders as "${NAME}" so the shell fills them in.
+function arg(s) {
+    const parts = [];
+    let last = 0;
+    for (const m of s.matchAll(PLACEHOLDER)) {
+        if (m.index > last) parts.push(sq(s.slice(last, m.index)));
+        parts.push(`"\${${m[1]}}"`);
+        last = m.index + m[0].length;
+    }
+    if (last < s.length || !parts.length) parts.push(sq(s.slice(last)));
+    return parts.join("");
+}
+
+// A curl command for the recorded request. Every secret is a ${PLACEHOLDER} to fill in.
+export function curlFor(call) {
+    const lines = [`curl -X ${arg(call.method)} ${arg(unhide(call.url))}`];
+    for (const [k, v] of Object.entries(call.requestHeaders ?? {})) {
+        let value = unhide(v);
+        if (k === "poppy-session") value = placeholder("POPPY_SESSION");
+        lines.push(`-H ${arg(`${k}: ${value}`)}`);
+    }
+    const body = call.requestBody;
+    const type = call.requestHeaders?.["content-type"] ?? "";
+    if (body !== undefined && /x-www-form-urlencoded/.test(type)) {
+        for (const [k, v] of Object.entries(body)) for (const one of [].concat(v)) lines.push(`--data-urlencode ${arg(`${k}=${k === "client_assertion" ? placeholder("CLIENT_ASSERTION") : unhide(one)}`)}`);
+    } else if (body !== undefined) {
+        lines.push(`--data ${arg(unhide(JSON.stringify(body)))}`);
+    }
+    return lines.join(" \\\n  ");
+}
+
+// ---- calls tied together -------------------------------------------------------------------
+
+const SIGN_IN = /^\/(request|auth|interaction|token)(\/|$)|\/login$|\/confirm$/;
+const pathOf = (c) => new URL(c.url).pathname;
+const refused = (c) => c.status === 401 || c.status === 403;
+const ok = (c) => typeof c.status === "number" && c.status < 400;
+
+const signInStep = (c) => SIGN_IN.test(pathOf(c)) || c.actor === "Browser di Marta";
+const sameRequest = (a, b) => a.method === b.method && pathOf(a) === pathOf(b);
+
+// The refusal whose story a call belongs to: itself, or an earlier 401/403 followed only by
+// sign-in steps up to this call (a sign-in step, or the same request retried).
+function storyStart(calls, at) {
+    const c = calls[at];
+    if (refused(c) && !signInStep(c)) return at;
+    for (let i = at - 1; i >= 0; i--) {
+        const p = calls[i];
+        if (refused(p) && !signInStep(p)) return signInStep(c) || sameRequest(p, c) ? i : -1;
+        if (!signInStep(p)) return -1;
+    }
+    return -1;
+}
+
+// Rows to highlight for the selected one: its own request and reply, the internal calls it caused,
+// and, around a refusal, the sign-in it led to and the retry that worked.
+export function relatedIndexes(queue, index) {
+    const sel = queue[index];
+    if (!sel || sel.ref.kind === "chat") return [];
+    const calls = [];
+    for (const b of queue) if (b.ref.kind === "call" && !calls.includes(b.ref.data)) calls.push(b.ref.data);
+    let chain = [];
+    if (sel.ref.kind === "call") {
+        const at = calls.indexOf(sel.ref.data);
+        const start = storyStart(calls, at);
+        if (start < 0) chain = [sel.ref.data];
+        else {
+            const first = calls[start];
+            chain = [first];
+            for (const n of calls.slice(start + 1)) {
+                if (sameRequest(n, first)) {
+                    chain.push(n);
+                    if (ok(n)) break;
+                } else if (signInStep(n)) chain.push(n);
+                else break;
+            }
+        }
+    } else {
+        // An internal call belongs to the agent's request that carried the same request id.
+        const owner = calls.find((c) => c.credentials?.sessionJwt?.claims?.jti === sel.ref.data.requestId);
+        if (owner) chain = [owner];
+    }
+    const jtis = new Set(chain.map((c) => c.credentials?.sessionJwt?.claims?.jti).filter(Boolean));
+    const out = [];
+    queue.forEach((b, i) => {
+        if (b === sel || (b.ref.kind === "call" && chain.includes(b.ref.data)) || (b.ref.kind === "audit" && b.ref.data.requestId && jtis.has(b.ref.data.requestId))) out.push(i);
+    });
+    return out;
+}
