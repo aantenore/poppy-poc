@@ -151,6 +151,7 @@
     "user": { "from": "marta", "to": "agent", "text": "{text}" },
     "reply": { "from": "agent", "to": "marta", "text": "{text}" },
     "error": { "from": "agent", "to": "marta", "text": "Non ci sono riuscito: {text}" },
+    "stopped": { "from": "agent", "to": "marta", "text": "Agente fermato: {text}" },
     "consent": { "from": "login", "to": "marta", "text": "Marta, {agentName} chiede il tuo permesso per: {scopeLabels}. Decidi tu, sulla pagina di Aurora." },
     "confirm": { "from": "agent", "to": "marta", "text": "Prima di agire ti chiedo conferma: {text}" }
   },

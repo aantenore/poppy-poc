@@ -197,6 +197,12 @@ describe("chat turns on the shared timeline", () => {
         expect([k.from, k.to, k.text]).toEqual(["demo", "marta", "Prima di agire ti chiedo conferma: Rendere «Giacca»"]);
     });
 
+    it("a stopped turn ends with a red 'Agente fermato' line on the assistant", () => {
+        const [s] = theater.beatsForChat(line("stopped", 7, { text: "troppi errori di fila." }));
+        expect([s.from, s.to, s.final, s.text]).toEqual(["demo", "marta", true, "Agente fermato: troppi errori di fila."]);
+        expect([s.outcome?.ok, s.outcomeOn]).toEqual([false, "demo"]);
+    });
+
     it("a turn's steps are the protocol beats between Marta's line and the final line", () => {
         const tl = createTimeline(theater);
         tl.addChat(line("user", 0));

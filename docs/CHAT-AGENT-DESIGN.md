@@ -42,7 +42,21 @@ messaggio di Marta
   → ripeti entro budget, poi risposta finale
 ```
 
-Budget (da config): massimo 6 tool call per messaggio, 20 s per chiamata al modello, tetto di token per sessione. Superato un budget, l'agente si ferma e lo dice. Ogni tool call riceve un risultato, anche negato o scaduto, e finisce nell'audit.
+Il ciclo non può girare all'infinito. Un turno va dal messaggio di Marta alla riga finale, comprese le sue risposte alle schede. I limiti sono in `config/aurora.json` (`chat`) e il codice li applica per turno a entrambi i motori:
+
+| Limite | Default | Cosa conta | `stop_reason` |
+| --- | --- | --- | --- |
+| `maxModelCalls` | 8 | Ogni chiamata al modello | `max_model_calls` |
+| `maxToolCalls` | 6 | Ogni tentativo: strumenti inesistenti, parametri non validi, errori, pause. Una chiamata ripresa dopo una scheda non conta due volte | `max_tool_calls` |
+| `maxConsecutiveErrors` | 2 | Strumento inesistente, parametri non validi, errore del negozio, tutti di fila. Un esito ok azzera il conteggio | `consecutive_errors` |
+| Azione ripetuta | — | Stesso strumento con gli stessi argomenti normalizzati (ordine delle chiavi, spazi, maiuscole). La seconda volta non viene rieseguita e il modello riceve "già fatto, usa il risultato precedente"; la terza volta il turno si ferma | `repeated_action` |
+| `turnTimeoutMs` | 60 s | Tempo di lavoro dell'agente in tutto il turno: modello, strumenti, accesso di Marta. Il tempo in cui la scheda aspetta Marta non conta | `turn_timeout` |
+| `modelTimeoutMs` / `toolTimeoutMs` | 20 s | Ogni singola chiamata, anche se il motore ignora il segnale di annullamento | `model_error` / errore dello strumento |
+| `sessionTokenBudget` | 60k | Token della sessione | `token_budget` |
+
+Scope negati: se Marta nega uno scope, il codice lo blocca fino al suo messaggio successivo. Non compare una nuova scheda di consenso e l'azione torna "declined"; per gli strumenti che lo richiedono la chiamata al negozio non parte.
+
+All'arresto, ogni chiamata ancora aperta riceve "Non eseguito", così lo storico resta valido. In chat e nel Teatro compare il passo rosso "Agente fermato: …", e l'audit `chat.turn` registra `stop_reason`. Ogni tool call riceve sempre un risultato, anche se negato o scaduto, e finisce nell'audit.
 
 ## 5. Strumenti (pochi, a livello di dominio)
 
@@ -112,6 +126,7 @@ Metriche per messaggio nell'audit: passi, token in/out, token in cache, latenza,
 | --- | --- | --- |
 | Ciclo con strumenti | Percorsi variabili da linguaggio libero | Workflow con routing se i casi reali risultano sempre gli stessi 10 intenti |
 | Pause consenso/conferma | S4 e reso irreversibile | Nessuno: requisito |
+| Limiti anti-loop per turno | Un modello può ripetere chiamate non valide o la stessa azione | Nessuno: requisito (LLM10). Tarare i default sui contatori dell'audit |
 | Redattore | Spec: niente credenziali al modello | Nessuno: requisito |
 | RulesBrain | Demo senza rete e test deterministici | Rimuoverlo solo se la demo dal vivo usa sempre il modello |
 | Cache del prefisso | Prefisso stabile e ripetuto | Misurare il tasso di cache; togliere se irrilevante |

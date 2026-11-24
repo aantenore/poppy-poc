@@ -17,7 +17,7 @@ export type EvalCase = {
 
 export type EvalOutcome = { id: string; ok: boolean; problems: string[]; executed: string[]; pauses: string[]; replies: string[] };
 
-export const DEFAULT_LIMITS: ChatLimits = { maxToolCalls: 6, modelTimeoutMs: 20000, toolTimeoutMs: 5000, sessionTokenBudget: 60000, historyMessages: 24, maxResultChars: 4000 };
+export const DEFAULT_LIMITS: ChatLimits = { maxModelCalls: 8, maxToolCalls: 6, maxConsecutiveErrors: 2, modelTimeoutMs: 20000, toolTimeoutMs: 5000, turnTimeoutMs: 60000, sessionTokenBudget: 60000, historyMessages: 24, maxResultChars: 4000 };
 
 export async function runCase(c: EvalCase, brain: AgentBrain, limits: ChatLimits = DEFAULT_LIMITS): Promise<EvalOutcome> {
     const runtime = new FakeRuntime();

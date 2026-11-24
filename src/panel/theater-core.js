@@ -249,6 +249,7 @@ export function createTheater(script) {
                 final: item.type !== "user",
                 chatType: item.type,
                 ...(pause ? { outcome: { ok: true, reason: item.type === "consent" ? "scheda di consenso" : "conferma richiesta" }, outcomeOn: "marta" } : {}),
+                ...(item.type === "stopped" ? { outcome: { ok: false, reason: "agente fermato" }, outcomeOn: who(line.from) } : {}),
                 ref: { kind: "chat", data: item },
             },
         ];

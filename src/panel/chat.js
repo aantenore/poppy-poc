@@ -117,6 +117,7 @@ function confirmCard(p) {
 function show(r) {
     const after = r.calls?.length || r.steps?.length ? whatHappened(r) : undefined;
     if (r.reply) bubble("agent", r.reply, after);
+    if (r.stopped) bubble("system", `Agente fermato: ${r.stopped.message}`, after);
     if (r.error) {
         const li = bubble("system", r.error, after);
         if (state.info?.settings.brain === "anthropic") {

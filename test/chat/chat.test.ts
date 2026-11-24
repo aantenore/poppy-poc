@@ -136,10 +136,10 @@ describe("fail closed and limits", () => {
     it("stops after the maximum number of tool calls per message", async () => {
         const runtime = new FakeRuntime();
         let n = 0;
-        const loop: AgentBrain = { id: "anthropic", next: async () => ({ toolCalls: [{ id: `l${++n}`, name: "cerca_prodotti", args: { testo: "giacca" } }] }) };
+        const loop: AgentBrain = { id: "anthropic", next: async () => ({ toolCalls: [{ id: `l${++n}`, name: "cerca_prodotti", args: { testo: `giacca ${n}` } }] }) };
         const r = await new ChatAgent({ brain: loop, runtime, limits: { ...DEFAULT_LIMITS, maxToolCalls: 3 } }).send("cerca all'infinito");
         expect(runtime.executed).toHaveLength(3);
-        expect(r.reply).toMatch(/Mi fermo qui/);
+        expect(r.stopReason).toBe("max_tool_calls");
     });
 
     it("rejects unknown tools and invalid arguments", async () => {
@@ -153,5 +153,97 @@ describe("fail closed and limits", () => {
         const r = await new ChatAgent({ brain: bad, runtime, limits: DEFAULT_LIMITS }).send("x");
         expect(r.steps.map((s) => s.outcome)).toEqual(["invalid", "invalid"]);
         expect(runtime.executed).toEqual([]);
+    });
+});
+
+// Engines that never finish: every turn must end within the limits, with the right reason.
+describe("no loops", () => {
+    const call = (id: string, name: string, args: Record<string, unknown>): BrainOutput => ({ toolCalls: [{ id, name, args }] });
+    const counting = (f: (n: number, input: BrainInput) => BrainOutput) => {
+        const b = { id: "anthropic" as const, calls: 0, next: async (input: BrainInput) => f(++b.calls, input) };
+        return b;
+    };
+
+    it("an invalid call repeated forever stops after the allowed consecutive errors", async () => {
+        const runtime = new FakeRuntime();
+        const brain = counting((n) => call(`x${n}`, "dettaglio_ordine", { numero: "non valido" }));
+        const r = await new ChatAgent({ brain, runtime, limits: DEFAULT_LIMITS }).send("x");
+        expect(r.stopReason).toBe("consecutive_errors");
+        expect(brain.calls).toBe(DEFAULT_LIMITS.maxConsecutiveErrors);
+        expect(runtime.executed).toEqual([]);
+    });
+
+    it("unknown tools count as attempts too", async () => {
+        const brain = counting((n) => ({ toolCalls: [1, 2, 3, 4].map((k) => ({ id: `u${n}_${k}`, name: "chiama_url", args: {} })) }));
+        const r = await new ChatAgent({ brain, runtime: new FakeRuntime(), limits: { ...DEFAULT_LIMITS, maxConsecutiveErrors: 99 } }).send("x");
+        expect(r.stopReason).toBe("max_tool_calls");
+        expect(brain.calls).toBe(2);
+        expect(r.steps.filter((s) => s.outcome === "invalid")).toHaveLength(DEFAULT_LIMITS.maxToolCalls);
+    });
+
+    it("the same valid action runs once, is answered from memory once, then the turn stops", async () => {
+        const runtime = new FakeRuntime();
+        // Same arguments, different key order and spacing.
+        const brain = counting((n) => call(`d${n}`, "disponibilita", n % 2 ? { prodotto: "giacca", taglia: "M" } : { taglia: " m ", prodotto: "Giacca" }));
+        const agent = new ChatAgent({ brain, runtime, limits: DEFAULT_LIMITS });
+        const r = await agent.send("c'è la giacca?");
+        expect(runtime.executed).toEqual(["disponibilita"]);
+        expect(r.steps.map((s) => s.outcome)).toEqual(["ok", "repeated", "skipped"]);
+        expect(r.stopReason).toBe("repeated_action");
+        // The history stays valid: every tool call has its result.
+        const next = await agent.send("grazie");
+        expect(next.stopReason).toBe("repeated_action"); // a new message starts a fresh count
+        expect(runtime.executed).toEqual(["disponibilita", "disponibilita"]);
+    });
+
+    it("a scope Marta refused is not asked again until her next message", async () => {
+        const runtime = new FakeRuntime();
+        const brain = counting((n, input) => {
+            const last = input.messages[input.messages.length - 1];
+            if (last.role === "user") return call(`o${n}`, "elenca_ordini", {});
+            if (n === 2) return call(`o${n}`, "dettaglio_ordine", { numero: "1042" });
+            if (n === 3) return call(`o${n}`, "avvia_reso", { ordine: "1042", articolo: "giacca", motivo: "taglia" });
+            return { text: "Va bene, niente ordini.", toolCalls: [] };
+        });
+        const agent = new ChatAgent({ brain, runtime, limits: DEFAULT_LIMITS });
+        const first = await agent.send("i miei ordini");
+        expect(first.pause?.kind).toBe("consent");
+        const r = await agent.resolve(first.pause!.id, { approve: false });
+        expect(r.pause).toBeUndefined();
+        expect(r.reply).toBe("Va bene, niente ordini.");
+        expect(r.steps.filter((s) => s.outcome === "declined")).toHaveLength(3);
+        expect(runtime.signIns).toEqual([]);
+        expect(runtime.executed).toEqual(["elenca_ordini"]); // only the first call reached the shop
+        // Next message: Marta may change her mind, the card can come back.
+        expect((await agent.send("ok, mostrami gli ordini")).pause?.kind).toBe("consent");
+    });
+
+    it("an engine that alternates valid actions stops at the model-call limit", async () => {
+        const brain = counting((n) => call(`c${n}`, "cerca_prodotti", { testo: `prodotto ${n}` }));
+        const r = await new ChatAgent({ brain, runtime: new FakeRuntime(), limits: { ...DEFAULT_LIMITS, maxToolCalls: 99 } }).send("x");
+        expect(r.stopReason).toBe("max_model_calls");
+        expect(brain.calls).toBe(DEFAULT_LIMITS.maxModelCalls);
+    });
+
+    it("an engine that never answers (and ignores the abort signal) ends the turn in time", async () => {
+        const brain: AgentBrain = { id: "anthropic", next: () => new Promise<BrainOutput>(() => {}) };
+        const t = Date.now();
+        const r = await new ChatAgent({ brain, runtime: new FakeRuntime(), limits: { ...DEFAULT_LIMITS, modelTimeoutMs: 50 } }).send("x");
+        expect(Date.now() - t).toBeLessThan(1000);
+        expect(r.stopReason).toBe("model_error");
+        expect(r.error).toMatch(/non ha risposto in tempo/);
+    });
+
+    it("slow but valid steps stop at the turn time limit", async () => {
+        const brain = counting((n) => call(`s${n}`, "cerca_prodotti", { testo: `p${n}` }));
+        const slow = { ...brain, next: async (i: BrainInput) => (await new Promise((r) => setTimeout(r, 40)), brain.next(i)) };
+        const r = await new ChatAgent({ brain: slow, runtime: new FakeRuntime(), limits: { ...DEFAULT_LIMITS, turnTimeoutMs: 100, maxToolCalls: 99, maxModelCalls: 99 } }).send("x");
+        expect(r.stopReason).toBe("turn_timeout");
+        expect(r.stopped?.message).toMatch(/Nessun'altra azione/);
+    });
+
+    it("the rule engine goes through the same limits", async () => {
+        const r = await new ChatAgent({ brain: new RulesBrain(), runtime: new FakeRuntime(), limits: { ...DEFAULT_LIMITS, maxModelCalls: 1 } }).send("Che taglie ci sono della giacca?");
+        expect(r.stopReason).toBe("max_model_calls");
     });
 });

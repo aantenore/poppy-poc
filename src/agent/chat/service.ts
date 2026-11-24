@@ -12,7 +12,7 @@ import type { AgentBrain } from "./brain.ts";
 import { PoppyRuntime } from "./poppy-runtime.ts";
 import { RulesBrain } from "./rules-brain.ts";
 
-export type ChatItem = { kind: "chat"; at: string; turnId: string; type: "user" | "reply" | "consent" | "confirm" | "error"; agent: string; text: string; scopes?: string[] };
+export type ChatItem = { kind: "chat"; at: string; turnId: string; type: "user" | "reply" | "consent" | "confirm" | "error" | "stopped"; agent: string; text: string; scopes?: string[] };
 export type ChatSettings = { agent: string; brand: string; brain: AgentBrain["id"] };
 export type ChatReply = TurnResult & { turnId?: string; calls: CallRecord[]; summary: { calls: number; signIn: boolean; scopes: string[]; refusals: number } };
 
@@ -113,12 +113,13 @@ export class ChatService {
             }
             if (r.pause?.kind === "consent") line({ type: "consent", text: "", scopes: r.pause.scopes });
             else if (r.pause?.kind === "confirm") line({ type: "confirm", text: r.pause.summary });
+            else if (r.stopped) line({ type: "stopped", text: r.stopped.message });
             else if (r.error) line({ type: "error", text: r.error });
             else line({ type: "reply", text: r.reply ?? "" });
             this.audit.emit({
                 action: "chat.turn",
-                outcome: r.error ? "error" : "ok",
-                detail: `motore ${r.brain} · strumenti ${r.steps.map((s) => `${s.tool}:${s.outcome}`).join(", ") || "nessuno"} · token ${r.usage.inputTokens}→${r.usage.outputTokens} (cache ${r.usage.cacheReadTokens}) · ${r.durationMs} ms${r.pause ? ` · pausa ${r.pause.kind}` : ""}`,
+                outcome: r.error || r.stopped ? "error" : "ok",
+                detail: `motore ${r.brain} · strumenti ${r.steps.map((s) => `${s.tool}:${s.outcome}`).join(", ") || "nessuno"} · token ${r.usage.inputTokens}→${r.usage.outputTokens} (cache ${r.usage.cacheReadTokens}) · ${r.durationMs} ms${r.pause ? ` · pausa ${r.pause.kind}` : ""}${r.stopReason ? ` · stop_reason ${r.stopReason}` : ""}`,
             });
             return { ...this.reply(r, before), turnId };
         });

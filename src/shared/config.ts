@@ -99,9 +99,14 @@ const ConfigFile = z.object({
         model: z.string(),
         apiUrl: z.string().url(),
         apiVersion: z.string(),
+        // Per turn (Marta's message up to the final line): model calls, tool attempts including
+        // invalid ones and pauses, consecutive errors, agent time (waiting for Marta excluded).
+        maxModelCalls: z.number().int().positive(),
         maxToolCalls: z.number().int().positive(),
+        maxConsecutiveErrors: z.number().int().positive(),
         modelTimeoutMs: z.number().int().positive(),
         toolTimeoutMs: z.number().int().positive(),
+        turnTimeoutMs: z.number().int().positive(),
         maxOutputTokens: z.number().int().positive(),
         sessionTokenBudget: z.number().int().positive(),
         historyMessages: z.number().int().positive(),
