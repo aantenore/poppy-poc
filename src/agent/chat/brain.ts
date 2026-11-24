@@ -15,7 +15,9 @@ export type ToolSpec = { name: string; description: string; input: Record<string
 export type BrandProfile = { name: string; domain: string };
 
 export type BrainInput = { system: string; profile: BrandProfile; tools: ToolSpec[]; messages: ChatMessage[] };
-export type Usage = { inputTokens: number; outputTokens: number; cacheReadTokens: number };
+// inputTokens: every input token, cached or not; cacheReadTokens and cacheWriteTokens: the part of
+// it read from or written to the prompt cache.
+export type Usage = { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number };
 export type BrainOutput = { text?: string; toolCalls: ToolCall[]; usage?: Usage };
 
 export interface AgentBrain {

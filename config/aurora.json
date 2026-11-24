@@ -93,6 +93,7 @@
   },
   "chat": {
     "defaultBrain": "anthropic",
+    "signInScopes": "all",
     "model": "claude-sonnet-5-5",
     "apiUrl": "https://api.anthropic.com/v1/messages",
     "apiVersion": "2023-06-01",
@@ -103,7 +104,13 @@
     "toolTimeoutMs": 20000,
     "turnTimeoutMs": 60000,
     "maxOutputTokens": 1024,
-    "sessionTokenBudget": 60000,
+    "sessionTokenBudget": 500000,
+    "tokenWeights": {
+      "input": 1,
+      "cacheWrite": 1.25,
+      "cacheRead": 0.1,
+      "output": 1
+    },
     "historyMessages": 24,
     "maxResultChars": 4000,
     "suggestions": [

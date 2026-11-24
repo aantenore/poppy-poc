@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ChatAgent, STALE_PAUSE } from "../../src/agent/chat/agent.ts";
+import { BUDGET_SPENT, ChatAgent, STALE_PAUSE, weightedTokens } from "../../src/agent/chat/agent.ts";
 import { AnthropicBrain } from "../../src/agent/chat/anthropic-brain.ts";
 import type { AgentBrain, BrainInput, BrainOutput, ToolCall } from "../../src/agent/chat/brain.ts";
 import { DEFAULT_LIMITS, runCase, type EvalCase } from "../../src/agent/chat/eval-cases.ts";
@@ -86,6 +86,64 @@ describe("one chat shared by every panel", () => {
         expect(r.pause).toBeUndefined(); // scopes already granted, and no confirmation for a refused action
         expect(r.reply).toBe("«Giacca Stormline» dell'ordine #1042 non si può rendere: il reso è già stato chiesto.");
         expect(runtime.returns).toHaveLength(1);
+    });
+});
+
+describe("session budget, weighted by cost", () => {
+    const weights = DEFAULT_LIMITS.tokenWeights;
+
+    it("a token read from the cache costs a tenth, a cache write a quarter more", () => {
+        expect(weightedTokens({ inputTokens: 10000, cacheReadTokens: 9000, cacheWriteTokens: 0, outputTokens: 100 }, weights)).toBe(1000 + 900 + 100);
+        expect(weightedTokens({ inputTokens: 2000, cacheReadTokens: 0, cacheWriteTokens: 1200, outputTokens: 0 }, weights)).toBe(800 + 1500);
+    });
+
+    it("when spent, the stop says to press Ricomincia, and a reset gives a new budget", async () => {
+        // Each call: 10k input of which 9k from the cache, 100 out = 2,000 weighted (20,100 counted as before).
+        const brain: AgentBrain = { id: "anthropic", next: async () => ({ text: "ok", toolCalls: [], usage: { inputTokens: 10000, cacheReadTokens: 9000, cacheWriteTokens: 0, outputTokens: 100 } }) };
+        const agent = new ChatAgent({ brain, runtime: new FakeRuntime(), limits: { ...DEFAULT_LIMITS, sessionTokenBudget: 5000 } });
+        for (let i = 0; i < 3; i++) expect((await agent.send(`ciao ${i}`)).reply).toBe("ok"); // 6,000 weighted
+        const r = await agent.send("ancora");
+        expect(r.stopReason).toBe("token_budget");
+        expect(r.stopped?.message).toBe(BUDGET_SPENT);
+        agent.reset(); // what Ricomincia does (it also starts a new agent)
+        expect((await agent.send("di nuovo")).reply).toBe("ok");
+    });
+});
+
+describe("one sign-in for the whole demo (signInScopes: all)", () => {
+    const limits = { ...DEFAULT_LIMITS, signInScopes: "all" as const };
+    const answer = async (agent: ChatAgent, text: string, scopes?: string[]) => {
+        let r = await agent.send(text);
+        const pauses: string[] = [];
+        while (r.pause) {
+            pauses.push(r.pause.kind === "consent" ? `consent:${r.pause.scopes.join(" ")}` : "confirm");
+            r = await agent.resolve(r.pause.id, { approve: true, ...(r.pause.kind === "consent" && scopes ? { scopes } : {}) });
+        }
+        return { pauses, reply: r.reply ?? r.error ?? "" };
+    };
+
+    it("the user's sequence: search, cart, checkout, cart, checkout, orders, with one sign-in", async () => {
+        const runtime = new FakeRuntime();
+        const agent = new ChatAgent({ brain: new RulesBrain(), runtime, limits });
+        expect((await answer(agent, "Cerca una giacca")).pauses).toEqual([]);
+        expect((await answer(agent, "Aggiungi la giacca taglia M al carrello")).pauses).toEqual([]);
+        expect((await answer(agent, "Procedi al checkout")).pauses).toEqual(["consent:orders:create orders:read returns:create", "confirm"]);
+        expect((await answer(agent, "Aggiungi la giacca taglia M al carrello")).pauses).toEqual([]);
+        expect((await answer(agent, "Procedi al checkout")).pauses).toEqual(["confirm"]); // no new sign-in
+        const orders = await answer(agent, "Mostrami i miei ordini");
+        expect(orders.pauses).toEqual([]);
+        expect(orders.reply).toMatch(/#1043.*#1044/);
+        expect(runtime.signIns).toHaveLength(1);
+        expect(runtime.purchases).toEqual(["1043", "1044"]);
+    });
+
+    it("a scope Marta unticks is not offered again; asked only when an action needs it", async () => {
+        const runtime = new FakeRuntime();
+        const agent = new ChatAgent({ brain: new RulesBrain(), runtime, limits });
+        await answer(agent, "Aggiungi la giacca taglia M al carrello");
+        expect((await answer(agent, "Procedi al checkout", ["orders:create"])).pauses).toEqual(["consent:orders:create orders:read returns:create", "confirm"]);
+        expect(runtime.purchases).toHaveLength(1); // unticking extras does not stop the purchase
+        expect((await answer(agent, "Mostrami i miei ordini")).pauses).toEqual(["consent:orders:read"]);
     });
 });
 

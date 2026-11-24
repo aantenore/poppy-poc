@@ -101,6 +101,7 @@ function openSignIn(c, p, opener) {
         cb.checked = true;
         cb.value = s;
         l.append(cb, ` ${label(s)}`);
+        if ((p.needed ?? p.scopes).includes(s)) l.append(el("span", "hint", " · serve ora"));
         if (state.scopeHints[s] === "irreversible") l.append(el("span", "warn", " · non si può annullare"));
         box.append(l);
     }

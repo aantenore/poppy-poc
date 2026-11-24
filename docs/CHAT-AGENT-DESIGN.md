@@ -52,7 +52,7 @@ Il ciclo non può girare all'infinito. Un turno va dal messaggio di Marta alla r
 | Azione ripetuta | — | Stesso strumento con gli stessi argomenti normalizzati (ordine delle chiavi, spazi, maiuscole). La seconda volta non viene rieseguita e il modello riceve "già fatto, usa il risultato precedente"; la terza volta il turno si ferma | `repeated_action` |
 | `turnTimeoutMs` | 60 s | Tempo di lavoro dell'agente in tutto il turno: modello, strumenti, accesso di Marta. Il tempo in cui la scheda aspetta Marta non conta | `turn_timeout` |
 | `modelTimeoutMs` / `toolTimeoutMs` | 20 s | Ogni singola chiamata, anche se il motore ignora il segnale di annullamento | `model_error` / errore dello strumento |
-| `sessionTokenBudget` | 60k | Token della sessione | `token_budget` |
+| `sessionTokenBudget` | 500k pesati | Token della sessione pesati sul costo (`tokenWeights`: input non in cache 1, scrittura in cache 1,25, lettura dalla cache 0,1, output 1). Lo stop dice "Budget della sessione esaurito: premi Ricomincia per continuare."; Ricomincia lo azzera | `token_budget` |
 
 Scope negati: se Marta nega uno scope, il codice lo blocca fino al suo messaggio successivo. Non compare una nuova scheda di consenso e l'azione torna "declined"; per gli strumenti che lo richiedono la chiamata al negozio non parte.
 

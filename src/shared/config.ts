@@ -64,6 +64,9 @@ const ConfigFile = z.object({
     // Chat with the Personal Agent: model engine and limits (env CHAT_MODEL overrides the model).
     chat: z.object({
         defaultBrain: z.enum(["anthropic", "rules"]),
+        // "all": the first sign-in asks every account scope the chat's tools use (Marta can untick);
+        // "needed": only what the action requires.
+        signInScopes: z.enum(["all", "needed"]),
         model: z.string(),
         apiUrl: z.string().url(),
         apiVersion: z.string(),
@@ -76,7 +79,9 @@ const ConfigFile = z.object({
         toolTimeoutMs: z.number().int().positive(),
         turnTimeoutMs: z.number().int().positive(),
         maxOutputTokens: z.number().int().positive(),
+        // Per chat session, weighted by cost (tokenWeights): cache reads count far less than new input.
         sessionTokenBudget: z.number().int().positive(),
+        tokenWeights: z.object({ input: z.number().nonnegative(), cacheWrite: z.number().nonnegative(), cacheRead: z.number().nonnegative(), output: z.number().nonnegative() }),
         historyMessages: z.number().int().positive(),
         maxResultChars: z.number().int().positive(),
         suggestions: z.array(z.string()),

@@ -6,7 +6,7 @@ import type { AppConfig } from "../../shared/config.ts";
 import type { AuditPort } from "../../shared/audit.ts";
 import type { Environment } from "../environment.ts";
 import { Trace, type CallRecord } from "../trace.ts";
-import { ChatAgent, type TurnResult } from "./agent.ts";
+import { ChatAgent, weightedTokens, type TurnResult } from "./agent.ts";
 import { AnthropicBrain } from "./anthropic-brain.ts";
 import type { AgentBrain } from "./brain.ts";
 import { PoppyRuntime } from "./poppy-runtime.ts";
@@ -111,7 +111,7 @@ export class ChatService {
                 r = await act(agent);
             } catch (e) {
                 // Discovery or trust failed: no engine is involved and nothing is done.
-                r = { error: `Non riesco a collegarmi al negozio: ${(e as Error).message}`, steps: [], usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 }, brain: this.settings.brain, durationMs: 0 };
+                r = { error: `Non riesco a collegarmi al negozio: ${(e as Error).message}`, steps: [], usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }, brain: this.settings.brain, durationMs: 0 };
             }
             if (r.pause?.kind === "consent") line({ type: "consent", text: "", scopes: r.pause.scopes });
             else if (r.pause?.kind === "confirm") line({ type: "confirm", text: r.pause.summary });
@@ -121,7 +121,7 @@ export class ChatService {
             this.audit.emit({
                 action: "chat.turn",
                 outcome: r.error || r.stopped ? "error" : "ok",
-                detail: `motore ${r.brain} · strumenti ${r.steps.map((s) => `${s.tool}:${s.outcome}`).join(", ") || "nessuno"} · token ${r.usage.inputTokens}→${r.usage.outputTokens} (cache ${r.usage.cacheReadTokens}) · ${r.durationMs} ms${r.pause ? ` · pausa ${r.pause.kind}` : ""}${r.stopReason ? ` · stop_reason ${r.stopReason}` : ""}`,
+                detail: `motore ${r.brain} · strumenti ${r.steps.map((s) => `${s.tool}:${s.outcome}`).join(", ") || "nessuno"} · token ${r.usage.inputTokens}→${r.usage.outputTokens} (cache letti ${r.usage.cacheReadTokens}, scritti ${r.usage.cacheWriteTokens}; pesati ${Math.round(weightedTokens(r.usage, this.config.chat.tokenWeights))}) · ${r.durationMs} ms${r.pause ? ` · pausa ${r.pause.kind}` : ""}${r.stopReason ? ` · stop_reason ${r.stopReason}` : ""}`,
             });
             return { ...this.reply(r, before), turnId };
         });

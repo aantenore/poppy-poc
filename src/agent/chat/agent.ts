@@ -11,7 +11,7 @@
 import { randomBytes } from "node:crypto";
 import { type AgentBrain, type BrandProfile, type ChatMessage, type ToolCall, type ToolResult, type Usage, BrainError } from "./brain.ts";
 import { asCompanyData } from "./redact.ts";
-import { profileBlock, systemPrompt, toolByName, toolSpecs } from "./tools.ts";
+import { TOOLS, profileBlock, systemPrompt, toolByName, toolSpecs } from "./tools.ts";
 
 export type ToolOutcome = { kind: "ok"; data: unknown; source: string } | { kind: "error"; message: string } | { kind: "consent"; scopes: string[]; reason: string };
 
@@ -33,15 +33,29 @@ export type ChatLimits = {
     modelTimeoutMs: number;
     toolTimeoutMs: number;
     turnTimeoutMs: number;
+    // Weighted by cost: a token read from the prompt cache costs far less than one sent anew.
     sessionTokenBudget: number;
+    tokenWeights: TokenWeights;
     historyMessages: number;
     maxResultChars: number;
+    // "all": the first sign-in asks every account scope the tools use, so Marta signs in once and
+    // unticks what she doesn't want; "needed": only what the action requires (least privilege).
+    signInScopes?: "all" | "needed";
 };
+
+export type TokenWeights = { input: number; cacheWrite: number; cacheRead: number; output: number };
+
+// What a model call costs against the session budget: uncached input, cache writes and reads, output.
+export function weightedTokens(u: Usage, w: TokenWeights): number {
+    const uncached = Math.max(0, u.inputTokens - u.cacheReadTokens - u.cacheWriteTokens);
+    return uncached * w.input + u.cacheWriteTokens * w.cacheWrite + u.cacheReadTokens * w.cacheRead + u.outputTokens * w.output;
+}
 
 export type StopReason = "max_model_calls" | "max_tool_calls" | "consecutive_errors" | "repeated_action" | "turn_timeout" | "token_budget" | "model_error";
 export type Stop = { reason: StopReason; message: string };
 
-export type ConsentPause = { id: string; kind: "consent"; scopes: string[]; reason: string; tool: string };
+// `scopes`: what the sign-in asks (Marta may untick some); `needed`: what this action requires.
+export type ConsentPause = { id: string; kind: "consent"; scopes: string[]; needed: string[]; reason: string; tool: string };
 export type ConfirmPause = { id: string; kind: "confirm"; summary: string; tool: string };
 export type Pause = ConsentPause | ConfirmPause;
 export type Step = { tool: string; outcome: "ok" | "error" | "consent" | "confirm" | "declined" | "invalid" | "repeated" | "skipped"; detail?: string };
@@ -73,7 +87,10 @@ const STOP_TEXT: Record<StopReason, string> = {
     token_budget: "budget di token della sessione esaurito",
     model_error: "motore non disponibile",
 };
-const stopOf = (reason: StopReason, extra?: string): Stop => ({ reason, message: `${STOP_TEXT[reason]}${extra ? ` (${extra})` : ""}. Nessun'altra azione è stata eseguita.` });
+// The session budget says what to do next: only "Ricomincia" starts a new budget.
+export const BUDGET_SPENT = "Budget della sessione esaurito: premi Ricomincia per continuare.";
+const stopOf = (reason: StopReason, extra?: string): Stop =>
+    reason === "token_budget" ? { reason, message: BUDGET_SPENT } : { reason, message: `${STOP_TEXT[reason]}${extra ? ` (${extra})` : ""}. Nessun'altra azione è stata eseguita.` };
 
 // Same tool with the same validated arguments: key order and spacing do not make it new.
 const stable = (v: unknown): string =>
@@ -99,7 +116,7 @@ export class ChatAgent {
     private tokensUsed = 0;
     // Per call to send/resolve (what the panel shows for this reply)
     private steps: Step[] = [];
-    private usage: Usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 };
+    private usage: Usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
     private segmentStart = 0;
     // Per turn: from Marta's message to the final line, across her answers to the cards
     private modelCalls = 0;
@@ -108,6 +125,7 @@ export class ChatAgent {
     private agentMs = 0; // agent time spent in earlier segments of this turn (waiting for Marta excluded)
     private seen = new Map<string, { count: number; ids: Set<string> }>();
     private refused = new Set<string>(); // scopes Marta refused, until her next message
+    private unticked = new Set<string>(); // extra scopes Marta unticked at a sign-in, for the session
 
     constructor(opts: { brain: AgentBrain; runtime: ToolRuntime; limits: ChatLimits }) {
         this.brain = opts.brain;
@@ -150,7 +168,9 @@ export class ChatAgent {
                 const { granted } = await deadline(this.runtime.signIn(wanted), this.remainingMs(), "tempo scaduto").catch((e: Error) => {
                     throw e.name === "TimeoutError" ? new StopSignal(stopOf("turn_timeout", "accesso di Marta")) : e;
                 });
-                const missing = asked.filter((s) => !granted.includes(s));
+                // Extra scopes Marta unticked are not offered again; a needed one she unticked stops the action.
+                asked.filter((s) => !granted.includes(s)).forEach((s) => this.unticked.add(s));
+                const missing = p.pause.needed.filter((s) => !granted.includes(s));
                 if (missing.length) {
                     missing.forEach((s) => this.refused.add(s));
                     this.steps.push({ tool: p.call.name, outcome: "declined", detail: `non concesso: ${missing.join(" ")}` });
@@ -175,6 +195,7 @@ export class ChatAgent {
         this.messages = [];
         this.pending = undefined;
         this.confirmed.clear();
+        this.unticked.clear();
         this.tokensUsed = 0;
         this.newTurn();
     }
@@ -216,8 +237,8 @@ export class ChatAgent {
                 return { error: `Il motore ${this.brain.id === "anthropic" ? "del modello" : "a regole"} non è disponibile (${msg}). Nessuna azione è stata eseguita: puoi passare alla modalità a regole.`, stopReason: "model_error" };
             }
             if (out.usage) {
-                for (const k of ["inputTokens", "outputTokens", "cacheReadTokens"] as const) this.usage[k] += out.usage[k];
-                this.tokensUsed += out.usage.inputTokens + out.usage.outputTokens;
+                for (const k of ["inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens"] as const) this.usage[k] += out.usage[k];
+                this.tokensUsed += weightedTokens(out.usage, this.limits.tokenWeights);
             }
             if (!out.toolCalls.length) {
                 const reply = (out.text ?? "").trim() || "Non ho una risposta.";
@@ -291,7 +312,7 @@ export class ChatAgent {
             const missing = def.scopes.filter((s) => !this.runtime.grantedScopes().includes(s));
             if (missing.length) {
                 this.steps.push({ tool: call.name, outcome: "consent", detail: missing.join(" ") });
-                return { pause: { id: id("pause"), kind: "consent", scopes: missing, reason: "Per questa azione serve il permesso di Marta.", tool: call.name } };
+                return { pause: this.consentPause(missing, "Per questa azione serve il permesso di Marta.", call.name) };
             }
             if (!this.confirmed.has(call.id)) {
                 const d = await deadline(this.runtime.describeIrreversible(call.name, args), Math.min(this.limits.toolTimeoutMs, this.remainingMs()), "tempo scaduto").catch((e: Error) => ({ error: `Azione non riuscita: ${e.message}` }));
@@ -313,7 +334,7 @@ export class ChatAgent {
             const no = outcome.scopes.filter((s) => this.refused.has(s));
             if (no.length) return this.refuse(call, no);
             this.steps.push({ tool: call.name, outcome: "consent", detail: outcome.scopes.join(" ") });
-            return { pause: { id: id("pause"), kind: "consent", scopes: outcome.scopes, reason: outcome.reason, tool: call.name } };
+            return { pause: this.consentPause(outcome.scopes, outcome.reason, call.name) };
         }
         if (outcome.kind === "error") {
             this.steps.push({ tool: call.name, outcome: "error", detail: outcome.message });
@@ -322,6 +343,14 @@ export class ChatAgent {
         this.consecutiveErrors = 0;
         this.steps.push({ tool: call.name, outcome: "ok" });
         return { id: call.id, name: call.name, content: asCompanyData(outcome.source, outcome.data, this.limits.maxResultChars) };
+    }
+
+    // The consent card: the scopes the action needs, plus (signInScopes "all") the other account
+    // scopes the tools use that Marta has neither granted nor unticked before.
+    private consentPause(needed: string[], reason: string, tool: string): ConsentPause {
+        const granted = this.runtime.grantedScopes();
+        const extra = this.limits.signInScopes === "all" ? TOOLS.flatMap((t) => t.scopes).filter((s) => !granted.includes(s) && !this.unticked.has(s) && !this.refused.has(s)) : [];
+        return { id: id("pause"), kind: "consent", scopes: [...new Set([...needed, ...extra])], needed, reason, tool };
     }
 
     private seenCall(callId: string): boolean {
@@ -383,7 +412,7 @@ export class ChatAgent {
 
     private begin(): number {
         this.steps = [];
-        this.usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 };
+        this.usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
         this.segmentStart = Date.now();
         return this.segmentStart;
     }
