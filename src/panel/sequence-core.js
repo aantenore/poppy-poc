@@ -32,6 +32,8 @@ function get(obj, path) {
 const scopeList = (v) => (Array.isArray(v) ? v : typeof v === "string" ? v.split(/\s+/) : []).filter(Boolean);
 
 export function createSequence(script) {
+    // Rows grouped into one expandable line (discovery, internal calls) only when the script asks.
+    const groupOf = (name) => (name && script.groupRows ? { group: name } : {});
     const aliases = script.aliases.map((a) => ({ re: new RegExp(a.match, "i"), id: a.id }));
     const cast = new Map(script.cast.map((c) => [c.id, c]));
     const labels = (v) => scopeList(v).map((s) => script.scopes[s] ?? s);
@@ -165,7 +167,7 @@ export function createSequence(script) {
         const replyFrom = rule.replyFrom ?? to;
         const outcome = outcomeFor(ok, vars.error, vars, rule.outcome);
         const reply = clip(interpolate(rule.reply, vars)) || (outcome.ok ? "Ok." : outcome.reason);
-        const group = rule.group ? { group: rule.group } : {};
+        const group = groupOf(rule.group);
         return [
             { t, kind: "request", from, to, text: clip(interpolate(rule.say, vars)), badge: badgeFor(call, rule), ref, ...group },
             { t: t + Math.max(MIN_REPLY_MS, call.durationMs ?? 0), kind: "reply", from: replyFrom, to: from, text: reply, outcome, outcomeOn: to, ref, ...group },
@@ -198,17 +200,17 @@ export function createSequence(script) {
         const say = clip(interpolate(rule.say, vars));
         if (rule.self) {
             const outcome = rule.outcome ? outcomeFor(rule.outcome.ok, "", vars, rule.outcome) : undefined;
-            return [{ t, kind: "thought", from, to: from, text: say, outcome, outcomeOn: outcome ? from : undefined, standalone: Boolean(rule.standalone), ref, ...(rule.group ? { group: rule.group } : {}) }];
+            return [{ t, kind: "thought", from, to: from, text: say, outcome, outcomeOn: outcome ? from : undefined, standalone: Boolean(rule.standalone), ref, ...groupOf(rule.group) }];
         }
         const to = characterFor(e.target);
         if (!to) return [];
         vars.toName = cast.get(to)?.name ?? "";
         const outcome = outcomeFor(e.outcome === "ok", e.outcome === "error" ? "timeout" : "default", vars, rule.outcome);
-        // Internal calls of one request read as a single expandable row ("Chiamate interne · 12").
-        const group = rule.group ?? "internal";
+        // Internal calls of one request read as a single expandable row ("Coordina i servizi interni · 12 chiamate").
+        const group = groupOf(rule.group ?? "internal");
         return [
-            { t: t - 1, kind: "request", from, to, text: say, badge: script.credentials.internal, ref, group },
-            { t, kind: "reply", from: to, to: from, text: clip(interpolate(rule.reply ?? "", vars)) || (outcome.ok ? "Ok." : outcome.reason), outcome, outcomeOn: to, ref, group },
+            { t: t - 1, kind: "request", from, to, text: say, badge: script.credentials.internal, ref, ...group },
+            { t, kind: "reply", from: to, to: from, text: clip(interpolate(rule.reply ?? "", vars)) || (outcome.ok ? "Ok." : outcome.reason), outcome, outcomeOn: to, ref, ...group },
         ];
     }
 
@@ -395,7 +397,7 @@ export function catchUpTarget(p, queue) {
 }
 
 // Rows on screen from the beats drawn. A run of consecutive beats of the same group (discovery,
-// the internal calls of one request) is one row, "Discovery · 5 chiamate"; open, its beats follow
+// the internal calls of one request) is one row, "Scopre il negozio · 5 chiamate"; open, its beats follow
 // it. Ungrouped beats are rows of their own.
 export function layoutRows(queue, shown, open = new Set()) {
     const rows = [];

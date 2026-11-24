@@ -35,9 +35,9 @@ I passi stanno nel diagramma; la chat mostra solo i messaggi e le schede:
 - Pausa, Passo e Velocità valgono anche per la chat; "Istantaneo" (menu ⚙) mostra subito il testo;
 - quando l'agente chiede un consenso o una conferma, la riga del diagramma prende un bordo ambra e nello stesso momento la scheda compare in chat. La risposta di Marta fa ripartire entrambi.
 
-Ogni turno si apre con una riga di separazione con l'ora e la frase di Marta (con "da un altro pannello" se l'ha scritta un altro browser sullo stesso stack). Gli esempi di frasi sono nel diagramma vuoto e nel menu accanto al campo di testo.
+Ogni turno si apre con una riga di separazione con l'ora e la frase di Marta (con "da un altro pannello" se l'ha scritta un altro browser sullo stesso stack). Gli esempi di frasi sono chip nella chat, sopra il campo di testo: si vedono finché Marta non ha scritto nulla (anche dopo "Ricomincia") e restano disattivati mentre un turno è in corso.
 
-Lo stato è sempre scritto nella barra in alto: "Il modello sta pensando · 6 s", "Serve la tua risposta: consenso", "In pausa · premi ▶", "Diagramma al passo 12 di 38", con "Salta alla fine" che disegna subito le righe rimaste. Un turno dura al massimo circa 10 s a 1×: più passi ha, più brevi sono (il valore è `pace` in `src/panel/sequence-script.json`). Discovery e chiamate interne di una richiesta sono una riga sola ("Discovery · 5 chiamate"), che si apre con un clic. Se un'altra scheda del browser era in primo piano, al ritorno il diagramma recupera i passi arretrati.
+Lo stato è sempre scritto nella barra in alto: "Il modello sta pensando · 6 s", "Serve la tua risposta: consenso", "In pausa · premi ▶", "Diagramma al passo 12 di 38", con "Salta alla fine" che disegna subito le righe rimaste. Un turno dura al massimo circa 6 s a 1×: più passi ha, più brevi sono (il valore è `pace` in `src/panel/sequence-script.json`). Discovery e chiamate interne sono righe proprie, ognuna con la sua modale; il budget per turno le rende più rapide quando sono tante (con `groupRows: true` nello script tornano raggruppate in una riga espandibile). Se un'altra scheda del browser era in primo piano, al ritorno il diagramma recupera i passi arretrati.
 
 ## Diagramma di sequenza
 

@@ -128,7 +128,6 @@ body.chat-open #center { right: calc(360px + 2 * var(--s4)); }
 }
 .empty { position: absolute; inset: 140px 0 auto 0; display: grid; justify-items: center; gap: var(--s3); color: var(--muted); font-size: var(--f-md); pointer-events: none; padding: 0 var(--s4); }
 .empty p { margin: 0; }
-.empty .suggest { pointer-events: auto; }
 .suggest { display: flex; flex-wrap: wrap; gap: var(--s1); justify-content: center; }
 .suggest .chip { font-size: var(--f-sm); font-weight: 400; padding: var(--s1) var(--s3); border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
 .suggest .chip:hover { border-color: var(--muted); }
@@ -158,9 +157,8 @@ body.chat-open #center { right: calc(360px + 2 * var(--s4)); }
 .card h3 { margin-bottom: var(--s1); } .card p { margin: 0 0 var(--s2); }
 .card .scopes { display: flex; flex-direction: column; gap: var(--s1); margin-bottom: var(--s2); } .card .warn { color: var(--pause); }
 .card .row { display: flex; gap: var(--s2); } .card .decision { margin: var(--s2) 0 0; font-weight: 600; } .card.closed { opacity: .55; }
-.examples { display: flex; align-items: center; }
-.examples-menu { inset: auto var(--s4) calc(var(--s4) + 56px) auto; width: 320px; }
-.examples-menu .suggest { justify-content: flex-start; }
+#chat-suggest { justify-content: flex-start; padding: var(--s2) var(--s3) 0; }
+#chat-suggest .chip:disabled { opacity: .5; cursor: default; }
 #chat-form { display: flex; gap: var(--s2); padding: var(--s2); }
 .chat.open #chat-form { border-top: 1px solid var(--line); }
 #chat-input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 999px; padding: var(--s1) var(--s3); background: var(--bg); }

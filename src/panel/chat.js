@@ -191,6 +191,7 @@ function status() {
     for (const t of state.turns.values()) t.wait.querySelector("p").textContent = text || "…";
     const working = document.querySelector("#chat-log .msg.working p");
     if (working && state.inflight) working.textContent = text;
+    suggestions();
 }
 
 async function resolve(c, pauseId, approve, scopes) {
@@ -205,7 +206,6 @@ async function send(text) {
     // An answer still waiting for the diagram shows now: the new message starts a new turn.
     if (state.turns.size) window.sequence?.skip();
     for (const id of [...state.turns.keys()]) act(pacer.flush(id));
-    $("#chat-examples").hidePopover?.();
     setOpen(true);
     // An open card is abandoned by writing something else: the action does not happen.
     document.querySelectorAll("#chat-log .card:not(.closed)").forEach((c) => {
@@ -227,18 +227,22 @@ function renderSettings() {
     opts($("#chat-brand"), i.brands, i.settings.brand);
     opts($("#chat-brain"), [{ id: "anthropic", name: i.llmAvailable ? `Modello (${i.model})` : "Modello (chiave non configurata)" }, { id: "rules", name: "Regole (demo ripetibile)" }], i.settings.brain);
     $("#chat-brain").options[0].disabled = !i.llmAvailable;
-    for (const [box, list] of [
-        [$("#chat-suggest"), i.suggestions ?? []],
-        [$("#sq-empty-suggest"), (i.suggestions ?? []).slice(0, 4)],
-    ]) {
-        box.innerHTML = "";
-        for (const s of list) {
-            const b = el("button", "chip", s);
-            b.type = "button";
-            b.addEventListener("click", () => send(s));
-            box.append(b);
-        }
+    const box = $("#chat-suggest");
+    box.innerHTML = "";
+    for (const s of i.suggestions ?? []) {
+        const b = el("button", "chip", s);
+        b.type = "button";
+        b.addEventListener("click", () => send(s));
+        box.append(b);
     }
+    suggestions();
+}
+
+// Example messages sit above the input while the chat has none of Marta's; off during a turn.
+function suggestions() {
+    const box = $("#chat-suggest");
+    box.hidden = !box.childElementCount || Boolean($("#chat-log .msg.user"));
+    for (const b of box.children) b.disabled = Boolean(state.inflight);
 }
 
 async function restart(settings = {}) {

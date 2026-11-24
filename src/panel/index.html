@@ -46,7 +46,6 @@
   </div>
   <div id="sq-empty" class="empty">
     <p>Scrivi un messaggio come Marta per iniziare</p>
-    <div id="sq-empty-suggest" class="suggest"></div>
   </div>
   <button type="button" id="sq-new" class="pill-button" hidden>Nuove interazioni ↓</button>
   <div id="sq-toast" class="toast" role="status" hidden></div>
@@ -58,11 +57,8 @@
     <button type="button" id="chat-toggle" class="icon" aria-label="Riduci la chat" aria-expanded="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button>
   </div>
   <ol id="chat-log" aria-live="polite" aria-label="Messaggi"></ol>
+  <div id="chat-suggest" class="suggest" role="group" aria-label="Messaggi di esempio"></div>
   <form id="chat-form">
-    <div class="examples">
-      <button type="button" class="icon" popovertarget="chat-examples" aria-label="Esempi di frasi" title="Esempi"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h8"/></svg></button>
-      <div id="chat-examples" popover class="popover examples-menu"><h2>Esempi</h2><div id="chat-suggest" class="suggest"></div></div>
-    </div>
     <label class="sr-only" for="chat-input">Messaggio di Marta</label>
     <input id="chat-input" autocomplete="off" maxlength="2000" placeholder="Scrivi come Marta…">
     <button type="submit" class="primary">Invia</button>

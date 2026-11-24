@@ -397,7 +397,7 @@ function legend() {
     const line = (cls, text) => `<li><svg width="34" height="10" aria-hidden="true"><line class="arrow ${cls}" x1="1" y1="5" x2="33" y2="5"/></svg><span>${esc(text)}</span></li>`;
     const arrows = ["poppy", "service", "chat"].map((ch) => line(`request ch-${ch}`, script.channels[ch]));
     $("#sq-legend").innerHTML = `<ul>${kinds.join("")}</ul><ul>${arrows.join("")}${line("reply ch-poppy", "risposta: più sottile, verso chi ha chiesto")}</ul>
-<ul><li><span class="pill-demo cred">credenziale</span><span class="pill-demo ok">esito ok</span><span class="pill-demo ko">rifiuto</span><span class="pill-demo pause">pausa</span></li><li><span class="band-demo"></span><span>confine del negozio: gateway e login</span></li><li><span class="pill-demo cred">Discovery · 5 chiamate ▸</span><span>passi raggruppati: Invio per aprirli</span></li></ul>`;
+<ul><li><span class="pill-demo cred">credenziale</span><span class="pill-demo ok">esito ok</span><span class="pill-demo ko">rifiuto</span><span class="pill-demo pause">pausa</span></li><li><span class="band-demo"></span><span>confine del negozio: gateway e login</span></li>${script.groupRows ? `<li><span class="pill-demo cred">${esc(script.groups.discovery)} · 5 chiamate ▸</span><span>passi raggruppati: Invio per aprirli</span></li>` : ""}</ul>`;
 }
 
 async function init() {

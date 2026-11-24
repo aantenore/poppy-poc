@@ -81,9 +81,9 @@ describe("calls as beats", () => {
     it("a 401 asks for orders and names the missing permission in plain words", () => {
         const beats = seq.beatsForCall(call({ path: "/api/v1/orders", status: 401, credentials: session("j1"), responseHeaders: { "www-authenticate": 'Bearer scope="orders:read"' }, responseBody: { error: "unauthorized" } }));
         expect(beats.map((b) => [b.kind, b.from, b.to])).toEqual([["request", "demo", "gwOutdoor"], ["reply", "gwOutdoor", "demo"]]);
-        expect(beats[0].text).toBe("Posso vedere gli ordini di Marta?");
+        expect(beats[0].text).toBe("Chiede gli ordini di Marta");
         expect(beats[0].badge).toBe("pass di sessione");
-        expect(beats[1].text).toBe("Prima serve il permesso «vedere gli ordini».");
+        expect(beats[1].text).toBe("Risponde: serve il permesso «vedere gli ordini»");
         expect(beats[1].outcome).toEqual({ ok: false, reason: "serve il permesso «vedere gli ordini»" });
         expect(beats[1].outcomeOn).toBe("gwOutdoor");
     });
@@ -194,12 +194,12 @@ describe("chat turns on the shared timeline", () => {
         expect(c.text).toContain("vedere gli ordini e aprire resi");
         expect(c.outcome?.reason).toBe("scheda di consenso");
         const [k] = seq.beatsForChat(line("confirm", 6, { text: "Rendere «Giacca»" }));
-        expect([k.from, k.to, k.text]).toEqual(["demo", "marta", "Prima di agire ti chiedo conferma: Rendere «Giacca»"]);
+        expect([k.from, k.to, k.text]).toEqual(["demo", "marta", "Chiede conferma: Rendere «Giacca»"]);
     });
 
-    it("a stopped turn ends with a red 'Agente fermato' line on the assistant", () => {
+    it("a stopped turn ends with a red 'Si ferma' line on the assistant", () => {
         const [s] = seq.beatsForChat(line("stopped", 7, { text: "troppi errori di fila." }));
-        expect([s.from, s.to, s.final, s.text]).toEqual(["demo", "marta", true, "Agente fermato: troppi errori di fila."]);
+        expect([s.from, s.to, s.final, s.text]).toEqual(["demo", "marta", true, "Si ferma: troppi errori di fila."]);
         expect([s.outcome?.ok, s.outcomeOn]).toEqual([false, "demo"]);
     });
 });
@@ -352,7 +352,7 @@ describe("a turn always ends, in a bounded time", () => {
 
     it("a long queue plays in about the turn budget, a short one at full pace", () => {
         const long = Array.from({ length: 60 }, (_, i) => beat(i));
-        expect(run(long)).toBeLessThan(pace.turnBudgetMs + 2500); // minHoldMs per beat and 16 ms frames add a little
+        expect(run(long)).toBeLessThan(Math.max(pace.turnBudgetMs, long.length * pace.minHoldMs) + 2500); // the minHoldMs floor per beat and 16 ms frames add a little
         expect(paceFor(long[0], 60, pace).hold).toBeGreaterThanOrEqual(pace.minHoldMs);
         expect(paceFor(long[0], 2, pace)).toEqual({ travel: pace.travelMs, hold: pace.holdMs });
         // Folded into a closed group row, a beat only flashes by; in a hurry the budget shrinks.
@@ -425,7 +425,15 @@ describe("rows", () => {
         expect(open.map((r) => (r.type === "group" ? r.key : r.index))).toEqual(["discovery:0", 0, 1, 2, 3]);
     });
 
-    it("discovery and the internal calls of a request are grouped by the script", () => {
+    it("discovery and internal calls are rows of their own unless the script groups them", () => {
+        expect(script.groupRows).toBe(false);
+        expect(seq.beatsForCall(call({ path: "/.well-known/poppy.json" })).map((b) => b.group)).toEqual([undefined, undefined]);
+        const [own] = seq.beatsForAudit({ at: at(1), component: "gateway-aurora-outdoor", target: "orders", action: "GET /orders", outcome: "ok", sid: "s" });
+        expect(own.group).toBeUndefined();
+    });
+
+    it("discovery and the internal calls of a request are grouped when groupRows is on", () => {
+        const seq = createSequence({ ...script, groupRows: true });
         expect(seq.beatsForCall(call({ path: "/.well-known/poppy.json" })).map((b) => b.group)).toEqual(["discovery", "discovery"]);
         expect(seq.beatsForCall(call({ path: "/api/v1/orders" }))[0].group).toBeUndefined();
         const [internal] = seq.beatsForAudit({ at: at(1), component: "gateway-aurora-outdoor", target: "orders", action: "GET /orders", outcome: "ok", sid: "s" });

@@ -56,7 +56,7 @@ Il ciclo non può girare all'infinito. Un turno va dal messaggio di Marta alla r
 
 Scope negati: se Marta nega uno scope, il codice lo blocca fino al suo messaggio successivo. Non compare una nuova scheda di consenso e l'azione torna "declined"; per gli strumenti che lo richiedono la chiamata al negozio non parte.
 
-All'arresto, ogni chiamata ancora aperta riceve "Non eseguito", così lo storico resta valido. In chat e nel diagramma di sequenza compare il passo rosso "Agente fermato: …", e l'audit `chat.turn` registra `stop_reason`. Ogni tool call riceve sempre un risultato, anche se negato o scaduto, e finisce nell'audit.
+All'arresto, ogni chiamata ancora aperta riceve "Non eseguito", così lo storico resta valido. In chat compare "Agente fermato: …" e nel diagramma di sequenza il passo rosso "Si ferma: …", e l'audit `chat.turn` registra `stop_reason`. Ogni tool call riceve sempre un risultato, anche se negato o scaduto, e finisce nell'audit.
 
 ## 5. Strumenti (pochi, a livello di dominio)
 
