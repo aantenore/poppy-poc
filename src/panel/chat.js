@@ -7,7 +7,7 @@ import { createChatPacer } from "./sequence-core.js";
 
 const $ = (s) => document.querySelector(s);
 // inflight: a request to the agent is running; turns: answers waiting for the diagram's last line.
-const state = { info: null, inflight: null, scopeLabels: {}, scopeHints: {}, turns: new Map() };
+const state = { info: null, inflight: null, scopeLabels: {}, scopeHints: {}, turns: new Map(), examplesOpen: false };
 const pacer = createChatPacer();
 const FALLBACK_MS = 5000; // the answer is back but the diagram is not there yet: speed it up, then draw it
 // This panel's id: lines another panel sent on the same stack are marked as such in the diagram.
@@ -232,16 +232,24 @@ function renderSettings() {
     for (const s of i.suggestions ?? []) {
         const b = el("button", "chip", s);
         b.type = "button";
-        b.addEventListener("click", () => send(s));
+        b.addEventListener("click", () => {
+            state.examplesOpen = false;
+            send(s);
+        });
         box.append(b);
     }
     suggestions();
 }
 
-// Example messages sit above the input while the chat has none of Marta's; off during a turn.
+// Example messages sit above the input while the chat has none of Marta's; later the
+// "Esempi" button reopens them. Off during a turn.
 function suggestions() {
     const box = $("#chat-suggest");
-    box.hidden = !box.childElementCount || Boolean($("#chat-log .msg.user"));
+    const empty = !$("#chat-log .msg.user");
+    box.hidden = !box.childElementCount || !(empty || state.examplesOpen);
+    const t = $("#chat-examples-toggle");
+    t.hidden = !box.childElementCount;
+    t.setAttribute("aria-expanded", String(!box.hidden));
     for (const b of box.children) b.disabled = Boolean(state.inflight);
 }
 
@@ -289,6 +297,11 @@ async function init() {
         send($("#chat-input").value);
     });
     $("#chat-input").addEventListener("focus", () => setOpen(true));
+    $("#chat-examples-toggle").addEventListener("click", () => {
+        state.examplesOpen = $("#chat-suggest").hidden;
+        if (state.examplesOpen) setOpen(true);
+        suggestions();
+    });
     $("#chat-toggle").addEventListener("click", () => setOpen(!$("#chat").classList.contains("open")));
     $("#chat-restart").addEventListener("click", () => restart());
     $("#chat-instant").addEventListener("change", (e) => act(pacer.setInstant(e.target.checked)));
