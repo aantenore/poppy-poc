@@ -1,6 +1,7 @@
 // Poppy Gateway for one brand: the single public entry point. It serves discovery documents,
 // verifies the Session header (5.3) and access tokens (4.5, section 7), applies rate limits (5.6)
 // and forwards to internal services with a signed internal context.
+import { decodeJwt } from "jose";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyRequest } from "fastify";
 import type { Logger } from "pino";
 import type { AppConfig, Brand } from "../shared/config.ts";
@@ -145,7 +146,7 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
         } catch (e) {
             if (e instanceof SessionCheckError) {
                 req.log.info({ reason: e.message, error: e.error }, "session check failed");
-                audit.emit({ action: "session.rejected", outcome: "denied", detail: `${e.error}: ${e.message}` });
+                audit.emit({ action: "session.rejected", outcome: "denied", requestId: unverifiedJti(header(req, "poppy-session")), detail: `${e.error}: ${e.message}` });
                 throw new HttpError(400, { error: e.error });
             }
             throw e;
@@ -158,7 +159,7 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
             token = await deps.introspector.introspect(accessToken);
             const audience = opts.tokenAudience ?? config.group.defaultAudience;
             if (!token || !token.audience.includes(audience)) {
-                audit.emit({ action: "token.rejected", outcome: "denied", sid: verified.sid, clientId: verified.clientId, detail: "access token non valido, scaduto o revocato" });
+                audit.emit({ action: "token.rejected", outcome: "denied", sid: verified.sid, clientId: verified.clientId, requestId: verified.jti, detail: "access token non valido, scaduto o revocato" });
                 throw invalidToken(extra);
             }
             // 5.3 step 3: the token was issued to the same client_id as iss.
@@ -214,4 +215,15 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
         webRoutes(app);
     }
     return app;
+}
+
+// Labels a rejected request in the audit trail so it can be matched to the caller's own record.
+// The value is not trusted for anything else: the JWT failed verification.
+function unverifiedJti(jwt: string | undefined): string | undefined {
+    try {
+        const jti = jwt ? decodeJwt(jwt).jti : undefined;
+        return typeof jti === "string" ? jti.slice(0, 128) : undefined;
+    } catch {
+        return undefined;
+    }
 }

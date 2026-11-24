@@ -10,41 +10,91 @@
 <header>
   <div>
     <h1>Aurora Retail Group · Personal Agent Protocol</h1>
-    <p class="sub">Un assistente AI lavora con il negozio per conto di Marta: cosa può fare, con quali permessi, e come il negozio resta in controllo.</p>
+    <p class="sub">Scrivi come se fossi Marta: il suo assistente AI lavora con il negozio, e a destra vedi chi parla con chi, con quale permesso e cosa risponde il negozio.</p>
   </div>
   <div class="legend" aria-label="Legenda dei colori dei campi">
     <span class="k o-poppy">Poppy</span><span class="k o-std">standard (OAuth, HTTP, MCP)</span><span class="k o-company">scelto da Aurora</span>
   </div>
 </header>
-<main>
-  <section id="left" aria-label="Scenari">
-    <h2>Scenari</h2>
-    <ol id="scenarios"></ol>
-    <div class="actions">
-      <button id="reset" type="button">Reset ambiente</button>
-      <label class="toggle"><input type="checkbox" id="compare"> Confronto "senza Poppy" (stima)</label>
+<main class="live">
+  <section id="chat" aria-label="Chat con l'assistente di Marta">
+    <div class="chat-head">
+      <h2>Chat <span class="ai-label">Assistente AI di Marta</span></h2>
+      <button type="button" id="chat-restart">Ricomincia</button>
     </div>
-    <div id="steps" aria-live="polite"></div>
+    <div class="chat-settings">
+      <label>Assistente <select id="chat-agent"></select></label>
+      <label>Negozio <select id="chat-brand"></select></label>
+      <label>Motore <select id="chat-brain"></select></label>
+      <label title="Mostra subito il testo, senza aspettare il Teatro"><input type="checkbox" id="chat-instant"> Istantaneo</label>
+    </div>
+    <p id="chat-note" class="muted" aria-live="polite"></p>
+    <ol id="chat-log" aria-live="polite" aria-label="Messaggi"></ol>
+    <div id="chat-suggest" aria-label="Frasi di esempio"></div>
+    <form id="chat-form">
+      <label class="sr-only" for="chat-input">Messaggio per l'assistente</label>
+      <input id="chat-input" autocomplete="off" maxlength="2000" placeholder="Scrivi come Marta…">
+      <button type="submit" class="run">Invia</button>
+    </form>
   </section>
-  <section id="center" aria-label="Diagramma di sequenza">
-    <h2>Chi chiama chi <span id="running" class="muted"></span></h2>
-    <div id="diagram"><p class="muted">Esegui uno scenario: le chiamate compaiono qui in tempo reale.</p></div>
-    <div id="comparison" hidden></div>
+  <section id="center" aria-label="Teatro">
+    <div id="view-theater">
+      <div class="th-bar">
+        <h2 class="th-title">Teatro</h2>
+        <button type="button" id="th-expand" class="compact-only" aria-pressed="false">Espandi</button>
+        <button type="button" id="th-rewind">Riavvolgi</button>
+        <button type="button" id="th-play" aria-pressed="false">Pausa</button>
+        <button type="button" id="th-step">Passo</button>
+        <label>Velocità <select id="th-speed"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+        <span id="th-act" class="act"></span><span id="th-queue" class="muted"></span>
+      </div>
+      <p id="th-caption" aria-live="polite">Scrivi un messaggio nella chat: i personaggi si parlano qui, in tempo reale.</p>
+      <svg id="th-stage" role="group" aria-label="Teatro: personaggi e messaggi. Clic su un personaggio o un messaggio per i dettagli tecnici."></svg>
+      <div id="th-legend" class="th-legend"></div>
+      <details class="th-script"><summary>Copione (tutte le battute)</summary><ol id="th-script"></ol></details>
+    </div>
   </section>
   <section id="right" aria-label="Ispettore">
     <h2>Ispettore</h2>
-    <div id="inspector"><p class="muted">Seleziona una freccia del diagramma.</p></div>
-  </section>
-  <section id="bottom" aria-label="Audit">
-    <h2>Audit per servizio</h2>
-    <div class="filters">
-      <label>Session (sid) <input id="sid" placeholder="tutte" size="28"></label>
-      <label>Componente <select id="component"><option value="">tutti</option></select></label>
-      <button id="clear-filter" type="button">Tutte</button>
-    </div>
-    <div class="table-wrap"><table id="audit"><thead><tr><th>Ora</th><th>Componente</th><th>Azione</th><th>Esito</th><th>sid</th><th>Personal Agent</th><th>Scope</th><th>Dettaglio</th></tr></thead><tbody></tbody></table></div>
+    <div id="inspector"><p class="muted">Clic su un personaggio, un messaggio del Teatro o la riga "cosa è successo" sotto una risposta.</p></div>
   </section>
 </main>
+<div class="secondary">
+  <details id="guided">
+    <summary>Scenari guidati (S1–S9): la demo con il copione</summary>
+    <div class="guided-body">
+      <ol id="scenarios"></ol>
+      <div>
+        <div class="actions">
+          <button id="reset" type="button">Reset ambiente</button>
+          <label class="toggle"><input type="checkbox" id="compare"> Confronto "senza Poppy" (stima)</label>
+        </div>
+        <div id="steps" aria-live="polite"></div>
+      </div>
+    </div>
+  </details>
+  <details id="tech">
+    <summary>Dettagli tecnici: diagramma di sequenza e audit</summary>
+    <div class="tech-body">
+      <section id="view-diagram" aria-label="Diagramma di sequenza">
+        <h2>Chi chiama chi <span id="running" class="muted"></span></h2>
+        <div id="diagram"><p class="muted">Esegui uno scenario: le chiamate compaiono qui in tempo reale.</p></div>
+        <div id="comparison" hidden></div>
+      </section>
+      <section id="bottom" aria-label="Audit">
+        <h2>Audit per servizio</h2>
+        <div class="filters">
+          <label>Session (sid) <input id="sid" placeholder="tutte" size="28"></label>
+          <label>Componente <select id="component"><option value="">tutti</option></select></label>
+          <button id="clear-filter" type="button">Tutte</button>
+        </div>
+        <div class="table-wrap"><table id="audit"><thead><tr><th>Ora</th><th>Componente</th><th>Azione</th><th>Esito</th><th>sid</th><th>Personal Agent</th><th>Scope</th><th>Dettaglio</th></tr></thead><tbody></tbody></table></div>
+      </section>
+    </div>
+  </details>
+</div>
 <script src="panel.js"></script>
+<script type="module" src="theater.js"></script>
+<script type="module" src="chat.js"></script>
 </body>
 </html>

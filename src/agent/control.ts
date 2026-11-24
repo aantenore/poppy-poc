@@ -4,18 +4,30 @@ import { readFile } from "node:fs/promises";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { AppConfig } from "../shared/config.ts";
 import type { ScenarioRunner } from "./runner.ts";
+import type { AuditPort } from "../shared/audit.ts";
+import { ChatService } from "./chat/service.ts";
 
-type StreamItem = { kind: "call"; scenario: string; call: unknown } | { kind: "audit"; event: unknown } | { kind: "scenario"; id: string; status: string };
+type StreamItem = { kind: "call"; scenario: string; call: unknown } | { kind: "audit"; event: unknown } | { kind: "scenario"; id: string; status: string } | { kind: "chat"; [k: string]: unknown };
 
 const PANEL_DIR = new URL("../panel/", import.meta.url);
-const STATIC: Record<string, string> = { "index.html": "text/html; charset=utf-8", "panel.js": "text/javascript; charset=utf-8", "panel.css": "text/css; charset=utf-8" };
+const STATIC: Record<string, string> = {
+    "index.html": "text/html; charset=utf-8",
+    "panel.js": "text/javascript; charset=utf-8",
+    "panel.css": "text/css; charset=utf-8",
+    "theater.js": "text/javascript; charset=utf-8",
+    "theater-core.js": "text/javascript; charset=utf-8",
+    "theater-script.json": "application/json; charset=utf-8",
+    "chat.js": "text/javascript; charset=utf-8",
+    "cast-icons.js": "text/javascript; charset=utf-8",
+};
 
-export function buildControl(opts: { config: AppConfig; runner: ScenarioRunner; adminToken: string; scenarioIds: string[] }): FastifyInstance {
+export function buildControl(opts: { config: AppConfig; runner: ScenarioRunner; adminToken: string; scenarioIds: string[]; chatAudit: AuditPort; anthropicApiKey: string | undefined; anthropicWorkspaceId?: string }): FastifyInstance {
     const { config, runner, adminToken } = opts;
     const app = Fastify();
     const clients = new Set<(item: StreamItem) => void>();
     const broadcast = (item: StreamItem) => clients.forEach((send) => send(item));
     runner.onCall = (scenario, call) => broadcast({ kind: "call", scenario, call });
+    const chat = new ChatService({ config, runner, audit: opts.chatAudit, emit: broadcast, apiKey: opts.anthropicApiKey, workspaceId: opts.anthropicWorkspaceId });
 
     // Relays the audit collector's stream to the panel.
     async function followAudit(): Promise<void> {
@@ -57,6 +69,7 @@ export function buildControl(opts: { config: AppConfig; runner: ScenarioRunner; 
         brands: config.brandsResolved.map((b) => ({ id: b.id, name: b.name, domain: b.domain })),
         issuer: config.issuer,
         scopes: Object.keys(config.scopes),
+        scopeHints: Object.fromEntries(Object.entries(config.scopes).map(([k, v]) => [k, v.hints?.changes])),
         services: Object.keys(config.internal.services).filter((s) => s !== "login-admin" && s !== "audit"),
     }));
     app.get("/api/scenarios", async () => runner.list());
@@ -74,6 +87,30 @@ export function buildControl(opts: { config: AppConfig; runner: ScenarioRunner; 
         broadcast({ kind: "scenario", id, status: result.status });
         return result;
     });
+    // Chat with the Personal Agent (local panel only).
+    app.get("/api/chat", async () => chat.info());
+    app.post("/api/chat/restart", async (req, reply) => {
+        const b = (req.body ?? {}) as { agent?: string; brand?: string; brain?: "anthropic" | "rules" };
+        try {
+            const info = await chat.restart({ agent: b.agent, brand: b.brand, brain: b.brain === "anthropic" || b.brain === "rules" ? b.brain : undefined });
+            broadcast({ kind: "scenario", id: "*", status: "reset" });
+            return info;
+        } catch (e) {
+            return reply.code(400).send({ error: (e as Error).message });
+        }
+    });
+    app.post("/api/chat/message", async (req, reply) => {
+        const text = (req.body as { text?: unknown } | undefined)?.text;
+        if (typeof text !== "string" || !text.trim() || text.length > 2000) return reply.code(400).send({ error: "testo mancante o troppo lungo" });
+        return chat.message(text.trim());
+    });
+    app.post("/api/chat/resolve", async (req, reply) => {
+        const b = (req.body ?? {}) as { pauseId?: unknown; approve?: unknown; scopes?: unknown };
+        if (typeof b.pauseId !== "string" || typeof b.approve !== "boolean") return reply.code(400).send({ error: "richiesta non valida" });
+        const scopes = Array.isArray(b.scopes) ? b.scopes.filter((s): s is string => typeof s === "string") : undefined;
+        return chat.resolve(b.pauseId, b.approve, scopes);
+    });
+
     app.get("/api/audit", async (req) => {
         const q = new URLSearchParams(req.query as Record<string, string>);
         const res = await fetch(`${config.internal.services.audit}/events?${q}`, { headers: { "x-admin-token": adminToken } });

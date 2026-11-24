@@ -176,5 +176,28 @@
     "refundAttempts": 3,
     "retryBackoffMs": 200,
     "idempotencyKeySeconds": 86400
+  },
+  "chat": {
+    "defaultBrain": "anthropic",
+    "model": "claude-sonnet-5-5",
+    "apiUrl": "https://api.anthropic.com/v1/messages",
+    "apiVersion": "2023-06-01",
+    "maxToolCalls": 6,
+    "modelTimeoutMs": 20000,
+    "toolTimeoutMs": 20000,
+    "maxOutputTokens": 1024,
+    "sessionTokenBudget": 60000,
+    "historyMessages": 24,
+    "maxResultChars": 4000,
+    "suggestions": [
+      "Che taglie ci sono della giacca?",
+      "La giacca c'è in taglia M?",
+      "Mostrami i miei ordini",
+      "Voglio rendere la giacca dell'ordine 1042",
+      "Quanti punti fedeltà ho?",
+      "Posso pagare con una gift card?",
+      "Cerca la borraccia",
+      "Parlo con una persona"
+    ]
   }
 }

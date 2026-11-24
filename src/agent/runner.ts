@@ -27,13 +27,32 @@ export class ScenarioRunner {
         this.labels = labels;
     }
 
+    httpFor(trace: Trace, identity: AgentIdentity | string): AgentHttp {
+        return new AgentHttp({
+            policy: { ...this.config.fetch, allowPrivateHosts: this.config.allowPrivateHosts },
+            trace,
+            actor: typeof identity === "string" ? identity : identity.name,
+            labelFor: (host) => this.labels.get(host) ?? host,
+        });
+    }
+
+    // Marta's own browser, for sign-in and consent on the Company's pages.
+    userBrowser(trace: Trace): MartaBrowser {
+        return new MartaBrowser(this.httpFor(trace, "Browser di Marta"), "marta", this.userPassword);
+    }
+
+    agent(id: string): AgentIdentity | undefined {
+        return this.agents[id];
+    }
+
     list() {
         return this.scenarios.map((s) => ({ id: s.id, title: s.title, priority: s.priority, summary: s.summary, last: this.results.get(s.id)?.status }));
     }
 
     // Scenarios share one environment: runs and resets happen one at a time.
     private lock: Promise<unknown> = Promise.resolve();
-    private exclusive<T>(fn: () => Promise<T>): Promise<T> {
+    // Also used by the chat, which shares the same environment.
+    exclusive<T>(fn: () => Promise<T>): Promise<T> {
         const next = this.lock.then(fn, fn);
         this.lock = next.catch(() => undefined);
         return next;
@@ -64,17 +83,11 @@ export class ScenarioRunner {
         const trace = new Trace((c) => this.onCall?.(id, c));
         let failed = false;
         const started = Date.now();
-        const makeHttp = (identity: AgentIdentity | string) =>
-            new AgentHttp({
-                policy: { ...this.config.fetch, allowPrivateHosts: this.config.allowPrivateHosts },
-                trace,
-                actor: typeof identity === "string" ? identity : identity.name,
-                labelFor: (host) => this.labels.get(host) ?? host,
-            });
+        const makeHttp = (identity: AgentIdentity | string) => this.httpFor(trace, identity);
         const ctx = {
             config: this.config,
             admin: this.admin,
-            userBrowser: () => new MartaBrowser(makeHttp("Browser di Marta"), "marta", this.userPassword),
+            userBrowser: () => this.userBrowser(trace),
             trace,
             agent: this.agents["demo-agent"],
             agentB: this.agents["agent-b"],

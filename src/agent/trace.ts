@@ -25,7 +25,7 @@ export type CallRecord = {
 
 export type StepRecord = { title: string; ok: boolean; detail: string; calls: number[] };
 
-const SECRET_KEYS = /^(access_token|refresh_token|code|code_verifier|client_assertion|password|device_code|id_token)$/i;
+const SECRET_KEYS = /^(access_token|refresh_token|token|code|code_verifier|client_assertion|password|device_code|id_token)$/i;
 
 export function redactBody(value: unknown, depth = 0): unknown {
     if (depth > 6) return "…";

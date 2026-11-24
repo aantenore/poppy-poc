@@ -93,6 +93,21 @@ const ConfigFile = z.object({
         available: z.boolean(),
     }),
     imitators: z.array(z.object({ host: z.string(), kind: z.enum(["copy", "claims-issuer"]), of: z.string() })),
+    // Chat with the Personal Agent: model engine and limits (env CHAT_MODEL overrides the model).
+    chat: z.object({
+        defaultBrain: z.enum(["anthropic", "rules"]),
+        model: z.string(),
+        apiUrl: z.string().url(),
+        apiVersion: z.string(),
+        maxToolCalls: z.number().int().positive(),
+        modelTimeoutMs: z.number().int().positive(),
+        toolTimeoutMs: z.number().int().positive(),
+        maxOutputTokens: z.number().int().positive(),
+        sessionTokenBudget: z.number().int().positive(),
+        historyMessages: z.number().int().positive(),
+        maxResultChars: z.number().int().positive(),
+        suggestions: z.array(z.string()),
+    }),
 });
 
 export type ConfigFile = z.infer<typeof ConfigFile>;
@@ -131,6 +146,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
         .split(",")
         .map((s) => s.trim().toLowerCase())
         .filter(Boolean);
+    if (env.CHAT_MODEL) file.chat.model = env.CHAT_MODEL;
     return { ...file, edgePort, issuer, brandsResolved, allowPrivateHosts };
 }
 

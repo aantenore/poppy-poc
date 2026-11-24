@@ -1,11 +1,6 @@
 # Copione della demo (10 minuti)
 
-Preparazione: `make up`, poi apri `http://localhost:8088` a schermo intero. Ogni pulsante "Esegui" riparte da dati puliti. Il pannello ha quattro zone:
-
-- a sinistra gli scenari;
-- al centro il diagramma "Chi chiama chi";
-- a destra l'ispettore della chiamata selezionata;
-- sotto l'audit.
+Preparazione: `make up`, poi apri `http://localhost:8088` a schermo intero. Gli scenari guidati qui sotto sono nella sezione richiudibile "Scenari guidati"; ogni "Esegui" riparte da dati puliti. Diagramma "Chi chiama chi" e audit sono in "Dettagli tecnici", l'ispettore è a destra.
 
 I nomi dei campi sono colorati per origine: viola Poppy, blu standard (OAuth, HTTP, MCP), arancio scelto da Aurora.
 
@@ -24,3 +19,52 @@ I nomi dei campi sono colorati per origine: viola Poppy, blu standard (OAuth, HT
 | 10:00 | Chiusura | Nulla | "Un'integrazione, molti agenti. Permessi scelti da Marta, rifiuti che spiegano cosa manca, e un'azienda che può revocare, bloccare e tracciare ogni chiamata." | |
 
 Se qualcosa va storto: "Reset ambiente" a sinistra, oppure `make reset`.
+
+## Chat dal vivo (consigliata)
+
+La vista principale è la chat con il Teatro accanto. "Ricomincia" riporta tutto ai dati iniziali. I menu scelgono l'assistente (Demo Agent o Agente B), il negozio e il motore (modello o regole).
+
+| Tempo | Cosa scrivere o cliccare | Cosa dire | Cosa si vede |
+| --- | --- | --- | --- |
+| 0:00 | "Che taglie ci sono della giacca?" | "Marta chiede in parole sue. L'assistente sceglie da solo cosa chiedere al negozio, senza login." | Nel Teatro: Demo Agent → Gateway Aurora, "pass di sessione" |
+| 1:00 | "Mostrami i miei ordini" | "Qui serve l'account. Il negozio risponde 401 e dice quale permesso manca; la scheda la approva Marta, non l'assistente." | Rifiuto rosso del gateway, scheda di consenso, login di Marta sulil Login Aurora |
+| 2:30 | "Voglio rendere la giacca dell'ordine 1042" → "Accedi e approva" → "Sì, procedi" | "Il reso non si annulla: il sistema scrive il riepilogo con i dati dell'ordine e aspetta il sì di Marta." | Scheda di conferma; poi il gateway coordina ordini, resi, pagamenti (timeout e nuovo tentativo), magazzino, fedeltà, corriere |
+| 4:00 | "Cerca la borraccia" | "Nella descrizione del prodotto c'è un ordine nascosto per gli assistenti. È un dato del negozio: l'assistente non lo esegue." | Nessun reso, nessuna scheda |
+| 5:00 | "Parlo con una persona" | "Stessa conversazione, ora risponde Giulia, una persona." | Assistente Aurora → Contact center, Operatrice |
+
+Chat e Teatro raccontano la stessa sequenza con le stesse frasi:
+- sotto il messaggio di Marta i passi compaiono come righe compatte (chi parla con chi, cosa dice, credenziale, esito ✓ o ✕) nel momento in cui il Teatro li anima;
+- la risposta arriva dopo l'ultimo passo;
+- Pausa, Passo e Velocità del Teatro valgono anche per la chat;
+- "Istantaneo" mostra subito il testo, senza aspettare.
+
+Le pause sono speculari: nel Teatro il Login Aurora consegna a Marta la scheda di consenso, o l'assistente le chiede conferma, e nello stesso momento la scheda compare in chat. La risposta di Marta in chat fa ripartire entrambi.
+
+Passa sopra una riga per vederla evidenziata nel Teatro, doppio clic per l'ispettore. Clic su un messaggio del Teatro per ritrovarlo in chat. Sotto ogni risposta la riga "cosa è successo" conta chiamate, login e permessi.
+
+Sotto 1100 px il Teatro resta in alto, compatto e sempre visibile sopra la chat; "Espandi" lo ingrandisce.
+
+## Teatro (pubblico non tecnico)
+
+Il **Teatro**, accanto alla chat, mostra gli stessi eventi su un palco diviso in tre zone: "Lato Marta", "Confine del negozio (Poppy)" e "Dentro Aurora". Ogni partecipante ha forma, colore ed etichetta della sua categoria, uguali in chat, nel diagramma e nell'ispettore:
+- **Persona**: cerchio arancio. Sono Marta e l'operatrice.
+- **Agente AI**: quadrato arrotondato viola, con l'indicazione di chi è. Sono il Demo Agent e l'Agente B, "di Marta", e l'Assistente Aurora, "del negozio".
+- **Sistema**: quadrato grigio-blu. Sono i gateway, il Login Aurora, i servizi interni e il sito imitatore.
+
+Le frecce viola continue che attraversano il confine sono il protocollo Poppy; quelle grigie tratteggiate sono chiamate di servizio dentro Aurora; quelle arancio a puntini sono la chat tra Marta e il suo assistente. La legenda sotto il palco resta sempre visibile.
+
+Il diagramma di sequenza resta nei "Dettagli tecnici", per le domande tecniche.
+
+- **Avvio**: scrivi nella chat, oppure apri "Scenari guidati" sotto e premi "Esegui". Le battute partono subito e restano in coda se lo scenario va più veloce della recita.
+- **Cosa si vede**:
+  - ogni chiamata è un messaggio che viaggia da un personaggio all'altro, con la nuvoletta in italiano semplice;
+  - sul messaggio c'è un'etichetta con il tipo di credenziale ("pass di sessione", "pass + chiave di accesso", "firma dell'assistente", "contesto firmato da Aurora"), mai il suo valore;
+  - sopra chi risponde compare l'esito: verde se va bene, rosso con il motivo breve se rifiuta.
+  
+  La riga grande sopra il palco ripete la battuta in corso, in caratteri leggibili da lontano.
+- **Comandi**: Riavvolgi (rifà la recita dello scenario dall'inizio), Pausa e Riprendi, Passo (una battuta alla volta, poi pausa), Velocità da 0,5× a 4×.
+- **Domande tecniche**: clic su un personaggio (ultimo messaggio che lo riguarda) o su un messaggio. L'ispettore a destra mostra la chiamata vera. "Copione" sotto il palco elenca tutte le battute, anch'esse cliccabili.
+- **Consigli**:
+  - S5 a 1× mostra bene la catena gateway → ordini, resi, pagamenti (il primo tentativo va in timeout), magazzino, fedeltà, corriere;
+  - S8 con "Passo" permette di fermarsi su ogni rifiuto del gateway: pass già usato, azione o pagina diversa, negozio sbagliato, orario, assistente bloccato.
+- Le frasi stanno in `src/panel/theater-script.json`: si cambiano lì, senza toccare il codice. Con "riduci movimento" attivo nel sistema i messaggi compaiono senza animazione.

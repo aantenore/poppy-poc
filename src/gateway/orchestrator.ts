@@ -56,7 +56,7 @@ export class ReturnOrchestrator {
                     orderId: req.orderId, returnId: ret.returnId, amount, currency: item.price.currency, idempotencyKey: `${key}:refund`,
                 });
             } catch (e) {
-                this.audit.emit({ action: "orchestration.refund.retry", outcome: "error", sid: ctx.sid, clientId: ctx.clientId, accountId: ctx.accountId, target: "payments", detail: `tentativo ${attempts}: ${(e as Error).name === "TimeoutError" ? "timeout" : (e as Error).message}` });
+                this.audit.emit({ action: "orchestration.refund.retry", outcome: "error", sid: ctx.sid, clientId: ctx.clientId, requestId: ctx.requestId, accountId: ctx.accountId, target: "payments", detail: `tentativo ${attempts}: ${(e as Error).name === "TimeoutError" ? "timeout" : (e as Error).message}` });
                 await sleep(this.config.orchestration.retryBackoffMs);
             }
         }

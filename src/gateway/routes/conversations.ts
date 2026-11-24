@@ -160,7 +160,7 @@ export function conversationRoutes(app: FastifyInstance): void {
                 if (c.closed || c.handoff !== "pending") return;
                 store.setState(c, { handoff: "none", responder: "human" }); // a person joined
                 store.add(c, { type: "message", message: { id: companyMessageId(c), role: "company", author: { type: "human", id: c.operator!.id, name: c.operator!.name }, text: `Ciao, sono ${c.operator!.name} del servizio clienti Aurora. Ho letto la conversazione: come posso aiutarti?` } });
-                audit.emit({ action: "conversation.handoff.joined", outcome: "ok", sid: p.verified.sid, clientId: p.verified.clientId, target: "contact-center", detail: `operatore ${c.operator!.name}` });
+                audit.emit({ action: "conversation.handoff.joined", outcome: "ok", sid: p.verified.sid, clientId: p.verified.clientId, requestId: p.verified.jti, target: "contact-center", detail: `operatore ${c.operator!.name}` });
             }, res.joinAfterMs ?? 0);
             timers.set(c.id, t);
         });

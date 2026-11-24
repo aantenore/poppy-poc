@@ -4,7 +4,7 @@ BRAND ?= aurora-outdoor.localhost
 MILESTONE ?= foundation
 CONTROL_PORT ?= 8088
 
-.PHONY: init up down reset logs test e2e demo typecheck ca validator-identity survey validate validate-design
+.PHONY: init up down reset logs test e2e demo eval-chat typecheck ca validator-identity survey validate validate-design
 
 init:
 	./scripts/init-secrets.sh
@@ -34,6 +34,11 @@ e2e:
 # Runs one scenario (SCENARIO=S1) or all of them through the agents' control API.
 demo:
 	node scripts/run-scenarios.ts $(SCENARIO)
+
+# Reference chat conversations against the model (costs API calls). The key is read from
+# .local/secrets.env into this command's environment only. CHAT_BRAIN=rules runs them offline.
+eval-chat:
+	@set -a; [ -f .local/secrets.env ] && . ./.local/secrets.env; set +a; node src/agent/chat/eval.ts $(CASE)
 
 typecheck:
 	npx tsc --noEmit

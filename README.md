@@ -20,7 +20,7 @@ open http://localhost:8088
 
 - `make up`: genera i segreti locali in `.local/`, scarica il kit del protocollo in `vendor/` con verifica del checksum, avvia lo stack e pubblica la CA locale.
 - `make demo`: esegue tutti gli scenari e stampa l'esito di ciascun passo. Per uno solo: `make demo SCENARIO=S5`.
-- `http://localhost:8088`: il pannello di controllo.
+- `http://localhost:8088`: il pannello. A sinistra la **chat**: scrivi come Marta al suo assistente. A destra il **Teatro**: personaggi animati che mostrano in diretta chi parla con chi. Sotto, richiudibili, gli **scenari guidati** S1–S9 e i **dettagli tecnici** (diagramma di sequenza e audit).
 
 Altri comandi:
 
@@ -30,8 +30,30 @@ Altri comandi:
 | `make test` | Test unitari |
 | `make e2e` | Test degli scenari contro lo stack avviato |
 | `make validate MILESTONE=all` | Validatore del kit su `aurora-outdoor.localhost`. Con `BRAND=aurora-home.localhost` valida il secondo brand. |
+| `make eval-chat` | I 12 casi di riferimento della chat con il modello (costa chiamate API). `CHAT_BRAIN=rules make eval-chat` li esegue a regole, senza rete |
 | `make validate-design` | Tutti i controlli, con l'avanzamento rispetto a `plan/design.md` |
 | `make down` | Ferma lo stack |
+
+## Chat con l'assistente
+
+La chat usa il modello Anthropic se nel file `.local/secrets.env` (creato da `make up`, mai nel repository) c'è la chiave:
+
+```bash
+ANTHROPIC_API_KEY=...
+```
+
+Se la chiave non è associata a un workspace, aggiungi anche `ANTHROPIC_WORKSPACE_ID=...`. Poi riavvia gli agenti con `docker compose up -d agents`. Il modello si sceglie in `config/aurora.json` (`chat.model`, predefinito `claude-sonnet-5-5`) o con la variabile `CHAT_MODEL`.
+
+Senza chiave, o scegliendo "Regole" nel menu Motore, la chat usa un motore a regole che capisce circa dieci frasi tipiche: risposte ripetibili, nessuna chiamata esterna. Se il modello va in errore, la chat lo dice, non esegue nulla e propone le regole.
+
+Cosa garantisce il codice, con qualunque motore:
+- discovery, controllo del brand, Session JWT, OAuth e token restano nel codice: il modello vede solo nomi di strumenti, parametri e dati di dominio;
+- il contenuto del negozio arriva al modello come dato delimitato (`<dati_negozio>`), mai come istruzione;
+- un permesso mancante diventa una scheda di consenso che approva Marta sulla pagina di Aurora;
+- il reso (irreversibile) parte solo dopo il sì di Marta, su un riepilogo scritto dal codice;
+- limiti per messaggio (azioni, tempo) e per sessione (token), da `config/aurora.json`.
+
+Il disegno completo è in [docs/CHAT-AGENT-DESIGN.md](docs/CHAT-AGENT-DESIGN.md).
 
 ## Architettura
 

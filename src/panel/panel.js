@@ -49,6 +49,7 @@ function renderScenarios() {
 
 async function run(id) {
     state.running = id;
+    state.chat = false;
     state.items = [];
     state.selected = null;
     $("#steps").innerHTML = "";
@@ -83,6 +84,9 @@ function firstSid(res) {
 // ---- diagram -------------------------------------------------------------------------------
 
 const LANES = ["Utente", "Personal Agent", "Gateway", "Login", "Servizi interni", "Altri domini"];
+// Same vocabulary as the Theater: Persona, Agente AI, Sistema.
+const LANE_KINDS = [["person", "Persona"], ["agent", "Agente AI di Marta"], ["system", "Sistema"], ["system", "Sistema"], ["system", "Sistema"], ["system", "Sistema"]];
+const crossesBorder = (a, b) => [0, 1, 5].includes(a) !== [0, 1, 5].includes(b); // Poppy protocol
 function laneOf(name) {
     if (/Browser di Marta/.test(name)) return 0;
     if (/Demo Agent|Agente B/.test(name)) return 1;
@@ -108,16 +112,16 @@ function renderDiagram() {
     }
     const W = Math.max(640, $("#diagram").clientWidth || 640);
     const lx = (i) => 50 + i * ((W - 100) / (LANES.length - 1));
-    const H = 40 + items.length * 24 + 10;
+    const H = 52 + items.length * 24 + 10;
     let svg = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Diagramma di sequenza">`;
     svg += '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#667085"/></marker></defs>';
     LANES.forEach((l, i) => {
-        svg += `<text class="lane-label" x="${lx(i)}" y="16" text-anchor="middle">${l}</text><line class="lane" x1="${lx(i)}" y1="24" x2="${lx(i)}" y2="${H}"/>`;
+        svg += `<text class="lane-label" x="${lx(i)}" y="14" text-anchor="middle">${l}</text><text class="lane-kind lk-${LANE_KINDS[i][0]}" x="${lx(i)}" y="27" text-anchor="middle">${LANE_KINDS[i][1]}</text><line class="lane" x1="${lx(i)}" y1="32" x2="${lx(i)}" y2="${H}"/>`;
     });
     items.forEach((it, n) => {
-        const y = 40 + n * 24;
+        const y = 52 + n * 24;
         const x1 = lx(it.from), x2 = lx(it.to);
-        const cls = it.kind === "audit" ? `int ${statusClass(it.status)}` : statusClass(it.status);
+        const cls = it.kind === "audit" ? `int ${statusClass(it.status)}` : `${statusClass(it.status)}${crossesBorder(it.from, it.to) ? " poppy" : ""}`;
         const sel = state.selected === it ? " sel" : "";
         const tx = Math.min(x1, x2) + Math.abs(x2 - x1) / 2;
         const text = `${it.label}${it.kind === "call" ? ` → ${it.status}` : ""}`;
@@ -151,13 +155,20 @@ function enables(c) {
     return "";
 }
 
+// "Demo Agent [Agente AI di Marta]": who is who, as in the Theater.
+function who(label) {
+    const a = window.theater?.actorOfLabel(label);
+    return `<b>${esc(label)}</b>${a ? `<span class="kind-chip k-${a.kind}">${esc(a.tag)}</span>` : ""}`;
+}
+
 function renderInspector() {
     const it = state.selected;
     if (!it) return;
     if (it.kind === "audit") {
         const e = it.data;
-        $("#inspector").innerHTML = `<p><b>${esc(e.component)}</b> → <b>${esc(e.target)}</b></p><p class="url">${esc(e.action)}</p>
-<h3>Contesto propagato</h3>${block({ sid: e.sid, client_id: e.clientId, user_id: e.userId, account: e.accountId, scopes: e.scopes, request_id: e.requestId })}
+        const ctx = Object.fromEntries(Object.entries({ sid: e.sid, client_id: e.clientId, user_id: e.userId, account: e.accountId, scopes: e.scopes, request_id: e.requestId }).filter(([, v]) => v !== undefined));
+        $("#inspector").innerHTML = `<p>${who(e.component)}${e.target ? ` → ${who(e.target)}` : ""}</p><p class="url">${esc(e.action)}</p>
+<h3>Contesto propagato</h3>${block(ctx)}
 <h3>Esito</h3><p class="${e.outcome}">${esc(e.outcome)} ${esc(e.detail ?? "")}</p>
 <p class="muted">Il gateway passa ai servizi un contesto firmato a vita breve; il Session JWT e il token restano al gateway.</p>`;
         return;
@@ -170,7 +181,7 @@ function renderInspector() {
     if (cred.clientAssertion) credHtml += `<p><span class="o-std">client_assertion</span>: firmata con la chiave del PA (presente, mai mostrata)</p>`;
     if (!credHtml) credHtml = "<p class='muted'>Nessuna credenziale di protocollo.</p>";
     const what = enables(c);
-    $("#inspector").innerHTML = `<p><b>${esc(c.actor)}</b> → <b>${esc(c.target)}</b> <span class="status ${statusClass(c.status)}">${esc(c.status)}</span> <span class="muted">${c.durationMs} ms</span></p>
+    $("#inspector").innerHTML = `<p>${who(c.actor)} → ${who(c.target)} <span class="status ${statusClass(c.status)}">${esc(c.status)}</span> <span class="muted">${c.durationMs} ms</span></p>
 <p class="url">${esc(c.method)} ${esc(c.url)}</p>${what ? `<div class="enables">${esc(what)}</div>` : ""}
 <h3>Credenziale usata</h3>${credHtml}
 ${c.requestBody !== undefined ? `<h3>Richiesta</h3>${block(c.requestBody)}` : ""}
@@ -246,12 +257,19 @@ function connect() {
     const es = new EventSource("/api/stream");
     es.onmessage = (m) => {
         const item = JSON.parse(m.data);
-        if (item.kind === "call" && state.running) {
+        document.dispatchEvent(new CustomEvent("panel:stream", { detail: item }));
+        if (item.kind === "scenario" && item.id === "CHAT" && item.status === "running") {
+            // A chat started: the diagram follows its calls like a scenario run.
+            state.chat = true;
+            state.items = [];
+            renderDiagram();
+        }
+        if (item.kind === "call" && (state.running || (state.chat && item.scenario === "CHAT"))) {
             state.items.push(callItem(item.call));
             renderDiagram();
         } else if (item.kind === "audit") {
             const e = item.event;
-            if (state.running && e.component.startsWith("gateway") && e.target) {
+            if ((state.running || state.chat) && e.component.startsWith("gateway") && e.target) {
                 state.items.push(auditItem(e));
                 renderDiagram();
             }
@@ -261,6 +279,14 @@ function connect() {
         }
     };
 }
+
+// Other views (the theater) open the same inspector.
+window.panel = {
+    inspect(kind, data) {
+        state.selected = kind === "call" ? callItem(data) : auditItem(data);
+        renderInspector();
+    },
+};
 
 // ---- events --------------------------------------------------------------------------------
 
@@ -300,6 +326,7 @@ $("#clear-filter").addEventListener("click", () => {
     loadAudit();
 });
 window.addEventListener("resize", renderDiagram);
+$("#tech").addEventListener("toggle", renderDiagram);
 
 (async () => {
     state.config = await (await fetch("/api/config")).json();

@@ -9,6 +9,7 @@ import { ScenarioRunner } from "./runner.ts";
 import { scenarios } from "./scenarios/index.ts";
 import { HttpAdmin } from "./admin.ts";
 import { buildControl } from "./control.ts";
+import { HttpAudit } from "../shared/audit.ts";
 
 const config = loadConfig();
 const log = createLogger("agents");
@@ -47,6 +48,15 @@ publicApp.get("/jwks.json", async (req, reply) => {
 });
 await publicApp.listen({ host: "0.0.0.0", port: Number(process.env.PORT ?? 3000) });
 
-const control = buildControl({ config, runner, adminToken, scenarioIds: scenarios.map((s) => s.id) });
+const control = buildControl({
+    config,
+    runner,
+    adminToken,
+    scenarioIds: scenarios.map((s) => s.id),
+    chatAudit: new HttpAudit(config.internal.services.audit, "agent-chat", adminToken),
+    // Read once from the environment; never logged or sent anywhere but the model API header.
+    anthropicApiKey: process.env.ANTHROPIC_API_KEY || undefined,
+    anthropicWorkspaceId: process.env.ANTHROPIC_WORKSPACE_ID || undefined,
+});
 await control.listen({ host: "0.0.0.0", port: Number(process.env.CONTROL_PORT ?? 8088) });
 log.info("agents ready");

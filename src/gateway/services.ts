@@ -19,6 +19,8 @@ export function contextFrom(brand: string, poppy: PoppyContext | undefined): Cal
         userId: poppy?.verified.userId,
         accountId: poppy?.token?.accountId,
         scopes: poppy?.token?.scopes ?? [],
+        // The Session JWT's jti names the Personal Agent's request in every internal call it causes.
+        requestId: poppy?.verified.jti,
     };
 }
 
