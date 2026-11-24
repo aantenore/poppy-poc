@@ -53,7 +53,7 @@ Senza chiave, o scegliendo "Regole" nel menu Motore, la chat usa un motore a reg
 Cosa garantisce il codice, con qualunque motore:
 - discovery, controllo del brand, Session JWT, OAuth e token restano nel codice: il modello vede solo nomi di strumenti, parametri e dati di dominio;
 - il contenuto del negozio arriva al modello come dato delimitato (`<dati_negozio>`), mai come istruzione;
-- un permesso mancante diventa una scheda di consenso che approva Marta sulla pagina di Aurora;
+- un permesso mancante diventa una scheda di consenso: "Accedi su Aurora" apre la pagina di login del negozio simulata nel pannello (utente già scritto, password inserita dal server, permessi da spuntare); con "Autorizza" il server fa PAR, login e consenso veri sul login di Aurora;
 - checkout e reso (irreversibili) partono solo dopo il sì di Marta, su un riepilogo scritto dal codice;
 - limiti per messaggio (azioni, tempo) e per sessione (token), da `config/aurora.json`.
 

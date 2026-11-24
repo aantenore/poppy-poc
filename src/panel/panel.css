@@ -165,6 +165,22 @@ body.chat-open #center { right: calc(360px + 2 * var(--s4)); }
 dialog#detail { width: min(880px, calc(100vw - 32px)); max-height: 85vh; padding: 0; border: none; border-radius: var(--r2); box-shadow: var(--shadow); color: var(--ink); background: var(--surface); flex-direction: column; overflow: hidden; }
 dialog#detail[open] { display: flex; }
 dialog#detail::backdrop { background: rgba(28, 25, 23, .32); }
+/* The shop's login page, simulated in the panel: its own look, an address bar with the issuer. */
+dialog#signin { width: min(440px, calc(100vw - 32px)); padding: 0; border: none; border-radius: var(--r2); box-shadow: var(--shadow); color: var(--ink); background: var(--surface); overflow: hidden; }
+dialog#signin::backdrop { background: rgba(28, 25, 23, .32); }
+.signin-bar { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); background: var(--faint); border-bottom: 1px solid var(--line); font: var(--f-sm)/1.4 var(--mono); color: var(--muted); }
+.signin-bar svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.signin-body { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s4); font-family: system-ui, sans-serif; }
+.signin-body h2 { margin: 0; font-size: 20px; }
+.signin-body p { margin: 0; }
+.signin-body label { display: flex; flex-direction: column; gap: 2px; font-size: var(--f-sm); }
+.signin-body fieldset label { flex-direction: row; align-items: baseline; gap: var(--s1); }
+.signin-body input[readonly], .signin-body input:disabled { background: var(--faint); color: var(--muted); }
+.signin-body fieldset { border: 1px solid var(--line); border-radius: var(--r1); padding: var(--s2) var(--s3); display: flex; flex-direction: column; gap: var(--s1); }
+.signin-body .warn { color: var(--pause); font-size: var(--f-sm); }
+.signin-body .hint, .signin-body .note { color: var(--muted); font-size: var(--f-sm); }
+.signin-body .row { display: flex; gap: var(--s2); }
+.card ul.scopes { margin: 0 0 var(--s2); padding-left: var(--s4); }
 @media (prefers-reduced-motion: no-preference) {
   dialog#detail[open] { animation: modal-in 150ms ease-out; }
   @keyframes modal-in { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }

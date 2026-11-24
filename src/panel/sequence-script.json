@@ -73,7 +73,9 @@
     {"when": {"path": "^/token$", "error": "^invalid_scope$"}, "say": "Chiede di estendere a «{scopeLabel}»", "reply": "Rifiuta: permesso mai concesso"},
     {"when": {"path": "^/token$", "fields": {"requestBody.grant_type": "^refresh_token$"}}, "say": "Rinnova la chiave", "reply": "Restituisce una chiave nuova"},
     {"when": {"path": "^/token$"}, "say": "Chiede la chiave di accesso", "reply": "Restituisce la chiave per: {grantedScopeLabels}"},
-    {"when": {"path": "^/auth"}, "skip": true},
+    {"when": {"path": "^/auth$"}, "say": "Apre la pagina di accesso", "reply": "Mostra il login"},
+    {"when": {"path": "^/auth/", "fields": {"responseHeaders.location": "/oauth/callback"}}, "say": "Riprende l'autorizzazione", "reply": "Rimanda all'agente con il codice"},
+    {"when": {"path": "^/auth/"}, "skip": true},
     {"when": {"path": "^/interaction/[^/]+$", "method": "GET"}, "skip": true},
     {"when": {"path": "/login$"}, "badge": "password (solo ad Aurora)", "say": "Accede con la password", "reply": "Conferma l'accesso"},
     {"when": {"path": "/confirm$"}, "say": "Approva: {confirmScopeLabels}", "reply": "Registra il consenso"}

@@ -42,6 +42,8 @@ export class ChatService {
             model: this.config.chat.model,
             suggestions: this.config.chat.suggestions,
             agent: this.config.agents[0].name,
+            // Shown on the simulated login page in the panel; the password stays on the server.
+            user: this.env.userName,
             settings: this.settings,
             pause: this.agent?.pendingPause,
         };
@@ -49,7 +51,9 @@ export class ChatService {
 
     // Starts a new chat (Ricomincia): the environment goes back to the seed, history is cleared.
     async restart(settings: Partial<ChatSettings>): Promise<ReturnType<ChatService["info"]>> {
-        const next = { ...this.settings, ...settings };
+        // Fields left out (or undefined) keep their current value.
+        const given = Object.fromEntries(Object.entries(settings).filter(([, v]) => v !== undefined)) as Partial<ChatSettings>;
+        const next = { ...this.settings, ...given };
         if (next.brain === "anthropic" && !this.anthropic.available) next.brain = "rules";
         this.settings = next;
         await this.env.reset();

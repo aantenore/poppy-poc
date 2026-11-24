@@ -71,10 +71,51 @@ function card(kind, title, body, primary, scopes) {
 }
 
 function consentCard(p) {
-    const { c, yes, no, list } = card("consent", "Il negozio chiede il permesso di Marta", `${p.reason} Marta accede sul sito del negozio: la password non passa dall'agente.`, "Consenti", p.scopes);
-    yes.addEventListener("click", () => resolve(c, p.id, true, [...list.querySelectorAll("input:checked")].map((i) => i.value)));
+    const { c, yes, no } = card("consent", "Il negozio chiede il permesso di Marta", `${p.reason} Marta accede su Aurora e sceglie lì i permessi: la password non passa dall'agente.`, "Accedi su Aurora");
+    const list = el("ul", "scopes");
+    for (const s of p.scopes) {
+        const li = el("li", "", label(s));
+        if (state.scopeHints[s] === "irreversible") li.append(el("span", "warn", " · non si può annullare"));
+        list.append(li);
+    }
+    c.querySelector(".row").before(list);
+    yes.addEventListener("click", () => openSignIn(c, p, yes));
     no.addEventListener("click", () => resolve(c, p.id, false));
     return c;
+}
+
+// The shop's login page, simulated in the panel: Marta's username, the permissions to tick, then
+// "Autorizza" or "Rifiuta". On "Autorizza" the server signs in for real (PAR, login and consent on
+// the issuer) with the ticked scopes; the panel never sees the password, a code or a token.
+function openSignIn(c, p, opener) {
+    const d = $("#signin");
+    $("#signin-host").textContent = state.issuerHost ?? "";
+    $("#signin-agent").textContent = `${state.info?.agent ?? "L'agente"} vuole collegarsi al tuo account Aurora`;
+    $("#signin-user").value = state.info?.user ?? "";
+    const box = $("#signin-scopes");
+    box.innerHTML = "";
+    for (const s of p.scopes) {
+        const l = el("label");
+        const cb = el("input");
+        cb.type = "checkbox";
+        cb.checked = true;
+        cb.value = s;
+        l.append(cb, ` ${label(s)}`);
+        if (state.scopeHints[s] === "irreversible") l.append(el("span", "warn", " · non si può annullare"));
+        box.append(l);
+    }
+    d.returnValue = "";
+    d.onclose = () => {
+        d.onclose = null;
+        opener.focus();
+        const chosen = [...box.querySelectorAll("input:checked")].map((i) => i.value);
+        // Nothing ticked is a no, as on the real page.
+        if (d.returnValue === "approve") resolve(c, p.id, chosen.length > 0, chosen.length ? chosen : undefined);
+        else if (d.returnValue === "deny") resolve(c, p.id, false);
+        // Esc: the page was closed without an answer; the card stays open.
+    };
+    d.showModal();
+    d.querySelector("button.primary").focus();
 }
 
 function confirmCard(p) {
@@ -284,6 +325,7 @@ async function init() {
         state.scopeLabels = script.scopes ?? {};
         const doc = await (await fetch("/api/config")).json();
         state.scopeHints = doc.scopeHints ?? {};
+        state.issuerHost = new URL(doc.issuer).host;
     } catch {
         // labels and hints are cosmetic
     }

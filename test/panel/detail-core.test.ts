@@ -54,6 +54,15 @@ describe("cart and checkout", () => {
     });
 });
 
+describe("sign-in explanations", () => {
+    it("the redirect back to the agent has its own, with RFC 9207", () => {
+        const back = call({ url: `${LOGIN}/auth/u1`, actor: "Browser di Marta", target: "Server di login", status: 303, responseHeaders: { location: "https://demo-agent.localhost/oauth/callback?code=x&state=s&iss=y" } });
+        const e = explain(content, { kind: "call", data: back });
+        expect(e?.title).toBe("Ritorno all'agente con il codice");
+        expect(e?.refs.map((r) => r.href)).toContain("https://www.rfc-editor.org/rfc/rfc9207");
+    });
+});
+
 describe("copy as curl", () => {
     it("uses placeholders for every secret and keeps the rest", () => {
         const c = call({

@@ -9,6 +9,7 @@ import { Environment } from "./environment.ts";
 import { HttpAdmin } from "./admin.ts";
 import { buildControl } from "./control.ts";
 import { HttpAudit } from "../shared/audit.ts";
+import { readSeed, type Account } from "../shared/seed.ts";
 
 const config = loadConfig();
 const log = createLogger("agents");
@@ -31,7 +32,9 @@ const adminToken = process.env.ADMIN_TOKEN;
 const userPassword = process.env.DEMO_USER_PASSWORD;
 if (!adminToken || !userPassword) throw new Error("ADMIN_TOKEN and DEMO_USER_PASSWORD are required");
 const admin = new HttpAdmin(config, adminToken);
-const env = new Environment(config, agents, labels, admin, userPassword);
+const userName = readSeed<Account[]>("accounts")[0]?.username;
+if (!userName) throw new Error("the seed has no account for Marta");
+const env = new Environment(config, agents, labels, admin, userName, userPassword);
 
 const publicApp = Fastify({ trustProxy: true });
 publicApp.get("/agent.json", async (req, reply) => {

@@ -16,7 +16,7 @@ Non obiettivi: memoria tra sessioni, più agenti che collaborano, streaming toke
 | Discovery e controllo di fiducia del brand | Codice, all'avvio della chat | Regola deterministica della spec; il modello non decide di chi fidarsi |
 | Session JWT, OAuth, PKCE, PAR, token, refresh | Codice (moduli `src/agent/*` esistenti) | Credenziali mai nel contesto del modello (spec, sicurezza) |
 | Tradurre 401 / `insufficient_scope` in richiesta di consenso | Codice | È una regola, non un giudizio |
-| Concedere uno scope | Marta (scheda consenso → pagina di login) | Il consenso lo dà l'utente, non l'agente |
+| Concedere uno scope | Marta (scheda consenso → "Accedi su Aurora": pagina di login simulata nel pannello, permessi da spuntare; il server fa PAR, login e consenso veri, I2) | Il consenso lo dà l'utente, non l'agente |
 | Confermare un'azione irreversibile (`orders:create`, `returns:create`) | Marta (conferma in chat) | Azione ad alto impatto |
 | Testo della conferma (cosa verrà fatto) | Codice, dagli argomenti validati | Non usare testo generato dal modello per chiedere un sì |
 | Autorizzazione effettiva | Gateway e servizi interni (già esistente) | Il limite del danno è il permesso, non il prompt |

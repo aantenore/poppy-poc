@@ -13,8 +13,11 @@ export class Environment {
     private labels: Map<string, string>;
     private admin: AdminPort;
     private userPassword: string;
+    // Marta's username on Aurora's login page (from the seed); her password never leaves this object.
+    readonly userName: string;
 
-    constructor(config: AppConfig, agents: Record<string, AgentIdentity>, labels: Map<string, string>, admin: AdminPort, userPassword: string) {
+    constructor(config: AppConfig, agents: Record<string, AgentIdentity>, labels: Map<string, string>, admin: AdminPort, userName: string, userPassword: string) {
+        this.userName = userName;
         this.config = config;
         this.agents = agents;
         this.labels = labels;
@@ -33,7 +36,7 @@ export class Environment {
 
     // Marta's own browser, for sign-in and consent on the Company's pages.
     userBrowser(trace: Trace): MartaBrowser {
-        return new MartaBrowser(this.httpFor(trace, "Browser di Marta"), "marta", this.userPassword);
+        return new MartaBrowser(this.httpFor(trace, "Browser di Marta"), this.userName, this.userPassword);
     }
 
     agent(id: string): AgentIdentity | undefined {

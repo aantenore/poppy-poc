@@ -101,7 +101,7 @@ describe("calls as beats", () => {
     });
 
     it("leaves technical noise out", () => {
-        expect(seq.beatsForCall(call({ path: "/auth", actor: "Browser di Marta", target: "Server di login", status: 303 }))).toEqual([]);
+        expect(seq.beatsForCall(call({ path: "/interaction/u1", actor: "Browser di Marta", target: "Server di login" }))).toEqual([]);
     });
 });
 
@@ -117,6 +117,18 @@ describe("cart and checkout as beats", () => {
         expect(audit("POST /charges")).toBe("Addebita il metodo salvato");
         expect(audit("POST /orders")).toBe("Crea l'ordine");
         expect(audit("GET /checkout-profile")).toBe("Chiede indirizzo e pagamento salvati");
+    });
+});
+
+describe("Marta's sign-in as beats", () => {
+    it("opening the page, signing in, approving and the redirect back with the code", () => {
+        const LOGIN = "https://login.aurora-group.localhost";
+        const steps = (over: Record<string, unknown>) => seq.beatsForCall(call({ actor: "Browser di Marta", target: "Server di login", ...over } as never)).map((b) => `${b.from}>${b.to}:${b.text}`);
+        expect(steps({ path: "/auth", url: `${LOGIN}/auth?client_id=x&request_uri=urn:r`, status: 303 })).toEqual(["marta>login:Apre la pagina di accesso", "login>marta:Mostra il login"]);
+        expect(steps({ path: "/interaction/u1/login", url: `${LOGIN}/interaction/u1/login`, method: "POST", status: 303 })[0]).toBe("marta>login:Accede con la password");
+        // Of the two resumes, only the one that sends Marta back to the agent is drawn.
+        expect(steps({ path: "/auth/u1", url: `${LOGIN}/auth/u1`, status: 303, responseHeaders: { location: `${LOGIN}/interaction/u1` } })).toEqual([]);
+        expect(steps({ path: "/auth/u1", url: `${LOGIN}/auth/u1`, status: 303, responseHeaders: { location: "https://demo-agent.localhost/oauth/callback?code=[oscurato]&state=s&iss=x" } })).toEqual(["marta>login:Riprende l'autorizzazione", "login>marta:Rimanda all'agente con il codice"]);
     });
 });
 

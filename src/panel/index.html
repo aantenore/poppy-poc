@@ -84,6 +84,21 @@
   </footer>
 </dialog>
 
+<dialog id="signin" aria-labelledby="signin-title">
+  <div class="signin-bar"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="9" width="10" height="8" rx="1.5"/><path d="M7 9V7a3 3 0 0 1 6 0v2"/></svg><span id="signin-host"></span></div>
+  <form id="signin-form" method="dialog" class="signin-body">
+    <h2 id="signin-title">Aurora · Accedi</h2>
+    <p id="signin-agent"></p>
+    <p class="warn">Continua solo se hai appena chiesto tu all'agente di farlo.</p>
+    <label>Nome utente <input id="signin-user" readonly></label>
+    <label>Password <input id="signin-password" type="password" value="xxxxxxxx" disabled aria-describedby="signin-password-note"></label>
+    <p id="signin-password-note" class="hint">La inserisce il browser simulato sul server: non passa dal pannello.</p>
+    <fieldset><legend>Cosa potrà fare</legend><div id="signin-scopes"></div></fieldset>
+    <div class="row"><button type="submit" class="primary" value="approve">Autorizza</button><button type="submit" class="secondary" value="deny">Rifiuta</button></div>
+    <p class="note">Pagina del negozio simulata nel pannello: nella realtà Marta la apre nel suo browser.</p>
+  </form>
+</dialog>
+
 <script src="panel.js"></script>
 <script type="module" src="sequence.js"></script>
 <script type="module" src="detail.js"></script>
