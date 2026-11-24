@@ -1,4 +1,4 @@
-// Signed-in OpenAPI operations: orders, returns and loyalty points. Each declares its scopes in the
+// Signed-in OpenAPI operations: order history and returns. Each declares its scopes in the
 // OpenAPI description and enforces them here (section 7); services check them again.
 import type { FastifyInstance } from "fastify";
 import { API_BASE } from "../documents.ts";
@@ -27,18 +27,6 @@ export function accountRoutes(app: FastifyInstance): void {
         const poppy = await app.requireSession(req);
         requireScopes(poppy, ["orders:read"]);
         return services.call("orders", "GET", `/orders/${encodeURIComponent((req.params as { id: string }).id)}`, contextFrom(brand.id, poppy));
-    });
-
-    app.get(`${API_BASE}/returns`, async (req) => {
-        const poppy = await app.requireSession(req);
-        requireScopes(poppy, ["orders:read"]);
-        return services.call("returns", "GET", "/returns", contextFrom(brand.id, poppy));
-    });
-
-    app.get(`${API_BASE}/loyalty`, async (req) => {
-        const poppy = await app.requireSession(req);
-        requireScopes(poppy, ["loyalty:read"]);
-        return services.call("loyalty", "GET", "/points", contextFrom(brand.id, poppy));
     });
 
     // One request from the Personal Agent; the gateway coordinates the services behind it.

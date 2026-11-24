@@ -13,8 +13,6 @@
     { "sku": "OUT-JKT-STORM-INS", "size": "M", "location": "NEG-MI", "quantity": 2 },
     { "sku": "OUT-JKT-STORM-INS", "size": "L", "location": "NEG-TO", "quantity": 1 },
     { "sku": "OUT-BOOT-RIDGE", "size": "42", "location": "MAG-VR", "quantity": 7 },
-    { "sku": "OUT-PACK-30", "size": "U", "location": "MAG-VR", "quantity": 20 },
-    { "sku": "HOME-LAMP-LUNA", "size": "U", "location": "MAG-VR", "quantity": 9 },
-    { "sku": "HOME-THROW-LANA", "size": "U", "location": "NEG-MI", "quantity": 5 }
+    { "sku": "OUT-PACK-30", "size": "U", "location": "MAG-VR", "quantity": 20 }
   ]
 }

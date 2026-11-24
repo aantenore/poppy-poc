@@ -12,14 +12,9 @@ import type { TokenInfo, TokenIntrospector } from "./tokens.ts";
 import type { ServicesPort } from "./services.ts";
 import { discoveryRoutes } from "./routes/discovery.ts";
 import { apiRoutes } from "./routes/api.ts";
-import { mcpRoutes } from "./routes/mcp.ts";
-import { tasksRoutes } from "./routes/tasks.ts";
 import { accountRoutes } from "./routes/account.ts";
-import { conversationRoutes } from "./routes/conversations.ts";
-import { webRoutes } from "./routes/web.ts";
+import { cartRoutes } from "./routes/cart.ts";
 import { NoopAudit, type AuditPort } from "../shared/audit.ts";
-
-export type FeedbackReport = { at: string; task: string; description: string; clientId?: string; sid?: string };
 
 export type GatewayDeps = {
     config: AppConfig;
@@ -29,7 +24,6 @@ export type GatewayDeps = {
     sessions: SessionStore;
     services: ServicesPort;
     isBlocked: (clientId: string) => boolean | Promise<boolean>;
-    feedback?: FeedbackReport[];
     audit: AuditPort;
     logger?: Logger;
 };
@@ -45,20 +39,13 @@ declare module "fastify" {
         poppy?: PoppyContext;
     }
     interface FastifyInstance {
-        requireSession: (req: FastifyRequest, opts?: SessionOptions) => Promise<PoppyContext>;
+        requireSession: (req: FastifyRequest) => Promise<PoppyContext>;
         gatewayDeps: GatewayDeps;
         resetAll: () => void;
         onReset: (fn: () => void) => void;
     }
 }
 
-export type SessionOptions = {
-    // The audience an access token must have here: the default audience, or a service's own
-    // resource (4.5 "Tokens for one service").
-    tokenAudience?: string;
-    // Extra challenge parameters, such as resource_metadata at an MCP server (section 7).
-    challengeParams?: Record<string, string>;
-};
 
 export class HttpError extends Error {
     readonly status: number;
@@ -128,8 +115,8 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
 
     // Verifies the Session header and any access token, used by every endpoint that relies on
     // Session claims (5.3).
-    async function requireSession(req: FastifyRequest, opts: SessionOptions = {}): Promise<PoppyContext> {
-        const extra = opts.challengeParams ?? {};
+    async function requireSession(req: FastifyRequest): Promise<PoppyContext> {
+        const extra: Record<string, string> = {};
         // 5.6: tokens are taken only from the Authorization header, never from the URL.
         const accessToken = bearerToken(req, extra);
         const publicUrl = `${brand.origin}${req.url}`; // htu from the configured origin, not Host
@@ -157,7 +144,7 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
         let token: TokenInfo | undefined;
         if (accessToken) {
             token = await deps.introspector.introspect(accessToken);
-            const audience = opts.tokenAudience ?? config.group.defaultAudience;
+            const audience = config.group.defaultAudience;
             if (!token || !token.audience.includes(audience)) {
                 audit.emit({ action: "token.rejected", outcome: "denied", sid: verified.sid, clientId: verified.clientId, requestId: verified.jti, detail: "access token non valido, scaduto o revocato" });
                 throw invalidToken(extra);
@@ -201,19 +188,9 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
 
     app.get("/healthz", async () => "ok");
     discoveryRoutes(app);
-    if (brand.interfaces.includes("openapi")) {
-        apiRoutes(app);
-        accountRoutes(app);
-    }
-    if (brand.interfaces.includes("mcp")) mcpRoutes(app);
-    if (brand.interfaces.includes("tasks")) tasksRoutes(app);
-    if (brand.interfaces.includes("conversations")) conversationRoutes(app);
-    if (brand.interfaces.includes("web")) {
-        app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string", bodyLimit: 4096 }, (_req, body, done) =>
-            done(null, Object.fromEntries(new URLSearchParams(body as string))),
-        );
-        webRoutes(app);
-    }
+    apiRoutes(app);
+    accountRoutes(app);
+    cartRoutes(app);
     return app;
 }
 

@@ -39,12 +39,8 @@ services:
         aliases:
           - login.aurora-group.localhost
           - aurora-outdoor.localhost
-          - aurora-home.localhost
           - pa-validator.localhost
           - demo-agent.localhost
-          - agent-b.localhost
-          - aurora-outdoor-copia.localhost
-          - aurora-outdoor-saldi.localhost
 
   login:
     <<: *node
@@ -59,13 +55,6 @@ services:
     environment:
       <<: *node-env
       BRAND_ID: aurora-outdoor
-
-  gateway-home:
-    <<: *node
-    command: ["node", "src/gateway/main.ts"]
-    environment:
-      <<: *node-env
-      BRAND_ID: aurora-home
 
   catalog:
     <<: *node
@@ -102,26 +91,12 @@ services:
       <<: *node-env
       SERVICE: payments
 
-  loyalty:
-    <<: *node
-    command: ["node", "src/services/main.ts"]
-    environment:
-      <<: *node-env
-      SERVICE: loyalty
-
   shipping:
     <<: *node
     command: ["node", "src/services/main.ts"]
     environment:
       <<: *node-env
       SERVICE: shipping
-
-  contact-center:
-    <<: *node
-    command: ["node", "src/services/main.ts"]
-    environment:
-      <<: *node-env
-      SERVICE: contact-center
 
   audit:
     <<: *node
@@ -135,10 +110,6 @@ services:
     command: ["node", "src/agent/main.ts"]
     ports:
       - "127.0.0.1:${CONTROL_PORT:-8088}:8088"
-
-  imitator:
-    <<: *node
-    command: ["node", "src/imitator/main.ts"]
 
 volumes:
   caddy_data:

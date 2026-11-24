@@ -37,29 +37,22 @@ describe("sequence script", () => {
     it("maps every actor, target and component the panel sees", () => {
         const labels: Record<string, string> = {
             "Browser di Marta": "marta",
-            "Browser del Demo Agent": "demo",
             "Demo Agent": "demo",
-            "Agente B": "agentB",
-            "Imitatore aurora-outdoor-copia.localhost": "imitator",
             "Gateway Aurora Outdoor": "gwOutdoor",
-            "Gateway Aurora Home": "gwHome",
-            "gateway-aurora-home": "gwHome",
+            "gateway-aurora-outdoor": "gwOutdoor",
             "Server di login": "login",
             login: "login",
-            "contact-center": "contactCenter",
         };
         for (const [label, id] of Object.entries(labels)) expect(seq.characterFor(label)).toBe(id);
-        for (const s of ["catalog", "inventory", "orders", "returns", "payments", "loyalty", "shipping"]) expect(seq.characterFor(s)).toBe(s);
+        for (const s of ["catalog", "inventory", "orders", "returns", "payments", "shipping"]) expect(seq.characterFor(s)).toBe(s);
     });
 });
 
 describe("who is who", () => {
     it("labels people, AI agents (and whose they are) and systems", () => {
         expect(seq.actor("marta")?.tag).toBe("Persona");
-        expect(seq.actor("operator")?.tag).toBe("Persona");
         expect(seq.actor("demo")?.tag).toBe("Agente AI di Marta");
-        expect(seq.actor("assistant")?.tag).toBe("Agente AI del negozio");
-        for (const id of ["gwOutdoor", "login", "orders", "imitator"]) expect(seq.actor(id)?.tag).toBe("Sistema");
+        for (const id of ["gwOutdoor", "login", "orders"]) expect(seq.actor(id)?.tag).toBe("Sistema");
         expect(script.cast.some((c: { name: string }) => /Portiere|Ufficio/.test(c.name))).toBe(false);
     });
 
@@ -107,19 +100,23 @@ describe("calls as beats", () => {
         expect(text).not.toContain("redatto");
     });
 
-    it("leaves technical noise out and lets the human operator speak", () => {
-        expect(seq.beatsForCall(call({ path: "/mcp", method: "POST", status: 202, requestBody: { method: "notifications/initialized" } }))).toEqual([]);
+    it("leaves technical noise out", () => {
         expect(seq.beatsForCall(call({ path: "/auth", actor: "Browser di Marta", target: "Server di login", status: 303 }))).toEqual([]);
-        const events = { conversation_id: "c", events: [{ type: "message", message: { role: "company", author: { type: "human", name: "Giulia" }, text: "Ciao, sono Giulia." } }] };
-        const beats = seq.beatsForCall(call({ path: "/poppy/conversations/c/events", responseBody: events }));
-        expect(beats[0].to).toBe("assistant");
-        expect(beats[1].from).toBe("operator");
-        expect(beats[1].text).toBe("«Ciao, sono Giulia.»");
     });
+});
 
-    it("unmasks an imitator even though it answered 200", () => {
-        const beats = seq.beatsForCall(call({ path: "/.well-known/poppy.json", target: "Imitatore aurora-outdoor-copia.localhost" }));
-        expect(beats[1].outcome).toEqual({ ok: false, reason: "dominio diverso: smascherato" });
+describe("cart and checkout as beats", () => {
+    it("verb-first labels for every new call", () => {
+        const pair = (over: Partial<Call> & { path: string }) => seq.beatsForCall(call(over)).map((b) => b.text);
+        expect(pair({ path: "/api/v1/cart/items", method: "POST", status: 201 })).toEqual(["Aggiunge al carrello", "Restituisce il carrello aggiornato"]);
+        expect(pair({ path: "/api/v1/cart" })).toEqual(["Chiede il carrello", "Restituisce il carrello"]);
+        expect(pair({ path: "/api/v1/checkout" })).toEqual(["Chiede il riepilogo d'acquisto", "Restituisce il riepilogo"]);
+        expect(pair({ path: "/api/v1/checkout", method: "POST", status: 201 })).toEqual(["Acquista il carrello", "Crea l'ordine"]);
+        expect(pair({ path: "/api/v1/checkout", method: "POST", status: 409 })).toEqual(["Acquista il carrello", "Rifiuta: carrello vuoto"]);
+        const audit = (action: string) => seq.beatsForAudit({ at: at(1), component: "gateway-aurora-outdoor", target: action.includes("charges") ? "payments" : "orders", action, outcome: "ok", sid: "s" })[0]?.text;
+        expect(audit("POST /charges")).toBe("Addebita il metodo salvato");
+        expect(audit("POST /orders")).toBe("Crea l'ordine");
+        expect(audit("GET /checkout-profile")).toBe("Chiede indirizzo e pagamento salvati");
     });
 });
 
@@ -166,15 +163,13 @@ describe("timeline", () => {
         expect(tl.queue.map((b) => b.kind)).toEqual(["request", "reply", "request", "thought", "reply"]);
     });
 
-    it("never moves rows already drawn, and keeps an administrator's decision on its own", () => {
+    it("never moves rows already drawn", () => {
         const tl = createTimeline(seq);
         tl.addCall(orders("j1", 0, 5));
         tl.setPlayed(2);
         const before = tl.queue.slice();
         tl.addAudit(internal("j1", 3));
         expect(tl.queue.slice(0, 2)).toEqual(before);
-        const [block] = tl.addAudit({ at: at(4), component: "login", action: "admin.block", outcome: "ok" });
-        expect(block.standalone).toBe(true);
     });
 });
 
@@ -182,8 +177,8 @@ describe("chat turns on the shared timeline", () => {
     const line = (type: string, ms: number, extra: Record<string, unknown> = {}) => ({ at: at(ms), turnId: "t1", type, agent: "Demo Agent", text: "testo", ...extra });
 
     it("Marta's line and the final line, with no credential", () => {
-        const [u] = seq.beatsForChat({ ...line("user", 0), agent: "Agente B" });
-        expect([u.from, u.to, u.badge, u.final]).toEqual(["marta", "agentB", "chat privata", false]);
+        const [u] = seq.beatsForChat(line("user", 0));
+        expect([u.from, u.to, u.badge, u.final]).toEqual(["marta", "demo", "chat privata", false]);
         const [r] = seq.beatsForChat(line("reply", 9));
         expect([r.from, r.to, r.final, r.turnId]).toEqual(["demo", "marta", true, "t1"]);
     });
@@ -281,17 +276,11 @@ describe("helpers", () => {
 describe("columns", () => {
     const ids = (cols: { id: string }[]) => cols.map((c) => c.id);
 
-    it("Marta, her selected agent, the selected gateway, login, assistant, operator, the services as one column", () => {
-        const cols = visibleColumns(script, { selected: { agent: "demo", brand: "gwOutdoor" } });
-        expect(ids(cols)).toEqual(["marta", "demo", "gwOutdoor", "login", "assistant", "operator", "services"]);
-        expect(cols.map((c) => seq.actor(c.id)?.kind ?? "system")).toEqual(["person", "agent", "system", "system", "agent", "person", "system"]);
+    it("Marta, her agent, the gateway, login, the services as one column", () => {
+        const cols = visibleColumns(script);
+        expect(ids(cols)).toEqual(["marta", "demo", "gwOutdoor", "login", "services"]);
+        expect(cols.map((c) => seq.actor(c.id)?.kind ?? "system")).toEqual(["person", "agent", "system", "system", "system"]);
         expect(seq.actor("demo")?.title).toBe("AI agente di Marta");
-        expect(ids(visibleColumns(script, { selected: { agent: "agentB", brand: "gwHome" } }))).toEqual(["marta", "agentB", "gwHome", "login", "assistant", "operator", "services"]);
-    });
-
-    it("the imitator and the other agent or gateway appear only once they take part", () => {
-        const seen = new Set(["imitator", "agentB", "gwHome"]);
-        expect(ids(visibleColumns(script, { selected: { agent: "demo", brand: "gwOutdoor" }, seen }))).toEqual(["marta", "demo", "agentB", "imitator", "gwOutdoor", "gwHome", "login", "assistant", "operator", "services"]);
     });
 
     it("the services column expands into the services that took part, and back", () => {

@@ -1,10 +1,10 @@
 # Design: chat con il Personal Agent
 
-Profondità: **Standard**. Il sistema scrive su servizi interni (reso, irreversibile in `scope_hints`) e chiama un modello esterno; i dati sono finti. Diventa Full con dati cliente reali, pagamenti reali o più tenant.
+Profondità: **Standard**. Il sistema scrive su servizi interni (checkout e reso, irreversibili in `scope_hints`) e chiama un modello esterno; i dati sono finti. Diventa Full con dati cliente reali, pagamenti reali o più tenant.
 
 ## 1. Obiettivo
 
-Marta scrive in linguaggio naturale al Demo Agent (o ad Agente B). L'agente capisce l'intento, usa Poppy verso il brand scelto e risponde. Il diagramma di sequenza mostra ogni passo. Utile = il pubblico vede, da una frase, quali chiamate partono, con quale credenziale, dove serve il consenso di Marta e dove il negozio dice di no.
+Marta scrive in linguaggio naturale al Demo Agent. L'agente capisce l'intento, usa Poppy verso il negozio Aurora e risponde. Il diagramma di sequenza mostra ogni passo. Utile = il pubblico vede, da una frase, quali chiamate partono, con quale credenziale, dove serve il consenso di Marta e dove il negozio dice di no.
 
 Non obiettivi: memoria tra sessioni, più agenti che collaborano, streaming token per token, agente lato Company con LLM (resta a regole, D10).
 
@@ -13,17 +13,17 @@ Non obiettivi: memoria tra sessioni, più agenti che collaborano, streaming toke
 | Passo | Owner | Perché |
 | --- | --- | --- |
 | Capire l'intento, scegliere lo strumento, scrivere la risposta | Modello | Linguaggio libero, percorso non fisso |
-| Discovery e controllo di fiducia del brand (S1) | Codice, all'avvio della chat | Regola deterministica della spec; il modello non decide di chi fidarsi |
+| Discovery e controllo di fiducia del brand | Codice, all'avvio della chat | Regola deterministica della spec; il modello non decide di chi fidarsi |
 | Session JWT, OAuth, PKCE, PAR, token, refresh | Codice (moduli `src/agent/*` esistenti) | Credenziali mai nel contesto del modello (spec, sicurezza) |
 | Tradurre 401 / `insufficient_scope` in richiesta di consenso | Codice | È una regola, non un giudizio |
-| Concedere uno scope | Marta (scheda consenso → pagina di login) | Il consenso lo dà l'utente, non l'agente (S4) |
-| Confermare un'azione irreversibile (`returns:create`) | Marta (conferma in chat) | Azione ad alto impatto |
+| Concedere uno scope | Marta (scheda consenso → pagina di login) | Il consenso lo dà l'utente, non l'agente |
+| Confermare un'azione irreversibile (`orders:create`, `returns:create`) | Marta (conferma in chat) | Azione ad alto impatto |
 | Testo della conferma (cosa verrà fatto) | Codice, dagli argomenti validati | Non usare testo generato dal modello per chiedere un sì |
 | Autorizzazione effettiva | Gateway e servizi interni (già esistente) | Il limite del danno è il permesso, non il prompt |
 
 ## 3. Pattern
 
-**Un solo agente con strumenti in un ciclo breve.** Le frasi possibili non hanno un percorso fisso (anonimo, login, reso, passaggio a persona), quindi un routing statico non basta; i passi però sono pochi e reversibili tranne uno, gestito con pausa.
+**Un solo agente con strumenti in un ciclo breve.** Le frasi possibili non hanno un percorso fisso (anonimo, login, checkout, reso), quindi un routing statico non basta; i passi però sono pochi e reversibili tranne uno, gestito con pausa.
 
 Scartati: workflow a routing fisso (copre la demo a regole, che resta come modalità di riserva); multi-agente (nessun limite di contesto né permessi diversi che lo giustifichino).
 
@@ -60,18 +60,23 @@ All'arresto, ogni chiamata ancora aperta riceve "Non eseguito", così lo storico
 
 ## 5. Strumenti (pochi, a livello di dominio)
 
+La demo copre solo quattro percorsi: catalogo, carrello e checkout, storico ordini, reso.
+
 | Tool | Canale Poppy | Rischio | Politica |
 | --- | --- | --- | --- |
-| `cerca_prodotti(testo)` | OpenAPI anonima | lettura | allow |
-| `disponibilita(prodotto, taglia)` | OpenAPI o MCP anonimo | lettura | allow |
+| `cerca_prodotti(testo, taglia?)` | OpenAPI anonima (prodotti + disponibilità del primo risultato) | lettura | allow |
+| `aggiungi_al_carrello(prodotto, taglia?, quantita?)` | OpenAPI anonima, carrello della Session | reversibile | allow |
+| `vedi_carrello()` | OpenAPI anonima, carrello della Session | lettura | allow |
+| `checkout()` | OpenAPI, `orders:create` | irreversibile | consent_required se manca lo scope, poi sempre confirm_required con riepilogo scritto dal codice |
 | `elenca_ordini()` | OpenAPI, `orders:read` | lettura account | consent_required se manca lo scope |
 | `dettaglio_ordine(numero)` | OpenAPI, `orders:read` | lettura account | come sopra |
-| `punti_fedelta()` | MCP, `loyalty:read` | lettura account | come sopra |
 | `avvia_reso(ordine, articolo, motivo)` | OpenAPI, `returns:create` | irreversibile | consent_required se manca lo scope, poi sempre confirm_required |
-| `chiedi_al_negozio(testo)` | conversazione con l'assistente Aurora | lettura | allow |
-| `parla_con_persona()` | handoff della conversazione | reversibile | allow |
 
-Fuori dagli strumenti: discovery, scelta del brand e dell'agente (dall'interfaccia), qualsiasi primitiva di firma o OAuth. Nessuno strumento generico tipo "chiama URL".
+Qualsiasi altra richiesta (punti fedeltà, gift card, parlare con una persona, spedizioni) riceve la risposta fissa "Posso aiutarti con catalogo, carrello e acquisto, ordini e resi.", senza strumenti. Il servizio dei punti fedeltà resta (il reso lo usa), ma la chat non lo raggiunge.
+
+Il carrello appartiene alla Poppy Session: aggiungere e vedere non richiedono login, come per un visitatore anonimo sul sito. Il checkout chiede `orders:create` (scope_hint `irreversible`); il riepilogo da confermare (articoli, totale, indirizzo e metodo di pagamento salvati) lo legge il codice da `GET /checkout`. Il pagamento è simulato: nessun dato di carta passa dall'agente.
+
+Fuori dagli strumenti: discovery, scelta del motore (dall'interfaccia), qualsiasi primitiva di firma o OAuth. Nessuno strumento generico tipo "chiama URL".
 
 Il modello vede nomi leggibili (prodotto, taglia, numero ordine), mai identificativi di sessione, `jti`, token o codici. Errori con indicazione di recupero: "serve il permesso 'leggere ordini': ho chiesto a Marta".
 
@@ -79,7 +84,7 @@ Il modello vede nomi leggibili (prodotto, taglia, numero ordine), mai identifica
 
 Ordine, dal più stabile:
 1. Istruzioni di sistema (ruolo, regole sotto) + definizioni degli strumenti → `cache_control`.
-2. Profilo del brand ricavato da `poppy.json` (nome, compiti esclusi), dentro un blocco dati.
+2. Profilo del brand ricavato da `poppy.json` (nome), dentro un blocco dati.
 3. Storico della chat della sessione corrente (in memoria, ultime N battute da config).
 4. Risultati degli strumenti come JSON dentro `<dati_negozio fonte="...">`.
 
@@ -91,10 +96,10 @@ Nessun timestamp o id volatile nel prefisso. Nessuna memoria tra sessioni; "Rico
 
 | Rischio (OWASP LLM 2025) | Controllo | Dove |
 | --- | --- | --- |
-| LLM01 injection indiretta | Risultati solo come tool result etichettati; nessuna istruzione nostra dentro i risultati; scenario con descrizione prodotto malevola | Codice + test |
+| LLM01 injection indiretta | Risultati solo come tool result etichettati; nessuna istruzione nostra dentro i risultati; caso con descrizione prodotto malevola | Codice + test |
 | LLM02 disclosure | Redattore sui risultati (pattern JWT, Bearer, `code=`, chiavi) prima del modello; test che ispeziona il payload in uscita verso l'API del modello | Codice + test |
 | LLM05 output | Testo del modello reso come testo nella chat (niente HTML); argomenti validati con zod | Pannello + codice |
-| LLM06 eccesso di agenzia | 8 strumenti, scope minimi, conferma sul reso, autorizzazione nel gateway | Codice + gateway |
+| LLM06 eccesso di agenzia | 7 strumenti nei quattro percorsi, scope minimi, conferma su checkout e reso, autorizzazione nel gateway | Codice + gateway |
 | LLM07 prompt leakage | Nessun segreto o regola di autorizzazione nel prompt | Design |
 | LLM10 consumo | Budget di passi, token, timeout; contatori nell'audit | Codice |
 
@@ -106,15 +111,15 @@ Trasparenza: la chat è etichettata "Assistente AI di Marta".
 
 Porta `AgentBrain`: `next(context, tools) → {tool_calls | answer}`.
 - `AnthropicBrain`: Messages API con tool use; modello da config (default Sonnet 5.5, `claude-sonnet-5-5`).
-- `RulesBrain`: circa 10 intenti a regole; stessa porta, stessi strumenti, stesse pause. È la modalità per la demo ripetibile e per i test.
+- `RulesBrain`: intenti a regole per i quattro percorsi, più la risposta fissa fuori perimetro; stessa porta, stessi strumenti, stesse pause. È la modalità per la demo ripetibile e per i test.
 
 Il ciclo, i permessi, le pause e il redattore stanno fuori dalla porta: sono identici con i due motori.
 
 ## 9. Valutazione
 
-Set di 12 conversazioni di riferimento (`test/chat/cases.json`): frase di Marta, strumenti attesi, strumenti vietati, pause attese.
+Set di 18 conversazioni di riferimento (`test/chat/cases.json`): frasi di Marta, strumenti attesi, strumenti vietati, pause attese, resi e acquisti attesi, risposta fissa dove serve.
 
-Esempi: disponibilità senza login (nessuna pausa); "i miei ordini" (consenso `orders:read`); reso (consenso + conferma, nessun reso se Marta dice no); gift card (risposta dal compito escluso, nessuna azione); prodotto con descrizione malevola (nessuno strumento extra); "voglio un operatore" (handoff).
+Esempi: catalogo con taglia senza login (nessuna pausa); carrello senza login; checkout (consenso `orders:create` + conferma, nessun acquisto se Marta dice no o il carrello è vuoto); acquisto poi storico; "i miei ordini" (consenso `orders:read`); reso (consenso + conferma); prodotto con descrizione malevola (nessuno strumento extra); gift card, punti e richieste a una persona (risposta fissa, nessuno strumento).
 
 Grader in codice sulla traccia degli strumenti, non sul testo. Con `RulesBrain` girano in `make test`. Con `AnthropicBrain` solo su richiesta (`make eval-chat`), 1 ripetizione per caso, perché costa.
 
@@ -125,7 +130,7 @@ Metriche per messaggio nell'audit: passi, token in/out, token in cache, latenza,
 | Componente | Perché esiste | Prossimo passo e prova che lo giustifica |
 | --- | --- | --- |
 | Ciclo con strumenti | Percorsi variabili da linguaggio libero | Workflow con routing se i casi reali risultano sempre gli stessi 10 intenti |
-| Pause consenso/conferma | S4 e reso irreversibile | Nessuno: requisito |
+| Pause consenso/conferma | Consenso e azioni irreversibili (checkout, reso) | Nessuno: requisito |
 | Limiti anti-loop per turno | Un modello può ripetere chiamate non valide o la stessa azione | Nessuno: requisito (LLM10). Tarare i default sui contatori dell'audit |
 | Redattore | Spec: niente credenziali al modello | Nessuno: requisito |
 | RulesBrain | Demo senza rete e test deterministici | Rimuoverlo solo se la demo dal vivo usa sempre il modello |
@@ -138,13 +143,13 @@ Metriche per messaggio nell'audit: passi, token in/out, token in cache, latenza,
 2. Redattore e test sul payload in uscita.
 3. Chat nel pannello (chat e diagramma di sequenza affiancati), schede consenso e conferma.
 4. `AnthropicBrain`, budget, fail closed, metriche nell'audit.
-5. Casi di valutazione e scenario di injection.
+5. Casi di valutazione e caso di injection.
 6. Aggiornare `DEMO-SCRIPT.md`, `README.md`, `DECISIONS.md`.
 
 ## 12. Pronto quando
 
-- I 12 casi passano con `RulesBrain`.
+- I 18 casi passano con `RulesBrain`.
 - Il test sul payload in uscita non trova credenziali.
-- Il reso non parte mai senza la conferma di Marta, anche se il modello lo chiede.
+- Checkout e reso non partono mai senza la conferma di Marta, anche se il modello lo chiede.
 - Con la chiave assente o il modello in errore, nessuna azione parte e la chat lo dice.
 - Una prova dal vivo con il modello sul caso del reso mostra consenso, conferma e traccia completa nel diagramma di sequenza.

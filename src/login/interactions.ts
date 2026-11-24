@@ -165,7 +165,7 @@ function consentPage(uid: string, name: string, clientId: string, requested: str
         `${agentBanner(name, clientId)}
 <h2>Cosa potrà fare</h2>
 <form method="post" action="/interaction/${escapeHtml(uid)}/confirm">${items}
-<p class="hint">L'accesso dura al massimo ${days} giorni e puoi revocarlo in qualsiasi momento da "App collegate".</p>
+<p class="hint">L'accesso dura al massimo ${days} giorni.</p>
 <button type="submit">Autorizza</button></form>
 <form method="post" action="/interaction/${escapeHtml(uid)}/abort"><button type="submit">Rifiuta</button></form>`,
     );

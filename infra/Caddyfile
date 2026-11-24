@@ -14,10 +14,6 @@ aurora-outdoor.localhost {
 	reverse_proxy gateway-outdoor:3000
 }
 
-aurora-home.localhost {
-	reverse_proxy gateway-home:3000
-}
-
 # Static hosting for the validator's test Personal Agent: only its two public documents.
 pa-validator.localhost {
 	root * /srv/pa-validator
@@ -31,12 +27,7 @@ pa-validator.localhost {
 	}
 }
 
-# Personal Agents of the demo: client metadata documents and key sets (spec 4.1).
-demo-agent.localhost, agent-b.localhost {
+# The demo's Personal Agent: client metadata document and key set (spec 4.1).
+demo-agent.localhost {
 	reverse_proxy agents:3000
-}
-
-# Lookalike domains for scenario S1.
-aurora-outdoor-copia.localhost, aurora-outdoor-saldi.localhost {
-	reverse_proxy imitator:3000
 }

@@ -1,6 +1,6 @@
 // Sequence diagram, the whole screen: one column per participant (Marta, her AI agent, the
 // gateway, the login, Aurora's assistant, the operator, the internal services as one column that a
-// click expands) and one row per interaction, added as the chat or a guided scenario works.
+// click expands) and one row per interaction, added as the chat works.
 // Phrases come from sequence-script.json through sequence-core.js; this file draws and keeps the
 // clock (pause, step, speed) that the chat follows too. Header and body share one coordinate
 // system, 1 unit = 1 px, so every lifeline sits under its column name.
@@ -40,8 +40,6 @@ let rows = [];
 let columns = [];
 let width = 800;
 let pad = 84;
-const titles = new Map();
-let act = "";
 let selected = null;
 let related = new Set();
 let follow = true; // scroll with the last row until the user scrolls up
@@ -69,14 +67,8 @@ function runKey(b) {
 
 // ---- columns and layout ----------------------------------------------------------------------
 
-// The agent and the shop chosen in the settings are always on screen.
-function selection() {
-    const s = script.selectors;
-    return { agent: s.agent[$("#chat-agent")?.value] ?? "demo", brand: s.brand[$("#chat-brand")?.value] ?? "gwOutdoor" };
-}
-
 function layout() {
-    columns = visibleColumns(script, { selected: selection(), seen, expanded });
+    columns = visibleColumns(script, { seen, expanded });
     const room = Math.floor($("#sq-scroll").clientWidth || 800);
     pad = room >= 1000 ? 84 : 56; // side margin: the outer names must fit
     width = Math.max(room, GUTTER + 2 * pad + (columns.length - 1) * MIN_COL);
@@ -312,7 +304,7 @@ function tick(now) {
     const dt = Math.min(MAX_FRAME_MS, player.last ? now - player.last : 0);
     player.last = now;
     if (!document.hidden) {
-        // More than one whole turn behind (another panel wrote, a long scenario): catch up.
+        // More than one whole turn behind (another panel wrote): catch up.
         const target = player.playing ? catchUpTarget(player, player.queue) : null;
         if (target !== null) handle(skipPlayer(player, player.queue, target), false);
         handle(advancePlayer(player, player.queue, dt, timing));
@@ -361,14 +353,12 @@ function rewind() {
     renderControls();
 }
 
-// A new chat or scenario run (or "Ricomincia"): empty diagram, new timeline.
-function newAct(id) {
+// A new chat (or "Ricomincia"): empty diagram, new timeline.
+function newAct() {
     timeline = createTimeline(seq);
     player.queue = timeline.queue;
     rewind();
-    act = id === "*" || id === "CHAT" ? "" : `${id} · ${titles.get(id) ?? ""}`;
-    $("#sq-act").textContent = act;
-    tell("timeline:act", { id });
+    tell("timeline:act", {});
 }
 
 function add(kind, value) {
@@ -407,16 +397,10 @@ async function init() {
     player.queue = timeline.queue;
     redraw();
     legend();
-    try {
-        for (const s of await (await fetch("/api/scenarios")).json()) titles.set(s.id, s.title);
-    } catch {
-        // titles are cosmetic
-    }
 
     document.addEventListener("panel:stream", (ev) => {
         const item = ev.detail;
-        if (item.kind === "scenario" && (item.status === "running" || item.status === "reset")) newAct(item.id);
-        else if (item.kind === "scenario") $("#sq-act").textContent = act ? `${act} · ${item.status === "ok" ? "concluso" : "fallito"}` : "";
+        if (item.kind === "act") newAct();
         else if (item.kind === "call") add("call", item.call);
         else if (item.kind === "audit") add("audit", item.event);
         else if (item.kind === "chat") add("chat", item);
@@ -474,7 +458,6 @@ async function init() {
         }
         player.last = 0;
     });
-    for (const id of ["#chat-agent", "#chat-brand"]) $(id)?.addEventListener("change", redraw);
     // The diagram's area changes (window, chat card opened or closed): columns follow.
     new ResizeObserver(() => {
         if ($("#sq-scroll").clientWidth !== drawnFor || $("#sq-body").getAttribute("height") < $("#sq-scroll").clientHeight - HEAD) redraw();

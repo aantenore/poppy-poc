@@ -1,3 +1,3 @@
 [
-  { "accountId": "acc_marta_rossi", "name": "Marta Rossi", "email": "marta.rossi@example.test", "username": "marta" }
+  { "accountId": "acc_marta_rossi", "name": "Marta Rossi", "email": "marta.rossi@example.test", "username": "marta", "checkout": { "shippingAddress": "Marta Rossi, Via Mazzini 12, 37121 Verona", "paymentMethod": "Metodo di pagamento salvato sull'account (pagamento simulato)" } }
 ]

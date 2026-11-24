@@ -1,13 +1,14 @@
-// Control API and live stream for the panel (local only). Merges what the Personal Agents do
-// (their calls, from the runner) with what the Company records (audit events).
+// Control API and live stream for the panel (local only). Merges what the Personal Agent does
+// (its calls, from the chat) with what the Company records (audit events).
 import { readFile } from "node:fs/promises";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { AppConfig } from "../shared/config.ts";
-import type { ScenarioRunner } from "./runner.ts";
+import type { Environment } from "./environment.ts";
 import type { AuditPort } from "../shared/audit.ts";
 import { ChatService } from "./chat/service.ts";
 
-type StreamItem = { kind: "call"; scenario: string; call: unknown } | { kind: "audit"; event: unknown } | { kind: "scenario"; id: string; status: string } | { kind: "chat"; [k: string]: unknown };
+// `act`: the diagram starts over (a new chat, or a reset).
+type StreamItem = { kind: "call"; call: unknown } | { kind: "audit"; event: unknown } | { kind: "act"; status: "start" | "reset" } | { kind: "chat"; [k: string]: unknown };
 
 const PANEL_DIR = new URL("../panel/", import.meta.url);
 const STATIC: Record<string, string> = {
@@ -24,13 +25,12 @@ const STATIC: Record<string, string> = {
     "cast-icons.js": "text/javascript; charset=utf-8",
 };
 
-export function buildControl(opts: { config: AppConfig; runner: ScenarioRunner; adminToken: string; scenarioIds: string[]; chatAudit: AuditPort; anthropicApiKey: string | undefined; anthropicWorkspaceId?: string }): FastifyInstance {
-    const { config, runner, adminToken } = opts;
+export function buildControl(opts: { config: AppConfig; env: Environment; adminToken: string; chatAudit: AuditPort; anthropicApiKey: string | undefined; anthropicWorkspaceId?: string }): FastifyInstance {
+    const { config, env, adminToken } = opts;
     const app = Fastify();
     const clients = new Set<(item: StreamItem) => void>();
     const broadcast = (item: StreamItem) => clients.forEach((send) => send(item));
-    runner.onCall = (scenario, call) => broadcast({ kind: "call", scenario, call });
-    const chat = new ChatService({ config, runner, audit: opts.chatAudit, emit: broadcast, apiKey: opts.anthropicApiKey, workspaceId: opts.anthropicWorkspaceId });
+    const chat = new ChatService({ config, env, audit: opts.chatAudit, emit: broadcast, apiKey: opts.anthropicApiKey, workspaceId: opts.anthropicWorkspaceId });
 
     // Relays the audit collector's stream to the panel.
     async function followAudit(): Promise<void> {
@@ -75,28 +75,18 @@ export function buildControl(opts: { config: AppConfig; runner: ScenarioRunner; 
         scopeHints: Object.fromEntries(Object.entries(config.scopes).map(([k, v]) => [k, v.hints?.changes])),
         services: Object.keys(config.internal.services).filter((s) => s !== "login-admin" && s !== "audit"),
     }));
-    app.get("/api/scenarios", async () => runner.list());
-    app.get("/api/scenarios/:id", async (req, reply) => runner.results.get((req.params as { id: string }).id) ?? reply.code(404).send({ error: "not_run" }));
     app.post("/api/reset", async () => {
-        await runner.reset();
-        broadcast({ kind: "scenario", id: "*", status: "reset" });
+        await env.reset();
+        broadcast({ kind: "act", status: "reset" });
         return { reset: true };
-    });
-    app.post("/api/scenarios/:id/run", async (req, reply) => {
-        const id = (req.params as { id: string }).id;
-        if (!opts.scenarioIds.includes(id)) return reply.code(404).send({ error: "unknown_scenario" });
-        broadcast({ kind: "scenario", id, status: "running" });
-        const result = await runner.run(id);
-        broadcast({ kind: "scenario", id, status: result.status });
-        return result;
     });
     // Chat with the Personal Agent (local panel only).
     app.get("/api/chat", async () => chat.info());
     app.post("/api/chat/restart", async (req, reply) => {
-        const b = (req.body ?? {}) as { agent?: string; brand?: string; brain?: "anthropic" | "rules" };
+        const b = (req.body ?? {}) as { brain?: "anthropic" | "rules" };
         try {
-            const info = await chat.restart({ agent: b.agent, brand: b.brand, brain: b.brain === "anthropic" || b.brain === "rules" ? b.brain : undefined });
-            broadcast({ kind: "scenario", id: "*", status: "reset" });
+            const info = await chat.restart({ brain: b.brain === "anthropic" || b.brain === "rules" ? b.brain : undefined });
+            broadcast({ kind: "act", status: "reset" });
             return info;
         } catch (e) {
             return reply.code(400).send({ error: (e as Error).message });

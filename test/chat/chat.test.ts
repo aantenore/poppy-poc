@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ChatAgent } from "../../src/agent/chat/agent.ts";
+import { ChatAgent, STALE_PAUSE } from "../../src/agent/chat/agent.ts";
 import { AnthropicBrain } from "../../src/agent/chat/anthropic-brain.ts";
 import type { AgentBrain, BrainInput, BrainOutput, ToolCall } from "../../src/agent/chat/brain.ts";
 import { DEFAULT_LIMITS, runCase, type EvalCase } from "../../src/agent/chat/eval-cases.ts";
@@ -57,6 +57,35 @@ describe("irreversible actions", () => {
         await agent.send("Mostrami i miei ordini");
         expect(runtime.returns).toHaveLength(0);
         expect(agent.pendingPause).toBeUndefined();
+    });
+});
+
+describe("one chat shared by every panel", () => {
+    it("a card answered after another message (from any panel) says why nothing happened", async () => {
+        const runtime = new FakeRuntime();
+        const agent = new ChatAgent({ brain: new RulesBrain(), runtime, limits: DEFAULT_LIMITS });
+        const first = await agent.send("Mostrami i miei ordini");
+        expect(first.pause?.kind).toBe("consent");
+        await agent.send("Cerca una giacca"); // another panel writes in the meantime
+        const late = await agent.resolve(first.pause!.id, { approve: true, scopes: ["orders:read"] });
+        expect(late.error).toBe(STALE_PAUSE);
+        expect(runtime.signIns).toEqual([]);
+        // Asked again, the card comes back and the orders show.
+        const again = await agent.send("Mostrami i miei ordini");
+        const r = await agent.resolve(again.pause!.id, { approve: true, scopes: ["orders:read"] });
+        expect(r.reply).toMatch(/#1042 del 2026-11-02 \(consegnato\)/);
+    });
+
+    it("an item already returned is refused before the confirmation, in plain words", async () => {
+        const runtime = new FakeRuntime();
+        const agent = new ChatAgent({ brain: new RulesBrain(), runtime, limits: DEFAULT_LIMITS });
+        let r = await agent.send("Voglio rendere la giacca dell'ordine 1042");
+        while (r.pause) r = await agent.resolve(r.pause.id, { approve: true });
+        expect(runtime.returns).toHaveLength(1);
+        r = await agent.send("Voglio rendere la giacca dell'ordine 1042");
+        expect(r.pause).toBeUndefined(); // scopes already granted, and no confirmation for a refused action
+        expect(r.reply).toBe("«Giacca Stormline» dell'ordine #1042 non si può rendere: il reso è già stato chiesto.");
+        expect(runtime.returns).toHaveLength(1);
     });
 });
 
@@ -184,16 +213,16 @@ describe("no loops", () => {
     it("the same valid action runs once, is answered from memory once, then the turn stops", async () => {
         const runtime = new FakeRuntime();
         // Same arguments, different key order and spacing.
-        const brain = counting((n) => call(`d${n}`, "disponibilita", n % 2 ? { prodotto: "giacca", taglia: "M" } : { taglia: " m ", prodotto: "Giacca" }));
+        const brain = counting((n) => call(`d${n}`, "cerca_prodotti", n % 2 ? { testo: "giacca", taglia: "M" } : { taglia: " m ", testo: "Giacca" }));
         const agent = new ChatAgent({ brain, runtime, limits: DEFAULT_LIMITS });
         const r = await agent.send("c'è la giacca?");
-        expect(runtime.executed).toEqual(["disponibilita"]);
+        expect(runtime.executed).toEqual(["cerca_prodotti"]);
         expect(r.steps.map((s) => s.outcome)).toEqual(["ok", "repeated", "skipped"]);
         expect(r.stopReason).toBe("repeated_action");
         // The history stays valid: every tool call has its result.
         const next = await agent.send("grazie");
         expect(next.stopReason).toBe("repeated_action"); // a new message starts a fresh count
-        expect(runtime.executed).toEqual(["disponibilita", "disponibilita"]);
+        expect(runtime.executed).toEqual(["cerca_prodotti", "cerca_prodotti"]);
     });
 
     it("a scope Marta refused is not asked again until her next message", async () => {

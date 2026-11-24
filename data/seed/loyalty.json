@@ -1,6 +1,0 @@
-{
-  "balances": [
-    { "accountId": "acc_marta_rossi", "brand": "aurora-outdoor", "balance": 1250 },
-    { "accountId": "acc_marta_rossi", "brand": "aurora-home", "balance": 300 }
-  ]
-}

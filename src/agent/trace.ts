@@ -30,7 +30,6 @@ export type CallRecord = {
     error?: string;
 };
 
-export type StepRecord = { title: string; ok: boolean; detail: string; calls: number[] };
 
 // Fields whose value is a secret, and how the panel names them.
 const SECRETS: Record<string, string> = {
@@ -109,9 +108,7 @@ export function keepHeaders(h: Record<string, string>): Record<string, string> {
 
 export class Trace {
     readonly calls: CallRecord[] = [];
-    readonly steps: StepRecord[] = [];
     private seq = 0;
-    private stepStart = 0;
     private listener?: (c: CallRecord) => void;
 
     constructor(listener?: (c: CallRecord) => void) {
@@ -125,12 +122,4 @@ export class Trace {
         return rec;
     }
 
-    // Closes a step with the calls made since the previous one.
-    step(title: string, ok: boolean, detail: string): StepRecord {
-        const calls = this.calls.slice(this.stepStart).map((c) => c.seq);
-        this.stepStart = this.calls.length;
-        const s = { title, ok, detail, calls };
-        this.steps.push(s);
-        return s;
-    }
 }

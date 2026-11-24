@@ -150,7 +150,7 @@ async function busy(fn) {
         wait.remove();
         bubble("banner", `Errore: ${e.message}`);
         // The diagram closes the turn too.
-        window.sequence?.addChat({ kind: "chat", at: new Date().toISOString(), turnId: `local_${Date.now()}`, type: "error", agent: state.info?.agents.find((a) => a.id === state.info.settings.agent)?.name ?? "Demo Agent", text: e.message });
+        window.sequence?.addChat({ kind: "chat", at: new Date().toISOString(), turnId: `local_${Date.now()}`, type: "error", agent: state.info?.agent ?? "", text: e.message });
         window.panel?.busy(false);
         $("#chat-form button").disabled = false;
         status();
@@ -223,8 +223,6 @@ function renderSettings() {
         sel.innerHTML = "";
         for (const o of list) sel.add(new Option(o.name, o.id, false, o.id === cur));
     };
-    opts($("#chat-agent"), i.agents, i.settings.agent);
-    opts($("#chat-brand"), i.brands, i.settings.brand);
     opts($("#chat-brain"), [{ id: "anthropic", name: i.llmAvailable ? `Modello (${i.model})` : "Modello (chiave non configurata)" }, { id: "rules", name: "Regole (demo ripetibile)" }], i.settings.brain);
     $("#chat-brain").options[0].disabled = !i.llmAvailable;
     const box = $("#chat-suggest");
@@ -257,7 +255,7 @@ async function restart(settings = {}) {
     if (state.inflight) return;
     state.inflight = Date.now();
     try {
-        state.info = await api("/api/chat/restart", { agent: $("#chat-agent").value || undefined, brand: $("#chat-brand").value || undefined, brain: $("#chat-brain").value || undefined, ...settings });
+        state.info = await api("/api/chat/restart", { brain: $("#chat-brain").value || undefined, ...settings });
         renderSettings();
         $("#chat-log").innerHTML = "";
         state.turns.clear();
@@ -310,7 +308,7 @@ async function init() {
     document.addEventListener("timeline:act", () => {
         for (const turnId of [...state.turns.keys()]) act(pacer.flush(turnId));
     });
-    for (const id of ["#chat-agent", "#chat-brand", "#chat-brain"]) $(id).addEventListener("change", () => restart());
+    $("#chat-brain").addEventListener("change", () => restart());
     setInterval(status, 250);
 }
 

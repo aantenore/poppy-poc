@@ -23,16 +23,9 @@ type Ctx = KoaContextWithOIDC;
 
 export const GATEWAY_CLIENT_ID = "aurora-gateway";
 
-// Resources the group offers Personal Agents (4.5): the default audience, valid at every brand,
-// and each brand's MCP server, which accepts only tokens issued for its url (section 7).
-export function mcpResource(brandOrigin: string): string {
-    return `${brandOrigin}/mcp`;
-}
-
 export async function createProvider(deps: LoginDeps): Promise<Provider> {
     const { config } = deps;
     const allScopes = Object.keys(config.scopes);
-    const mcpResources = config.brandsResolved.filter((b) => b.interfaces.includes("mcp")).map((b) => mcpResource(b.origin));
 
     const { privateKey } = await generateKeyPair("ES256", { extractable: true });
     const signingKey = { ...(await exportJWK(privateKey)), use: "sig", alg: "ES256", kid: randomBytes(8).toString("hex") };
@@ -91,7 +84,7 @@ export async function createProvider(deps: LoginDeps): Promise<Provider> {
         },
         discovery: {
             // 3.2: every domain whose issuer this is, plus resources with their own tokens.
-            protected_resources: [...config.brandsResolved.map((b) => b.origin), ...mcpResources],
+            protected_resources: config.brandsResolved.map((b) => b.origin),
         },
         // 4.1: aud is the issuer, as a single string; iat and a jti are present; at most 5 minutes.
         assertJwtClientAuthClaimsAndHeader: async (ctx: Ctx, claims: Record<string, unknown>) => {
@@ -143,23 +136,14 @@ export async function createProvider(deps: LoginDeps): Promise<Provider> {
             },
             resourceIndicators: {
                 enabled: true,
-                // 4.5: a sign-in without resource covers every resource offered to Personal Agents;
-                // a token request without resource gets the default (group-wide) token.
+                // 4.5: one resource offered to Personal Agents, the default (group-wide) audience.
                 defaultResource: async (_ctx: Ctx, _client: Any, oneOf?: string[]) =>
-                    oneOf ? (oneOf.includes(config.group.defaultAudience) ? config.group.defaultAudience : oneOf) : [config.group.defaultAudience, ...mcpResources],
+                    oneOf ? (oneOf.includes(config.group.defaultAudience) ? config.group.defaultAudience : oneOf) : config.group.defaultAudience,
                 useGrantedResource: async () => true,
                 getResourceServerInfo: async (_ctx: Ctx, resource: string) => {
                     if (resource === config.group.defaultAudience) {
                         return {
                             scope: allScopes.join(" "),
-                            audience: resource,
-                            accessTokenTTL: config.tokens.accessTokenSeconds,
-                            accessTokenFormat: "opaque",
-                        };
-                    }
-                    if (mcpResources.includes(resource)) {
-                        return {
-                            scope: allScopes.filter((s) => s !== "poppy:browser-sign-in").join(" "),
                             audience: resource,
                             accessTokenTTL: config.tokens.accessTokenSeconds,
                             accessTokenFormat: "opaque",

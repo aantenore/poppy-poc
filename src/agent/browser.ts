@@ -28,10 +28,6 @@ export class CookieJar {
         if (!m || m.size === 0) return undefined;
         return [...m].map(([k, v]) => `${k}=${v}`).join("; ");
     }
-
-    names(host: string): string[] {
-        return [...(this.jar.get(host)?.keys() ?? [])];
-    }
 }
 
 export class SimBrowser {
@@ -86,12 +82,6 @@ export class MartaBrowser extends SimBrowser implements UserBrowser {
         super(http);
         this.username = username;
         this.password = password;
-    }
-
-    // "App collegate" on the Company's account page: Marta disconnects a Personal Agent (5.5).
-    async disconnect(settingsUrl: string, clientId: string): Promise<boolean> {
-        const res = await this.request("POST", settingsUrl, { username: this.username, password: this.password, revoke: clientId });
-        return res.status === 200;
     }
 
     async authorize(authorizationUrl: string, redirectUri: string): Promise<string> {

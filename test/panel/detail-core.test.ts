@@ -40,6 +40,20 @@ describe("explanation", () => {
     });
 });
 
+describe("cart and checkout", () => {
+    it("every new call has its own explanation", () => {
+        const title = (over: Record<string, unknown>) => explain(content, { kind: "call", data: call(over) })?.title;
+        expect(title({ url: `${GW}/api/v1/cart/items`, method: "POST", status: 201 })).toBe("Aggiunta al carrello, senza account");
+        expect(title({ url: `${GW}/api/v1/cart/items`, method: "POST", status: 400 })).toBe("Taglia non valida");
+        expect(title({ url: `${GW}/api/v1/cart` })).toBe("Carrello della sessione");
+        expect(title({ url: `${GW}/api/v1/checkout` })).toBe("Riepilogo dell'acquisto");
+        expect(title({ url: `${GW}/api/v1/checkout`, method: "POST", status: 201 })).toBe("Acquisto in una sola richiesta");
+        expect(title({ url: `${GW}/api/v1/checkout`, method: "POST", status: 401 })).toBe("Serve l'account: il negozio dice cosa manca");
+        for (const action of ["GET /cart", "POST /cart/items", "DELETE /cart", "GET /checkout-profile", "POST /charges", "POST /orders"])
+            expect(explain(content, { kind: "audit", data: { action } })?.title).not.toBe("Chiamata interna del negozio");
+    });
+});
+
 describe("copy as curl", () => {
     it("uses placeholders for every secret and keeps the rest", () => {
         const c = call({

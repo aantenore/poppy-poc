@@ -1,4 +1,4 @@
-// returns: return requests and their progress (refund, label, loyalty adjustment, restock).
+// returns: return requests and their progress (refund, label, restock).
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireScope } from "../shared/internal-auth.ts";
@@ -14,7 +14,6 @@ type ReturnRecord = {
     createdAt: string;
     refundId?: string;
     labelId?: string;
-    loyaltyAdjustmentId?: string;
     restocked?: boolean;
 };
 type Stored = ReturnRecord & { accountId: string; brand: string };
@@ -30,7 +29,6 @@ const PatchBody = z
         status: z.string().min(1),
         refundId: z.string().min(1),
         labelId: z.string().min(1),
-        loyaltyAdjustmentId: z.string().min(1),
         restocked: z.boolean(),
     })
     .partial()
@@ -78,9 +76,5 @@ export function returnsRoutes(app: FastifyInstance, _deps?: RouteDeps): () => vo
         return publicView(rec);
     });
 
-    app.get("/returns", async (req) => {
-        requireScope(req.internal, "orders:read");
-        return { returns: records.filter((r) => r.accountId === req.internal.accountId && r.brand === req.internal.brand).map(publicView) };
-    });
     return reset;
 }

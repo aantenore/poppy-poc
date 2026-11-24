@@ -3,13 +3,15 @@
 import { readFileSync } from "node:fs";
 import type { BrandProfile } from "./brain.ts";
 import type { ToolOutcome, ToolRuntime } from "./agent.ts";
-import { toolByName } from "./tools.ts";
+import { notReturnable, statusIt, toolByName } from "./tools.ts";
 
 const seed = (f: string) => JSON.parse(readFileSync(new URL(`../../../data/seed/${f}`, import.meta.url), "utf8"));
 
 export class FakeRuntime implements ToolRuntime {
     readonly executed: string[] = [];
     readonly returns: { ordine: string; articolo: string }[] = [];
+    readonly purchases: string[] = [];
+    private cartItems: { name: string; sku: string; size: string; quantity: number; price: { amount: number; currency: string } }[] = [];
     readonly signIns: string[][] = [];
     private granted = new Set<string>();
     // What Marta approves on the Company's page; by default everything asked.
@@ -20,7 +22,7 @@ export class FakeRuntime implements ToolRuntime {
     private orders = ((seed("orders.json") as { orders: any[] }).orders ?? []).filter((o) => o.brand === "aurora-outdoor");
 
     profile(): BrandProfile {
-        return { name: "Aurora Outdoor", domain: "aurora-outdoor.localhost", excludedTasks: [{ task: "Pagare con una gift card", alternative: "Le gift card si usano solo alla cassa del sito o in negozio." }] };
+        return { name: "Aurora Outdoor", domain: "aurora-outdoor.localhost" };
     }
 
     grantedScopes(): string[] {
@@ -42,9 +44,19 @@ export class FakeRuntime implements ToolRuntime {
         return this.order(n)?.items.find((i: any) => words.some((w) => i.name.toLowerCase().includes(w.slice(0, Math.max(4, w.length - 1)))));
     }
 
-    async describeIrreversible(_name: string, args: Record<string, unknown>): Promise<{ summary: string } | { error: string }> {
+    private cart() {
+        return { items: this.cartItems.map((i) => ({ ...i })), total: { amount: this.cartItems.reduce((n, i) => n + i.price.amount * i.quantity, 0), currency: "EUR" } };
+    }
+
+    async describeIrreversible(name: string, args: Record<string, unknown>): Promise<{ summary: string } | { error: string }> {
+        if (name === "checkout") {
+            if (!this.cartItems.length) return { error: "Il carrello è vuoto: aggiungi prima un articolo." };
+            const c = this.cart();
+            return { summary: `Acquistare: ${c.items.map((i) => `${i.name} (${i.size}) × ${i.quantity}`).join("; ")}. Totale ${c.total.amount} EUR. Spedizione a: Via Mazzini 12, Verona. Pagamento: metodo salvato (simulato).` };
+        }
         const item = this.item(String(args.ordine), String(args.articolo));
         if (!item) return { error: `Nell'ordine #${String(args.ordine)} non trovo «${String(args.articolo)}».` };
+        if (item.status !== "delivered") return { error: notReturnable(item.name, String(args.ordine), item.status) };
         return { summary: `Rendere «${item.name} (${item.size})» dell'ordine #${String(args.ordine)}. Motivo: «${String(args.motivo)}». Rimborso di ${item.price.amount} EUR.` };
     }
 
@@ -55,30 +67,43 @@ export class FakeRuntime implements ToolRuntime {
         const ok = (data: Record<string, unknown>): ToolOutcome => ({ kind: "ok", data: { ...data, ...this.extra }, source: `Aurora Outdoor · ${name}` });
         const q = (s: unknown) => String(s ?? "").toLowerCase().slice(0, 5);
         switch (name) {
-            case "cerca_prodotti":
-                return ok({ products: this.products.filter((p) => `${p.name} ${p.category}`.toLowerCase().includes(q(args.testo))) });
-            case "disponibilita": {
+            case "cerca_prodotti": {
+                const products = this.products.filter((p) => `${p.name} ${p.category}`.toLowerCase().includes(q(args.testo)));
+                const first = products[0];
+                return ok({ products, availability: first ? { sku: first.sku, name: first.name, size: args.taglia ?? null, locations: [{ name: "Magazzino centrale Verona", type: "warehouse", quantity: 12 }] } : undefined });
+            }
+            case "aggiungi_al_carrello": {
                 const p = this.products.find((x) => `${x.name} ${x.sku}`.toLowerCase().includes(q(args.prodotto)));
                 if (!p) return { kind: "error", message: "Prodotto non trovato." };
-                return ok({ name: p.name, sku: p.sku, size: args.taglia, locations: [{ name: "Magazzino centrale Verona", type: "warehouse", quantity: 12 }] });
+                const size = args.taglia ? String(args.taglia).toUpperCase() : p.sizes.length === 1 ? p.sizes[0] : undefined;
+                if (!size || !p.sizes.includes(size)) return { kind: "error", message: `Per «${p.name}» serve una taglia valida.` };
+                this.cartItems.push({ name: p.name, sku: p.sku, size, quantity: Number(args.quantita ?? 1), price: p.price });
+                return ok(this.cart());
+            }
+            case "vedi_carrello":
+                return ok(this.cart());
+            case "checkout": {
+                if (!this.cartItems.length) return { kind: "error", message: "Il carrello è vuoto: non c'è niente da acquistare." };
+                const orderId = String(1043 + this.purchases.length);
+                const c = this.cart();
+                this.purchases.push(orderId);
+                this.orders.push({ orderId, placedAt: "2026-11-24", status: "confirmed", items: c.items });
+                this.cartItems = [];
+                return ok({ order_id: orderId, status: "confirmed", ...c, payment: { simulated: true } });
             }
             case "elenca_ordini":
-                return ok({ orders: this.orders.map((o) => ({ orderId: o.orderId, placedAt: o.placedAt, status: o.status })) });
+                return ok({ orders: this.orders.map((o) => ({ orderId: o.orderId, placedAt: o.placedAt, status: statusIt(o.status) })) });
             case "dettaglio_ordine": {
                 const o = this.order(String(args.numero));
-                return o ? ok(o) : { kind: "error", message: "Il negozio non l'ha trovato." };
+                return o ? ok({ ...o, status: statusIt(o.status) }) : { kind: "error", message: "Il negozio non l'ha trovato." };
             }
-            case "punti_fedelta":
-                return ok({ balance: 1085, currency: "punti" });
             case "avvia_reso": {
-                if (!this.item(String(args.ordine), String(args.articolo))) return { kind: "error", message: "Articolo non trovato." };
+                const item = this.item(String(args.ordine), String(args.articolo));
+                if (!item) return { kind: "error", message: "Articolo non trovato." };
+                item.status = "return_requested";
                 this.returns.push({ ordine: String(args.ordine), articolo: String(args.articolo) });
                 return ok({ return_id: `RET-${this.returns.length}`, status: "completed", refund: { amount: 189 } });
             }
-            case "chiedi_al_negozio":
-                return ok({ messaggi: [{ autore: "Assistente Aurora (AI)", testo: "Spediamo in 2-3 giorni lavorativi." }] });
-            case "parla_con_persona":
-                return ok({ messaggi: [{ autore: "Giulia (persona)", testo: "Ciao, sono Giulia del servizio clienti." }] });
             default:
                 return { kind: "error", message: "Strumento non previsto." };
         }

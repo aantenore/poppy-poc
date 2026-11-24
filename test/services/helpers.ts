@@ -14,7 +14,7 @@ export const marta: InternalContext = {
     clientId: "agent.example",
     userId: "usr_1",
     accountId: "acc_marta_rossi",
-    scopes: ["orders:read", "returns:create", "loyalty:read"],
+    scopes: ["orders:read", "returns:create"],
     requestId: "req_1",
 };
 
@@ -29,9 +29,8 @@ export type Harness = { app: FastifyInstance; audit: CapturingAudit; ctx: { curr
 
 // Builds a service with a fake verifier: `ctx.current` is the identity of the next requests
 // (undefined means a missing service token).
-export async function harness(name: string, routes: RouteFactory, opts: { delayMs?: number; authenticate?: boolean } = {}): Promise<Harness> {
+export async function harness(name: string, routes: RouteFactory, opts: { authenticate?: boolean } = {}): Promise<Harness> {
     const config = loadConfig();
-    config.faults.payments.responseDelayMs = opts.delayMs ?? 5;
     const audit = new CapturingAudit();
     const ctx: Harness["ctx"] = { current: marta };
     let reset = () => {};

@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { auditRoutes } from "../../src/services/audit.ts";
-import { contactCenterRoutes } from "../../src/services/contact-center.ts";
+import { catalogRoutes } from "../../src/services/catalog.ts";
 import { inventoryRoutes } from "../../src/services/inventory.ts";
-import { loyaltyRoutes } from "../../src/services/loyalty.ts";
 import { ordersRoutes } from "../../src/services/orders.ts";
 import { paymentsRoutes } from "../../src/services/payments.ts";
 import { returnsRoutes } from "../../src/services/returns.ts";
@@ -20,12 +19,21 @@ afterEach(async () => {
 });
 const admin = { "x-admin-token": ADMIN };
 
+describe("catalog", () => {
+    it("searches by name and category, not by another product's description", async () => {
+        const { app } = await make("catalog", catalogRoutes);
+        const names = (await app.inject({ url: "/products?q=giacca" })).json().products.map((p: { name: string }) => p.name);
+        expect(names).toEqual(["Giacca Stormline", "Giacca Stormline Insulated"]);
+    });
+});
+
 describe("orders", () => {
-    it("lists orders for account and brand, 404 on other brand", async () => {
-        const { app } = await make("orders", ordersRoutes);
-        const list = (await app.inject({ url: "/orders" })).json();
+    it("lists orders for account and brand, 404 on another brand", async () => {
+        const h = await make("orders", ordersRoutes);
+        const list = (await h.app.inject({ url: "/orders" })).json();
         expect(list.orders.map((o: { orderId: string }) => o.orderId).sort()).toEqual(["1038", "1042"]);
-        expect((await app.inject({ url: "/orders/1043" })).statusCode).toBe(404);
+        h.ctx.current = { ...marta, brand: "another-brand" };
+        expect((await h.app.inject({ url: "/orders/1042" })).statusCode).toBe(404);
     });
 
     it("denies without scope or account", async () => {
@@ -51,6 +59,38 @@ describe("orders", () => {
         expect(c.statusCode).toBe(409);
         expect(c.json().error).toBe("item_not_returnable");
     });
+
+    const jacket = { sku: "OUT-JKT-STORM", name: "Giacca Stormline", size: "M", quantity: 1, price: { amount: 189, currency: "EUR" } };
+
+    it("keeps one cart per Session, without an account", async () => {
+        const h = await make("orders", ordersRoutes);
+        h.ctx.current = { ...marta, accountId: undefined, scopes: [] }; // anonymous visitor
+        await h.app.inject({ method: "POST", url: "/cart/items", payload: jacket });
+        const cart = (await h.app.inject({ method: "POST", url: "/cart/items", payload: jacket })).json();
+        expect(cart.items).toEqual([{ ...jacket, quantity: 2 }]);
+        expect(cart.total).toEqual({ amount: 378, currency: "EUR" });
+        h.ctx.current = { ...marta, sid: "sid_2" };
+        expect((await h.app.inject({ url: "/cart" })).json().items).toEqual([]); // another Session
+        h.ctx.current = { ...marta, sid: undefined };
+        expect((await h.app.inject({ url: "/cart" })).statusCode).toBe(400);
+    });
+
+    it("creates an order from the cart once per key, with orders:create only", async () => {
+        const h = await make("orders", ordersRoutes);
+        const order = { items: [jacket], shippingAddress: "Via Mazzini 12", paymentMethod: "salvato", chargeId: "CH-1", idempotencyKey: "co-1" };
+        h.ctx.current = { ...marta, scopes: ["orders:read"] };
+        expect((await h.app.inject({ method: "POST", url: "/orders", payload: order })).statusCode).toBe(403);
+        expect((await h.app.inject({ url: "/checkout-profile" })).statusCode).toBe(403);
+        h.ctx.current = { ...marta, scopes: ["orders:read", "orders:create"] };
+        expect((await h.app.inject({ url: "/checkout-profile" })).json().shippingAddress).toMatch(/Verona/);
+        const a = await h.app.inject({ method: "POST", url: "/orders", payload: order });
+        expect(a.statusCode).toBe(201);
+        expect(a.json().orderId).toBe("1043");
+        expect((await h.app.inject({ method: "POST", url: "/orders", payload: order })).json().orderId).toBe("1043");
+        const list = (await h.app.inject({ url: "/orders" })).json().orders.map((o: { orderId: string }) => o.orderId);
+        expect(list).toContain("1043");
+        expect(list.filter((id: string) => id === "1043")).toHaveLength(1);
+    });
 });
 
 describe("audit emission", () => {
@@ -74,13 +114,12 @@ describe("returns", () => {
         expect(c.json().error).toBe("idempotency_key_conflict");
     });
 
-    it("patches, lists and enforces scopes", async () => {
+    it("patches and enforces scopes", async () => {
         const h = await make("returns", returnsRoutes);
         await h.app.inject({ method: "POST", url: "/returns", payload: body });
         const p = await h.app.inject({ method: "PATCH", url: "/returns/RET-1", payload: { status: "refunded", refundId: "RF-1" } });
         expect(p.json()).toMatchObject({ status: "refunded", refundId: "RF-1" });
         expect((await h.app.inject({ method: "PATCH", url: "/returns/RET-9", payload: { status: "x" } })).statusCode).toBe(404);
-        expect((await h.app.inject({ url: "/returns" })).json().returns).toHaveLength(1);
         h.ctx.current = { ...marta, scopes: ["orders:read"] };
         expect((await h.app.inject({ method: "POST", url: "/returns", payload: body })).statusCode).toBe(403);
     });
@@ -89,6 +128,16 @@ describe("returns", () => {
 describe("payments", () => {
     const refund = { orderId: "1042", returnId: "RET-1", amount: 189, currency: "EUR", idempotencyKey: "rf-1" };
 
+    it("charges once per key with orders:create, simulated", async () => {
+        const h = await make("payments", paymentsRoutes);
+        const charge = { amount: 189, currency: "EUR", idempotencyKey: "ch-1" };
+        expect((await h.app.inject({ method: "POST", url: "/charges", payload: charge })).statusCode).toBe(403);
+        h.ctx.current = { ...marta, scopes: ["orders:create"] };
+        const a = (await h.app.inject({ method: "POST", url: "/charges", payload: charge })).json();
+        expect(a).toEqual({ chargeId: "CH-1", status: "succeeded", amount: 189, currency: "EUR", simulated: true });
+        expect((await h.app.inject({ method: "POST", url: "/charges", payload: charge })).json()).toEqual(a);
+    });
+
     it("refunds once per key", async () => {
         const { app } = await make("payments", paymentsRoutes);
         const a = (await app.inject({ method: "POST", url: "/refunds", payload: refund })).json();
@@ -96,34 +145,12 @@ describe("payments", () => {
         expect(a).toEqual({ refundId: "RF-1", status: "succeeded", amount: 189, currency: "EUR" });
         expect(b).toEqual(a);
         expect((await app.inject({ method: "POST", url: "/refunds", payload: { ...refund, amount: 1 } })).statusCode).toBe(409);
-        expect((await app.inject({ url: "/__refunds", headers: admin })).json().refunds).toHaveLength(1);
-    });
-
-    it("records the refund even when the response is delayed, and a retry does not double it", async () => {
-        const { app } = await make("payments", paymentsRoutes, { delayMs: 60 });
-        expect((await app.inject({ method: "POST", url: "/__faults", payload: { timeoutNext: 1 } })).statusCode).toBe(401);
-        expect((await app.inject({ method: "POST", url: "/__faults", headers: admin, payload: { timeoutNext: 1 } })).statusCode).toBe(200);
-        const t0 = Date.now();
-        const first = await app.inject({ method: "POST", url: "/refunds", payload: refund });
-        expect(Date.now() - t0).toBeGreaterThanOrEqual(50);
-        const t1 = Date.now();
-        const retry = await app.inject({ method: "POST", url: "/refunds", payload: refund });
-        expect(Date.now() - t1).toBeLessThan(50);
-        expect(retry.json()).toEqual(first.json());
-        expect((await app.inject({ url: "/__refunds", headers: admin })).json().refunds).toHaveLength(1);
     });
 
     it("denies refunds without returns:create", async () => {
         const h = await make("payments", paymentsRoutes);
         h.ctx.current = { ...marta, scopes: ["orders:read"] };
         expect((await h.app.inject({ method: "POST", url: "/refunds", payload: refund })).statusCode).toBe(403);
-    });
-
-    it("reset clears refunds", async () => {
-        const { app } = await make("payments", paymentsRoutes);
-        await app.inject({ method: "POST", url: "/refunds", payload: refund });
-        expect((await app.inject({ method: "POST", url: "/__reset", headers: admin })).statusCode).toBe(200);
-        expect((await app.inject({ url: "/__refunds", headers: admin })).json().refunds).toEqual([]);
     });
 });
 
@@ -144,23 +171,6 @@ describe("inventory restock", () => {
     });
 });
 
-describe("loyalty", () => {
-    it("reads the balance per brand and adjusts idempotently", async () => {
-        const h = await make("loyalty", loyaltyRoutes);
-        expect((await h.app.inject({ url: "/points" })).json()).toEqual({ balance: 1250, currency: "punti" });
-        const body = { orderId: "1042", returnId: "RET-1", points: -189, idempotencyKey: "a1" };
-        const a = (await h.app.inject({ method: "POST", url: "/adjust", payload: body })).json();
-        const b = (await h.app.inject({ method: "POST", url: "/adjust", payload: body })).json();
-        expect(a).toEqual({ adjustmentId: "ADJ-1", balance: 1061 });
-        expect(b).toEqual(a);
-        expect((await h.app.inject({ method: "POST", url: "/adjust", payload: { ...body, points: 5 } })).statusCode).toBe(400);
-        h.ctx.current = { ...marta, brand: "aurora-home" };
-        expect((await h.app.inject({ url: "/points" })).json().balance).toBe(300);
-        h.ctx.current = { ...marta, scopes: [] };
-        expect((await h.app.inject({ url: "/points" })).statusCode).toBe(403);
-    });
-});
-
 describe("shipping", () => {
     it("issues deterministic labels, idempotent per key", async () => {
         const { app } = await make("shipping", shippingRoutes);
@@ -169,26 +179,6 @@ describe("shipping", () => {
         expect(a).toEqual({ labelId: "LBL-1", carrier: "Corriere Demo", trackingCode: "CD0000000001", url: "/resi/LBL-1.pdf" });
         expect((await app.inject({ method: "POST", url: "/labels", payload: body })).json()).toEqual(a);
         expect((await app.inject({ method: "POST", url: "/labels", payload: { ...body, returnId: "RET-2" } })).statusCode).toBe(409);
-    });
-});
-
-describe("contact-center", () => {
-    it("hands off, replies, and honors availability", async () => {
-        const { app, ctx } = await make("contact-center", contactCenterRoutes);
-        const h = (await app.inject({ method: "POST", url: "/handoffs", payload: { conversationId: "c1" } })).json();
-        expect(h).toMatchObject({ handoffId: "HND-1", operator: { id: "op_giulia", name: "Giulia" } });
-        const m = (await app.inject({ method: "POST", url: `/handoffs/${h.handoffId}/messages`, payload: { text: "Ciao" } })).json();
-        expect(m.reply.author).toEqual({ type: "human", id: "op_giulia", name: "Giulia" });
-        expect((await app.inject({ method: "POST", url: "/handoffs/HND-9/messages", payload: { text: "x" } })).statusCode).toBe(404);
-
-        expect((await app.inject({ method: "POST", url: "/__availability", payload: { available: false } })).statusCode).toBe(401);
-        await app.inject({ method: "POST", url: "/__availability", headers: admin, payload: { available: false } });
-        const off = (await app.inject({ method: "POST", url: "/handoffs", payload: { conversationId: "c2" } })).json();
-        expect(off.available).toBe(false);
-        expect(off.reason).toBeTruthy();
-
-        ctx.current = undefined;
-        expect((await app.inject({ method: "POST", url: "/handoffs", payload: { conversationId: "c3" } })).statusCode).toBe(401);
     });
 });
 

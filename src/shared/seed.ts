@@ -6,4 +6,5 @@ export function readSeed<T>(name: string, env: NodeJS.ProcessEnv = process.env):
     return JSON.parse(readFileSync(`${dir.replace(/\/?$/, "/")}${name}.json`, "utf8")) as T;
 }
 
-export type Account = { accountId: string; name: string; email: string; username: string };
+// `checkout`: what the shop has on file for a purchase (demo data; the payment is simulated).
+export type Account = { accountId: string; name: string; email: string; username: string; checkout?: { shippingAddress: string; paymentMethod: string } };

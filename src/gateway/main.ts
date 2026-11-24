@@ -7,7 +7,7 @@ import { createLogger } from "../shared/log.ts";
 import { JtiCache, SessionVerifier } from "../shared/session-verify.ts";
 import { InternalTokenSigner } from "../shared/internal-auth.ts";
 import { HttpAudit, NoopAudit } from "../shared/audit.ts";
-import { buildGateway, type FeedbackReport } from "./app.ts";
+import { buildGateway } from "./app.ts";
 import { SessionStore } from "./session-store.ts";
 import { HttpIntrospector } from "./tokens.ts";
 import { HttpServices } from "./services.ts";
@@ -57,15 +57,14 @@ const sessions = new SessionStore({
     idleSeconds: config.session.sessionIdleSeconds,
     endedMemorySeconds: config.session.endedSessionMemorySeconds,
 });
-const feedback: FeedbackReport[] = [];
 const signer = await InternalTokenSigner.create(component, config.internal.tokenSeconds);
 const services = new HttpServices(config.internal.services, signer, config.internal.requestTimeoutMs, audit);
 
-const app = buildGateway({ config, brand, verifier, introspector, sessions, services, isBlocked, feedback, audit, logger });
+const app = buildGateway({ config, brand, verifier, introspector, sessions, services, isBlocked, audit, logger });
 await app.listen({ host: "0.0.0.0", port: Number(process.env.PORT ?? 3000) });
 
 // Internal network only (not routed by the edge): the key set services use to verify the internal
-// context this gateway signs, plus administration for the demo.
+// context this gateway signs, plus the demo's reset.
 const json = (res: import("node:http").ServerResponse, status: number, body: unknown) =>
     res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
 createServer((req, res) => {
@@ -74,18 +73,11 @@ createServer((req, res) => {
     const t = req.headers["x-admin-token"];
     if (!adminToken || typeof t !== "string" || t.length !== adminToken.length || !timingSafeEqual(Buffer.from(t), Buffer.from(adminToken)))
         return json(res, 401, { error: "unauthorized" });
-    if (path === "/internal/admin/sessions") {
-        return json(res, 200, {
-            sessions: sessions.list().map((s) => ({ ...s, createdAt: new Date(s.createdAt).toISOString(), lastSeenAt: new Date(s.lastSeenAt).toISOString() })),
-        });
-    }
-    if (path === "/internal/admin/feedback") return json(res, 200, { feedback });
     if (path === "/__reset" && req.method === "POST") {
         sessions.clear();
         jtis.clear();
         registry.clear();
         introspector.clear();
-        feedback.length = 0;
         app.resetAll();
         blocked.at = 0;
         return json(res, 200, { reset: component });

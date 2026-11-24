@@ -1,5 +1,7 @@
 # Brief PoC Poppy: ecommerce enterprise distribuito
 
+> Brief originale, conservato com'era. Il perimetro attuale della demo (quattro percorsi: catalogo, carrello e checkout, storico ordini, reso) e cosa è stato tolto sono in `docs/DECISIONS.md`, D62 e D63.
+
 ## Decisioni già prese (vincolanti)
 
 - **Due brand**: `aurora-outdoor.localhost` e `aurora-home.localhost`, server di login condiviso. Il secondo brand è nel perimetro di M6, non opzionale. S9 resta COULD.

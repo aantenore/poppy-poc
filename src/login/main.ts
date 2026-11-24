@@ -1,13 +1,13 @@
-// Login server entry point: oidc-provider, the group's sign-in and consent pages, the User's
-// "connected apps" page and an internal administration API (blocklist, grants).
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+// Login server entry point: oidc-provider, the group's sign-in and consent pages, and an internal
+// API (blocklist, demo reset).
+import { createServer, type IncomingMessage } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { loadConfig } from "../shared/config.ts";
 import { createLogger } from "../shared/log.ts";
 import { readSeed, type Account } from "../shared/seed.ts";
 import { HttpAudit, NoopAudit, type AuditPort } from "../shared/audit.ts";
-import { createProvider, mcpResource } from "./provider.ts";
-import { escapeHtml, handleInteraction, readForm, type GrantRecord } from "./interactions.ts";
+import { createProvider } from "./provider.ts";
+import { handleInteraction, readForm, type GrantRecord } from "./interactions.ts";
 
 const log = createLogger("login");
 const config = loadConfig();
@@ -38,10 +38,7 @@ const provider = await createProvider({
     gatewayClientSecret,
     findAccount: (id) => accounts.find((a) => a.accountId === id),
 });
-const resources = () => [
-    config.group.defaultAudience,
-    ...config.brandsResolved.filter((b) => b.interfaces.includes("mcp")).map((b) => mcpResource(b.origin)),
-];
+const resources = () => [config.group.defaultAudience];
 
 provider.on("server_error", (_ctx: unknown, err: Error) => log.error({ err: err.message }, "server_error"));
 provider.on("grant.success", (ctx: { oidc: { client?: { clientId: string }; params?: { grant_type?: string } } }) =>
@@ -86,34 +83,6 @@ async function revokeGrants(accountId: string, clientId: string): Promise<number
     return n;
 }
 
-const page = (title: string, body: string) =>
-    `<!doctype html><html lang="it"><meta charset="utf-8"><title>${title}</title><style>body{font-family:system-ui,sans-serif;max-width:34rem;margin:2rem auto}</style><h1>${title}</h1>${body}</html>`;
-const htmlHeaders = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "frame-ancestors 'none'" };
-
-// Account settings: the User disconnects a Personal Agent, revoking its refresh tokens (5.5).
-async function accountApps(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    if (req.method !== "POST") {
-        res.writeHead(200, htmlHeaders).end(
-            page("App collegate", `<form method="post"><label>Nome utente <input name="username"></label> <label>Password <input type="password" name="password"></label> <button>Mostra</button></form>`),
-        );
-        return;
-    }
-    const form = await readForm(req);
-    const account = checkPassword(form.get("username") ?? "", form.get("password") ?? "");
-    if (!account) {
-        res.writeHead(401, htmlHeaders).end(page("App collegate", "<p>Credenziali errate</p>"));
-        return;
-    }
-    const revoke = form.get("revoke");
-    if (revoke) {
-        const n = await revokeGrants(account.accountId, revoke);
-        audit.emit({ action: "account.disconnect", outcome: "ok", accountId: account.accountId, clientId: revoke, detail: `${n} autorizzazioni revocate dall'utente` });
-    }
-    const active = grants.filter((g) => g.accountId === account.accountId && !g.revokedAt);
-    const list = active.map((g) => `<li>${escapeHtml(g.clientName)} (${escapeHtml(g.clientId)}): ${escapeHtml(g.scopes.join(", "))}</li>`).join("");
-    res.writeHead(200, htmlHeaders).end(page("App collegate", `${revoke ? "<p>Agente scollegato.</p>" : ""}<ul>${list || "<li>Nessuna app collegata</li>"}</ul>`));
-}
-
 const callback = provider.callback();
 const server = createServer((req, res) => {
     const path = (req.url ?? "/").split("?")[0];
@@ -152,15 +121,11 @@ const server = createServer((req, res) => {
             return;
         }
     }
-    if (path === "/account/apps") {
-        accountApps(req, res).catch(() => !res.headersSent && res.writeHead(500).end());
-        return;
-    }
     callback(req, res);
 });
 server.listen(Number(process.env.PORT ?? 3000), () => log.info({ issuer: config.issuer }, "login listening"));
 
-// Internal administration (not routed by the edge): blocklist by client_id (4.1) and grants.
+// Internal API (not routed by the edge): blocklist by client_id (4.1) and the demo reset.
 function authorized(req: IncomingMessage): boolean {
     const t = req.headers["x-admin-token"];
     return !!adminToken && typeof t === "string" && safeEqual(t, adminToken);
@@ -170,17 +135,6 @@ createServer(async (req, res) => {
     const path = (req.url ?? "/").split("?")[0];
     if (path === "/internal/blocked" && req.method === "GET") return json(200, { blocked: [...blocked] });
     if (!authorized(req)) return json(401, { error: "unauthorized" });
-    if (path === "/internal/admin/block" && req.method === "POST") {
-        const chunks: Buffer[] = [];
-        for await (const c of req) chunks.push(c as Buffer);
-        const { clientId, blocked: b } = JSON.parse(Buffer.concat(chunks).toString() || "{}") as { clientId?: string; blocked?: boolean };
-        if (!clientId) return json(400, { error: "invalid_request" });
-        if (b === false) blocked.delete(clientId);
-        else blocked.add(clientId);
-        audit.emit({ action: b === false ? "admin.unblock" : "admin.block", outcome: "ok", clientId });
-        return json(200, { blocked: [...blocked] });
-    }
-    if (path === "/internal/admin/grants" && req.method === "GET") return json(200, { grants });
     if (path === "/__reset" && req.method === "POST") {
         blocked.clear();
         for (const c of config.clients.blocked) blocked.add(c);

@@ -17,7 +17,7 @@ const beat = (i) => seq().queue()[i];
 
 // ---- formatting ------------------------------------------------------------------------------
 
-const ORIGIN_LABEL = { poppy: "Poppy", std: "standard (OAuth, HTTP, MCP)", company: "scelto da Aurora" };
+const ORIGIN_LABEL = { poppy: "Poppy", std: "standard (OAuth, HTTP)", company: "scelto da Aurora" };
 const originLegend = () => `<p class="origins">Origine dei campi: ${Object.entries(ORIGIN_LABEL).map(([k, v]) => `<span class="o-${k}">${esc(v)}</span>`).join(" · ")}</p>`;
 const secretChip = (h) => `<span class="secret" title="Valore mai mostrato">oscurato · ${esc(h.kind)} · ${h.length} caratteri</span>`;
 

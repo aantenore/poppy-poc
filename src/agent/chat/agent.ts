@@ -52,6 +52,10 @@ type Pending = { pause: Pause; call: ToolCall; done: ToolResult[]; rest: ToolCal
 
 const id = (p: string) => `${p}_${randomBytes(6).toString("base64url")}`;
 
+// A card answered after the chat moved on: a new message (also from another panel on the same
+// stack) or "Ricomincia" closed it. Nothing is done.
+export const STALE_PAUSE = "Questa richiesta non è più attiva: nel frattempo è arrivato un altro messaggio o la chat è stata ricominciata, anche da un altro pannello. Nessuna azione è stata eseguita: ripeti la richiesta.";
+
 class StopSignal extends Error {
     readonly stop: Stop;
     constructor(stop: Stop) {
@@ -132,7 +136,7 @@ export class ChatAgent {
     async resolve(pauseId: string, decision: { approve: boolean; scopes?: string[] }): Promise<TurnResult> {
         const started = this.begin();
         const p = this.pending;
-        if (!p || p.pause.id !== pauseId) return this.finish(started, { error: "Questa richiesta non è più attiva." });
+        if (!p || p.pause.id !== pauseId) return this.finish(started, { error: STALE_PAUSE });
         this.pending = undefined;
         return this.finish(started, await this.guard(async () => {
             let result: ToolResult | { pause: Pause };

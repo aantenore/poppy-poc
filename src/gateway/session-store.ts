@@ -71,10 +71,6 @@ export class SessionStore {
         if (s && s.endedAt === undefined) s.endedAt = this.now();
     }
 
-    list(): SessionRecord[] {
-        return [...this.byKey.values()];
-    }
-
     clear(): void {
         this.byKey.clear();
         this.bySid.clear();

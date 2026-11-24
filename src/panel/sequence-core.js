@@ -75,14 +75,7 @@ export function createSequence(script) {
         const req = call.requestBody && typeof call.requestBody === "object" ? call.requestBody : {};
         const www = call.responseHeaders?.["www-authenticate"] ?? "";
         const scope = www.match(/scope="([^"]+)"/)?.[1] ?? (typeof body.scope === "string" && call.status >= 400 ? body.scope : "");
-        const events = Array.isArray(body.events) ? body.events : [];
-        const company = events.filter((e) => e.type === "message" && e.message?.role === "company");
-        const human = company.find((e) => e.message.author?.type === "human");
-        const agent = company.find((e) => e.message.author?.type !== "human");
-        const auth = events.find((e) => e.type === "authorization");
-        const pending = events.some((e) => e.type === "state" && e.handoff === "pending");
-        const companyText = agent ? clip(agent.message.text) : "";
-        const v = {
+        return {
             method: call.method,
             path: u.pathname,
             status: call.status,
@@ -93,20 +86,10 @@ export function createSequence(script) {
             scopeLabel: joinLabels(scope),
             size: u.searchParams.get("size") ?? "",
             order: u.pathname.match(/\/orders\/([^/]+)/)?.[1] ?? "",
-            tool: typeof req.params?.name === "string" ? req.params.name : "",
-            task: clip(req.task ?? "", 60),
-            msg: clip(req.message?.text ?? ""),
             reqScopeLabels: joinLabels(req.scope),
             confirmScopeLabels: joinLabels(req.scope),
             grantedScopeLabels: joinLabels(body.scope),
-            companyText,
-            humanText: human ? clip(human.message.text) : "",
-            authScope: auth?.scope ?? "",
-            authScopeLabel: joinLabels(auth?.scope),
-            pending: pending ? "si" : "",
         };
-        v.chatReply = companyText ? `«${companyText}»` : (script.texts?.chatReceived ?? "");
-        return v;
     }
 
     function statusMatches(want, status) {
@@ -142,8 +125,6 @@ export function createSequence(script) {
 
     function badgeFor(call, rule) {
         if (rule.badge) return rule.badge;
-        const kind = script.credentialByActor?.[call.actor];
-        if (kind) return script.credentials[kind];
         const c = call.credentials ?? {};
         if (c.accessToken) return script.credentials.accessToken;
         if (c.sessionJwt) return script.credentials.sessionJwt;
@@ -153,24 +134,22 @@ export function createSequence(script) {
 
     // One call: a request beat (at the start) and a reply beat (when the response came back).
     function beatsForCall(call) {
-        let from = characterFor(call.actor);
-        let to = characterFor(call.target);
+        const from = characterFor(call.actor);
+        const to = characterFor(call.target);
         if (!from || !to) return [];
         const pre = callVars(call, from, to);
         const rule = callRuleFor(call, from, to, pre);
         if (rule.skip) return [];
-        if (rule.to) to = rule.to;
-        const vars = { ...pre, toName: cast.get(to)?.name ?? pre.toName };
+        const vars = pre;
         const t = Date.parse(call.at);
         const ok = call.status !== "error" && call.status < 400;
         const ref = { kind: "call", data: call };
-        const replyFrom = rule.replyFrom ?? to;
         const outcome = outcomeFor(ok, vars.error, vars, rule.outcome);
         const reply = clip(interpolate(rule.reply, vars)) || (outcome.ok ? "Ok." : outcome.reason);
         const group = groupOf(rule.group);
         return [
             { t, kind: "request", from, to, text: clip(interpolate(rule.say, vars)), badge: badgeFor(call, rule), ref, ...group },
-            { t: t + Math.max(MIN_REPLY_MS, call.durationMs ?? 0), kind: "reply", from: replyFrom, to: from, text: reply, outcome, outcomeOn: to, ref, ...group },
+            { t: t + Math.max(MIN_REPLY_MS, call.durationMs ?? 0), kind: "reply", from: to, to: from, text: reply, outcome, outcomeOn: to, ref, ...group },
         ];
     }
 
@@ -200,7 +179,7 @@ export function createSequence(script) {
         const say = clip(interpolate(rule.say, vars));
         if (rule.self) {
             const outcome = rule.outcome ? outcomeFor(rule.outcome.ok, "", vars, rule.outcome) : undefined;
-            return [{ t, kind: "thought", from, to: from, text: say, outcome, outcomeOn: outcome ? from : undefined, standalone: Boolean(rule.standalone), ref, ...groupOf(rule.group) }];
+            return [{ t, kind: "thought", from, to: from, text: say, outcome, outcomeOn: outcome ? from : undefined, ref, ...groupOf(rule.group) }];
         }
         const to = characterFor(e.target);
         if (!to) return [];
@@ -331,7 +310,6 @@ export function createTimeline(seq) {
             const beats = seq.beatsForAudit(event);
             if (!beats.length) return beats;
             beats.forEach(place);
-            if (beats[0].standalone) return beats; // a decision of its own (an administrator's), not part of a call
             const ev = { beats, requestId: event.requestId, sid: event.sid, from: seq.characterFor(event.component), t: Date.parse(event.at), span: undefined };
             settle(ev);
             events.push(ev);
@@ -421,19 +399,13 @@ export function layoutRows(queue, shown, open = new Set()) {
 
 // ---- columns -------------------------------------------------------------------------------
 
-// The columns on screen, left to right. Fixed ones always; of a choice (Demo Agent or Agente B, one
-// gateway or the other) the selected one and any other that took part; optional ones (the
-// imitator) only once they take part. A group (the internal services) is one column, or, expanded,
-// one column per member that took part.
-export function visibleColumns(script, { selected = {}, seen = new Set(), expanded = new Set() } = {}) {
+// The columns on screen, left to right. A group (the internal services) is one column, or,
+// expanded, one column per member that took part.
+export function visibleColumns(script, { seen = new Set(), expanded = new Set() } = {}) {
     const out = [];
     for (const c of script.columns) {
-        if (c.id) {
-            if (!c.optional || seen.has(c.id)) out.push({ id: c.id });
-        } else if (c.choice) {
-            const pick = selected[c.selected] ?? c.choice[0];
-            for (const id of c.choice) if (id === pick || seen.has(id)) out.push({ id });
-        } else if (c.group) {
+        if (c.id) out.push({ id: c.id });
+        else if (c.group) {
             const members = c.members.filter((m) => seen.has(m));
             if (expanded.has(c.group) && members.length) for (const id of members) out.push({ id, group: c.group });
             else out.push({ id: c.group, group: c.group, collapsed: true, name: c.name, sub: c.sub, icon: c.icon, members: c.members });

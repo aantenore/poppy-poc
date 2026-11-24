@@ -8,8 +8,6 @@ const ScopeHints = z.object({
     personal_data: z.boolean(),
 });
 
-const Interface = z.enum(["openapi", "mcp", "conversations", "web", "tasks"]);
-
 const ConfigFile = z.object({
     protocolVersion: z.string().regex(/^\d+\.\d+$/),
     group: z.object({
@@ -23,7 +21,6 @@ const ConfigFile = z.object({
                 id: z.string(),
                 host: z.string(),
                 name: z.string(),
-                interfaces: z.array(Interface),
                 description: z.string(),
             }),
         )
@@ -58,41 +55,12 @@ const ConfigFile = z.object({
         gatewayJwks: z.record(z.string(), z.string()),
         requestTimeoutMs: z.number().int().positive(),
     }),
-    tasks: z.object({
-        excluded: z.array(
-            z.object({
-                task: z.string(),
-                alternative: z
-                    .object({
-                        instructions: z.string().optional(),
-                        references: z
-                            .array(
-                                z.union([
-                                    z.object({ type: z.literal("web"), path: z.string() }),
-                                    z.object({ type: z.literal("openapi"), operation_id: z.string() }),
-                                    z.object({ type: z.literal("mcp"), tool: z.string() }),
-                                ]),
-                            )
-                            .optional(),
-                    })
-                    .optional(),
-            }),
-        ),
-        feedback: z.boolean(),
-    }),
     agents: z.array(z.object({ id: z.string(), host: z.string(), name: z.string(), delegationSeconds: z.number().int().positive().max(86400) })),
     orchestration: z.object({
         refundAttempts: z.number().int().positive(),
         retryBackoffMs: z.number().int().nonnegative(),
         idempotencyKeySeconds: z.number().int().positive(),
     }),
-    faults: z.object({ payments: z.object({ responseDelayMs: z.number().int().nonnegative() }) }),
-    contactCenter: z.object({
-        operators: z.array(z.object({ id: z.string(), name: z.string() })),
-        joinAfterMs: z.number().int().nonnegative(),
-        available: z.boolean(),
-    }),
-    imitators: z.array(z.object({ host: z.string(), kind: z.enum(["copy", "claims-issuer"]), of: z.string() })),
     // Chat with the Personal Agent: model engine and limits (env CHAT_MODEL overrides the model).
     chat: z.object({
         defaultBrain: z.enum(["anthropic", "rules"]),

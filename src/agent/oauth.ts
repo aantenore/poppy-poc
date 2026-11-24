@@ -95,21 +95,11 @@ export class OAuthClient {
         return this.parse(res, scopes);
     }
 
-    async refresh(refreshToken: string, opts: { resource?: string; scopes?: string[] } = {}): Promise<Tokens> {
-        const form: Record<string, string> = { grant_type: "refresh_token", refresh_token: refreshToken, ...(await this.assertion()) };
-        if (opts.resource) form.resource = opts.resource;
-        if (opts.scopes) form.scope = opts.scopes.join(" ");
-        const res = await this.token(form);
-        const t = await this.parse(res, opts.scopes);
+    async refresh(refreshToken: string): Promise<Tokens> {
+        const res = await this.token({ grant_type: "refresh_token", refresh_token: refreshToken, ...(await this.assertion()) });
+        const t = await this.parse(res);
         // 4.4: keep the old refresh token when the response has no new one.
         return { ...t, refreshToken: t.refreshToken || refreshToken };
-    }
-
-    async revoke(refreshToken: string): Promise<number> {
-        const res = await this.http.send("POST", this.meta.revocation_endpoint, {
-            form: { token: refreshToken, token_type_hint: "refresh_token", ...(await this.assertion()) },
-        });
-        return res.status;
     }
 
     private async parse(res: Awaited<ReturnType<AgentHttp["send"]>>, requested?: string[]): Promise<Tokens> {

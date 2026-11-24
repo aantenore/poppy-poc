@@ -1,5 +1,5 @@
 // Return orchestration: one request from the Personal Agent, coordinated across orders, returns,
-// payments, inventory, loyalty and shipping. Every step carries an idempotency key derived from the
+// payments, inventory and shipping. Every step carries an idempotency key derived from the
 // request's, so a retry (by the Personal Agent or after a timeout here) never repeats a refund.
 import { setTimeout as sleep } from "node:timers/promises";
 import type { AppConfig } from "../shared/config.ts";
@@ -7,7 +7,7 @@ import type { AuditPort } from "../shared/audit.ts";
 import { HttpError } from "./app.ts";
 import type { CallContext, ServicesPort } from "./services.ts";
 
-type Item = { itemId: string; sku: string; name: string; size: string; quantity: number; price: { amount: number; currency: string }; status: string; loyaltyPoints: number; warehouse: string };
+type Item = { itemId: string; sku: string; name: string; size: string; quantity: number; price: { amount: number; currency: string }; status: string; warehouse: string };
 type Order = { orderId: string; items: Item[] };
 
 export type ReturnResult = {
@@ -17,7 +17,6 @@ export type ReturnResult = {
     item: { item_id: string; name: string; size: string };
     refund?: { refund_id: string; amount: number; currency: string; attempts: number };
     label?: { label_id: string; carrier: string; tracking_code: string; url: string };
-    loyalty?: { adjustment_id: string; balance: number };
     restocked: boolean;
 };
 
@@ -69,12 +68,9 @@ export class ReturnOrchestrator {
         }
 
         await s.call("inventory", "POST", "/restock", ctx, { sku: item.sku, size: item.size, location: item.warehouse, quantity: item.quantity, idempotencyKey: `${key}:restock` });
-        const adj = await s.call<{ adjustmentId: string; balance: number }>("loyalty", "POST", "/adjust", ctx, {
-            orderId: req.orderId, returnId: ret.returnId, points: -Math.abs(item.loyaltyPoints), idempotencyKey: `${key}:loyalty`,
-        });
         const label = await s.call<{ labelId: string; carrier: string; trackingCode: string; url: string }>("shipping", "POST", "/labels", ctx, { returnId: ret.returnId, idempotencyKey: `${key}:label` });
         await s.call("returns", "PATCH", `/returns/${ret.returnId}`, ctx, {
-            status: "completed", refundId: refund.refundId, labelId: label.labelId, loyaltyAdjustmentId: adj.adjustmentId, restocked: true,
+            status: "completed", refundId: refund.refundId, labelId: label.labelId, restocked: true,
         });
         return {
             return_id: ret.returnId,
@@ -83,7 +79,6 @@ export class ReturnOrchestrator {
             item: { item_id: item.itemId, name: item.name, size: item.size },
             refund: { refund_id: refund.refundId, amount: refund.amount, currency: refund.currency, attempts },
             label: { label_id: label.labelId, carrier: label.carrier, tracking_code: label.trackingCode, url: `${this.origin}${label.url}` },
-            loyalty: { adjustment_id: adj.adjustmentId, balance: adj.balance },
             restocked: true,
         };
     }

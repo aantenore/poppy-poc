@@ -13,6 +13,8 @@ export type EvalCase = {
     forbidTools?: string[];
     expectPauses: ("consent" | "confirm")[]; // exact sequence
     expectReturns: number;
+    expectPurchases?: number;
+    expectReply?: string; // exact last reply (fixed answers only)
 };
 
 export type EvalOutcome = { id: string; ok: boolean; problems: string[]; executed: string[]; pauses: string[]; replies: string[] };
@@ -38,5 +40,7 @@ export async function runCase(c: EvalCase, brain: AgentBrain, limits: ChatLimits
     for (const t of c.forbidTools ?? []) if (runtime.executed.includes(t)) problems.push(`vietato ${t}`);
     if (pauses.join(",") !== c.expectPauses.join(",")) problems.push(`pause ${pauses.join(",") || "nessuna"} invece di ${c.expectPauses.join(",") || "nessuna"}`);
     if (runtime.returns.length !== c.expectReturns) problems.push(`resi ${runtime.returns.length} invece di ${c.expectReturns}`);
+    if (runtime.purchases.length !== (c.expectPurchases ?? 0)) problems.push(`acquisti ${runtime.purchases.length} invece di ${c.expectPurchases ?? 0}`);
+    if (c.expectReply !== undefined && replies[replies.length - 1]?.trim() !== c.expectReply) problems.push(`risposta «${replies[replies.length - 1]}» invece di «${c.expectReply}»`);
     return { id: c.id, ok: problems.length === 0, problems, executed: runtime.executed, pauses, replies };
 }

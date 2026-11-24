@@ -5,9 +5,7 @@ import { createLogger } from "../shared/log.ts";
 import { catalogRoutes } from "./catalog.ts";
 import { inventoryRoutes } from "./inventory.ts";
 import { auditRoutes } from "./audit.ts";
-import { contactCenterRoutes } from "./contact-center.ts";
 import { buildService, type RouteFactory } from "./kit.ts";
-import { loyaltyRoutes } from "./loyalty.ts";
 import { ordersRoutes } from "./orders.ts";
 import { paymentsRoutes } from "./payments.ts";
 import { returnsRoutes } from "./returns.ts";
@@ -19,9 +17,7 @@ const registry: Record<string, RouteFactory> = {
     orders: ordersRoutes,
     returns: returnsRoutes,
     payments: paymentsRoutes,
-    loyalty: loyaltyRoutes,
     shipping: shippingRoutes,
-    "contact-center": contactCenterRoutes,
     audit: auditRoutes,
 };
 

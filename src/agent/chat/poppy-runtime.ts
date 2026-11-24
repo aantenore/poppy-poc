@@ -1,22 +1,37 @@
 // The chat's tools, implemented with the Personal Agent's Poppy clients. Discovery and the trust
-// check (S1) run in code when the chat starts; credentials stay in this object and never reach
+// check run in code when the chat starts; credentials stay in this object and never reach
 // the engine: results are reduced to domain fields first.
 import { randomUUID } from "node:crypto";
 import type { AppConfig } from "../../shared/config.ts";
 import { brandById } from "../../shared/config.ts";
 import type { MartaBrowser } from "../browser.ts";
-import { ConversationClient, type Event } from "../conversation-client.ts";
 import { discover, type Company } from "../discovery.ts";
 import type { AgentHttp, AgentResponse } from "../http.ts";
 import type { AgentIdentity } from "../identity.ts";
 import { OAuthClient, type Tokens } from "../oauth.ts";
-import { CompanySession, McpClient } from "../poppy-client.ts";
+import { CompanySession } from "../poppy-client.ts";
 import type { BrandProfile } from "./brain.ts";
 import type { ToolOutcome, ToolRuntime } from "./agent.ts";
-import { toolByName } from "./tools.ts";
+import { notReturnable, statusIt, toolByName } from "./tools.ts";
 
 type Item = { itemId: string; name: string; size?: string; price?: { amount: number; currency: string }; status?: string };
 type Order = { orderId: string; placedAt: string; status: string; items: Item[]; payment?: { method?: string } };
+type Money = { amount: number; currency: string };
+type Cart = { items: { sku: string; name: string; size: string; quantity: number; price: Money }[]; total: Money };
+
+// The Company's error codes in Marta's words; the raw code never reaches the chat.
+const COMPANY_ERRORS: Record<string, string> = {
+    item_not_returnable: "Questo articolo non si può rendere: risulta già reso o non ancora consegnato.",
+    cart_empty: "Il carrello è vuoto: non c'è niente da acquistare.",
+    idempotency_key_reused: "La stessa richiesta è arrivata con dati diversi: il negozio l'ha rifiutata.",
+    request_in_progress: "La stessa richiesta è ancora in corso: riprova tra poco.",
+    invalid_request: "Il negozio non ha accettato i dati della richiesta.",
+    rate_limited: "Troppe richieste in poco tempo: riprova tra poco.",
+    session_ended: "La sessione con il negozio è terminata: ricomincia la chat.",
+    invalid_session: "Il negozio non ha accettato la sessione dell'agente.",
+};
+const companyError = (res: AgentResponse) =>
+    COMPANY_ERRORS[errorOf(res) ?? ""] ?? (res.status >= 500 ? "Il negozio ha avuto un problema: riprova più tardi." : "Il negozio ha rifiutato la richiesta.");
 
 const challengeScopes = (res: AgentResponse) => (res.headers["www-authenticate"]?.match(/scope="([^"]+)"/)?.[1] ?? "").split(" ").filter(Boolean);
 const errorOf = (res: AgentResponse) => (res.json as { error?: string } | undefined)?.error;
@@ -29,8 +44,6 @@ export class PoppyRuntime implements ToolRuntime {
     private browser: () => MartaBrowser;
     private brandProfile: BrandProfile;
     private tokens: Tokens | undefined;
-    private mcpToken: string | undefined;
-    private chat: ConversationClient | undefined;
 
     private constructor(init: { company: Company; session: CompanySession; oauth: OAuthClient; apiBase: string; browser: () => MartaBrowser; profile: BrandProfile }) {
         this.company = init.company;
@@ -41,7 +54,7 @@ export class PoppyRuntime implements ToolRuntime {
         this.brandProfile = init.profile;
     }
 
-    // Discovery and trust (spec 3, S1) happen here, in code; a Company that fails them never
+    // Discovery and trust (spec 3) happen here, in code; a Company that fails them never
     // reaches the engine.
     static async create(opts: { config: AppConfig; identity: AgentIdentity; brandId: string; http: AgentHttp; browser: () => MartaBrowser }): Promise<PoppyRuntime> {
         const brand = brandById(opts.config, opts.brandId);
@@ -51,13 +64,7 @@ export class PoppyRuntime implements ToolRuntime {
         const openapi = (company.document.apis ?? []).find((a: { type: string }) => a.type === "openapi");
         const desc = await opts.http.send("GET", openapi.url);
         const apiBase = (desc.json as { servers: { url: string }[] }).servers[0].url;
-        const tasksUrl = company.document.tasks?.endpoint as string | undefined;
-        const tasks = tasksUrl ? ((await session.send("GET", tasksUrl, { signedIn: false })).json as { excluded_tasks?: { task: string; alternative?: { instructions?: string } }[] }) : {};
-        const profile: BrandProfile = {
-            name: brand.name,
-            domain: company.domain,
-            excludedTasks: (tasks.excluded_tasks ?? []).map((t) => ({ task: t.task, alternative: t.alternative?.instructions })),
-        };
+        const profile: BrandProfile = { name: brand.name, domain: company.domain };
         return new PoppyRuntime({ company, session, oauth, apiBase, browser: opts.browser, profile });
     }
 
@@ -75,34 +82,41 @@ export class PoppyRuntime implements ToolRuntime {
         browser.approve = (requested) => requested.filter((s) => wanted.includes(s)); // Marta approves only these
         this.tokens = await this.oauth.signIn(wanted, browser);
         this.session.accessToken = this.tokens.accessToken;
-        this.mcpToken = undefined;
         return { granted: this.tokens.scopes };
     }
 
     async describeIrreversible(name: string, args: Record<string, unknown>): Promise<{ summary: string } | { error: string }> {
+        if (name === "checkout") return this.describeCheckout();
         if (name !== "avvia_reso") return { error: "Azione non prevista." };
         const found = await this.findItem(String(args.ordine), String(args.articolo));
         if ("error" in found) return found;
         const { order, item } = found;
-        const hint = this.company.document.auth?.scope_hints?.["returns:create"]?.changes; // published by the Company in poppy.json
+        // Marta is not asked to confirm what the shop would refuse.
+        if (item.status && item.status !== "delivered") return { error: notReturnable(item.name, order.orderId, item.status) };
         const price = item.price ? `Rimborso di ${item.price.amount} ${item.price.currency} sul metodo di pagamento originale. ` : "";
         return {
-            summary: `Rendere «${item.name}${item.size ? ` (${item.size})` : ""}» dell'ordine #${order.orderId} del ${order.placedAt}. Motivo: «${String(args.motivo)}». ${price}${hint === "irreversible" ? "Il negozio indica che non si può annullare." : ""}`.trim(),
+            summary: `Rendere «${item.name}${item.size ? ` (${item.size})` : ""}» dell'ordine #${order.orderId} del ${order.placedAt}. Motivo: «${String(args.motivo)}». ${price}${this.irreversibleNote("returns:create")}`.trim(),
         };
     }
 
     async execute(name: string, args: Record<string, unknown>): Promise<ToolOutcome> {
         switch (name) {
-            case "cerca_prodotti": {
-                const res = await this.session.send("GET", `${this.apiBase}/products?q=${encodeURIComponent(String(args.testo))}`);
-                return this.outcome(name, res, (b: any) => ({ products: (b.products ?? b ?? []).map((p: any) => ({ name: p.name, sku: p.sku, price: p.price, sizes: p.sizes, category: p.category, description: p.description })) }));
-            }
-            case "disponibilita": {
+            case "cerca_prodotti":
+                return this.searchProducts(String(args.testo), args.taglia ? String(args.taglia) : undefined);
+            case "aggiungi_al_carrello": {
                 const sku = await this.resolveSku(String(args.prodotto));
                 if (!sku) return { kind: "error", message: `Nessun prodotto trovato per «${String(args.prodotto)}».` };
-                const size = args.taglia ? `?size=${encodeURIComponent(String(args.taglia))}` : "";
-                const res = await this.session.send("GET", `${this.apiBase}/products/${encodeURIComponent(sku.sku)}/availability${size}`);
-                return this.outcome(name, res, (b: any) => ({ name: sku.name, sku: b.sku, size: b.size, locations: (b.locations ?? []).map((l: any) => ({ name: l.name, type: l.type, quantity: l.quantity })) }));
+                const res = await this.session.send("POST", `${this.apiBase}/cart/items`, { json: { sku: sku.sku, ...(args.taglia ? { size: String(args.taglia).toUpperCase() } : {}), quantity: Number(args.quantita ?? 1) } });
+                if (res.status === 400) return { kind: "error", message: `Per «${sku.name}» serve una taglia valida.` };
+                return this.outcome(name, res, (b: Cart) => this.cart(b));
+            }
+            case "vedi_carrello": {
+                const res = await this.session.send("GET", `${this.apiBase}/cart`);
+                return this.outcome(name, res, (b: Cart) => this.cart(b));
+            }
+            case "checkout": {
+                const res = await this.withRefresh(() => this.session.send("POST", `${this.apiBase}/checkout`, { json: {}, headers: { "idempotency-key": randomUUID() }, timeoutMs: 20000 }));
+                return this.outcome(name, res, (b: any) => ({ order_id: b.order_id, status: b.status, ...this.cart(b), shipping_address: b.shipping_address, payment: { method: b.payment?.method, simulated: b.payment?.simulated } }));
             }
             case "elenca_ordini": {
                 const res = await this.withRefresh(() => this.session.send("GET", `${this.apiBase}/orders`));
@@ -112,8 +126,6 @@ export class PoppyRuntime implements ToolRuntime {
                 const res = await this.withRefresh(() => this.session.send("GET", `${this.apiBase}/orders/${encodeURIComponent(String(args.numero))}`));
                 return this.outcome(name, res, (b: Order) => this.order(b));
             }
-            case "punti_fedelta":
-                return this.loyalty();
             case "avvia_reso": {
                 const found = await this.findItem(String(args.ordine), String(args.articolo));
                 if ("error" in found) return { kind: "error", message: found.error };
@@ -122,12 +134,8 @@ export class PoppyRuntime implements ToolRuntime {
                     headers: { "idempotency-key": randomUUID() },
                     timeoutMs: 20000,
                 });
-                return this.outcome(name, res, (b: any) => ({ return_id: b.return_id, status: b.status, refund: b.refund ? { amount: b.refund.amount, attempts: b.refund.attempts } : undefined, label: b.label ? { url: b.label.url } : undefined }));
+                return this.outcome(name, res, (b: any) => ({ return_id: b.return_id, status: statusIt(b.status), refund: b.refund ? { amount: b.refund.amount, attempts: b.refund.attempts } : undefined, label: b.label ? { url: b.label.url } : undefined }));
             }
-            case "chiedi_al_negozio":
-                return this.converse(String(args.testo));
-            case "parla_con_persona":
-                return this.handoff(args.messaggio ? String(args.messaggio) : undefined);
             default:
                 return { kind: "error", message: `Strumento non previsto: ${name}.` };
         }
@@ -140,7 +148,7 @@ export class PoppyRuntime implements ToolRuntime {
     }
 
     private order(o: Order) {
-        return { orderId: o.orderId, placedAt: o.placedAt, status: o.status, items: (o.items ?? []).map((i) => ({ name: i.name, size: i.size, price: i.price, status: i.status })) };
+        return { orderId: o.orderId, placedAt: o.placedAt, status: statusIt(o.status), items: (o.items ?? []).map((i) => ({ name: i.name, size: i.size, price: i.price, status: statusIt(i.status) })) };
     }
 
     // A challenge from the Company becomes a consent request; other failures become short errors.
@@ -153,7 +161,7 @@ export class PoppyRuntime implements ToolRuntime {
             if (errorOf(res) !== "invalid_session" && needed.length) return { kind: "consent", scopes: missing.length ? missing : needed, reason: "Il negozio chiede il permesso di Marta per questa informazione." };
         }
         if (res.status === 404) return { kind: "error", message: "Il negozio non l'ha trovato." };
-        return { kind: "error", message: `Il negozio ha risposto ${res.status}${errorOf(res) ? ` (${errorOf(res)})` : ""}.` };
+        return { kind: "error", message: companyError(res) };
     }
 
     // An expired or revoked access token: renew once with the refresh token, then ask the Company again.
@@ -180,7 +188,7 @@ export class PoppyRuntime implements ToolRuntime {
 
     private async findItem(orderId: string, article: string): Promise<{ order: Order; item: Item } | { error: string }> {
         const res = await this.withRefresh(() => this.session.send("GET", `${this.apiBase}/orders/${encodeURIComponent(orderId)}`));
-        if (res.status !== 200) return { error: res.status === 404 ? `L'ordine #${orderId} non esiste.` : `Non riesco a leggere l'ordine #${orderId} (${res.status}).` };
+        if (res.status !== 200) return { error: res.status === 404 ? `L'ordine #${orderId} non esiste.` : `Non riesco a leggere l'ordine #${orderId}.` };
         const order = res.json as Order;
         const words = article.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
         const item = order.items.find((i) => i.itemId === article) ?? order.items.find((i) => words.some((w) => i.name.toLowerCase().includes(w.slice(0, Math.max(4, w.length - 1)))));
@@ -188,60 +196,35 @@ export class PoppyRuntime implements ToolRuntime {
         return { order, item };
     }
 
-    // Loyalty goes through the MCP server, with a token bound to that resource (4.5).
-    private async loyalty(): Promise<ToolOutcome> {
-        const mcpUrl = (this.company.document.apis as { type: string; url: string }[]).find((a) => a.type === "mcp")?.url;
-        if (!mcpUrl) return { kind: "error", message: "Il negozio non offre il server MCP." };
-        const apiToken = this.session.accessToken;
-        try {
-            if (this.tokens && !this.mcpToken) this.mcpToken = (await this.oauth.refresh(this.tokens.refreshToken, { resource: mcpUrl })).accessToken;
-            this.session.accessToken = this.mcpToken;
-            const mcp = new McpClient(this.session, mcpUrl);
-            await mcp.initialize();
-            const { res, result } = await mcp.callTool("get_loyalty_points", {});
-            if (res.status !== 200) return this.outcome("punti_fedelta", res, () => undefined);
-            const r = result as { balance?: number; currency?: string } | undefined;
-            return { kind: "ok", data: { balance: r?.balance, currency: r?.currency }, source: this.source("punti_fedelta (MCP)") };
-        } finally {
-            this.session.accessToken = apiToken;
-        }
+    private cart(c: Cart) {
+        return { items: (c.items ?? []).map((i) => ({ name: i.name, size: i.size, quantity: i.quantity, price: i.price })), total: c.total };
     }
 
-    private conversation(): ConversationClient {
-        if (!this.chat) {
-            const endpoint = this.company.document.agent?.protocols?.find((p: { type: string }) => p.type === "poppy")?.endpoint;
-            if (!endpoint) throw new Error("il negozio non offre conversazioni");
-            this.chat = new ConversationClient(this.session, endpoint);
-        }
-        return this.chat;
+    // The Company's own words on an irreversible scope, from poppy.json.
+    private irreversibleNote(scope: string): string {
+        return this.company.document.auth?.scope_hints?.[scope]?.changes === "irreversible" ? "Il negozio indica che non si può annullare." : "";
     }
 
-    private messages(events: Event[]) {
-        return events
-            .filter((e) => e.type === "message" && e.message?.role === "company")
-            .map((e) => ({ autore: `${e.message!.author.name ?? "Negozio"} (${e.message!.author.type === "human" ? "persona" : "AI"})`, testo: e.message!.text ?? "" }));
+    // The catalogue answer: products with sizes, and stock for the first one (in a size, if asked).
+    private async searchProducts(text: string, size: string | undefined): Promise<ToolOutcome> {
+        const res = await this.session.send("GET", `${this.apiBase}/products?q=${encodeURIComponent(text)}`);
+        if (res.status !== 200) return this.outcome("cerca_prodotti", res, () => undefined);
+        const products = (((res.json as any)?.products ?? []) as any[]).map((p) => ({ name: p.name, sku: p.sku, price: p.price, sizes: p.sizes, category: p.category, description: p.description }));
+        if (!products.length) return { kind: "ok", data: { products }, source: this.source("cerca_prodotti") };
+        const first = products[0];
+        const qs = size ? `?size=${encodeURIComponent(size.toUpperCase())}` : "";
+        const stock = await this.session.send("GET", `${this.apiBase}/products/${encodeURIComponent(first.sku)}/availability${qs}`);
+        const locations = stock.status === 200 ? (((stock.json as any)?.locations ?? []) as any[]).map((l) => ({ name: l.name, type: l.type, quantity: l.quantity })) : undefined;
+        return { kind: "ok", data: { products, availability: locations ? { sku: first.sku, name: first.name, size: size?.toUpperCase() ?? null, locations } : undefined }, source: this.source("cerca_prodotti") };
     }
 
-    private async converse(text: string): Promise<ToolOutcome> {
-        const chat = this.conversation();
-        const res = chat.id ? await chat.send(text) : await chat.start(text);
-        if (res.status >= 400) return this.outcome("chiedi_al_negozio", res, () => undefined);
-        const fresh = await chat.readUntil();
-        const auth = fresh.find((e) => e.type === "authorization" && e.scope);
-        if (auth) return { kind: "consent", scopes: auth.scope!.split(" ").filter(Boolean), reason: "L'assistente del negozio chiede il permesso di Marta per rispondere." };
-        return { kind: "ok", data: { messaggi: this.messages(fresh), stato: { risponde: chat.state.responder === "human" ? "persona" : "assistente AI" } }, source: this.source("conversazione") };
-    }
-
-    private async handoff(message: string | undefined): Promise<ToolOutcome> {
-        const chat = this.conversation();
-        if (!chat.id) {
-            await chat.start(message ?? "Vorrei parlare con una persona del servizio clienti.");
-            await chat.readUntil();
-        }
-        const res = await chat.action("handoff");
-        if (res.status >= 400) return this.outcome("parla_con_persona", res, () => undefined);
-        const fresh = await chat.readUntil((c) => c.state.responder === "human" || c.state.handoff === "none", 6);
-        if (chat.state.responder !== "human") return { kind: "error", message: "Nessuna persona disponibile in questo momento." };
-        return { kind: "ok", data: { messaggi: this.messages(fresh), stato: { risponde: "persona" } }, source: this.source("conversazione") };
+    // The checkout summary Marta confirms: written here from the Company's preview, never by the engine.
+    private async describeCheckout(): Promise<{ summary: string } | { error: string }> {
+        const res = await this.withRefresh(() => this.session.send("GET", `${this.apiBase}/checkout`));
+        if (res.status !== 200) return { error: `Non riesco a preparare il riepilogo dell'acquisto (${res.status}).` };
+        const p = res.json as Cart & { shipping_address: string; payment_method: string };
+        if (!p.items?.length) return { error: "Il carrello è vuoto: aggiungi prima un articolo." };
+        const items = p.items.map((i) => `${i.name} (${i.size}) × ${i.quantity}, ${i.price.amount * i.quantity} ${i.price.currency}`).join("; ");
+        return { summary: `Acquistare: ${items}. Totale ${p.total.amount} ${p.total.currency}. Spedizione a: ${p.shipping_address}. Pagamento: ${p.payment_method}. ${this.irreversibleNote("orders:create")}`.trim() };
     }
 }

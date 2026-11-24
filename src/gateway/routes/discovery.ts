@@ -1,7 +1,6 @@
-// Discovery documents, the Session probe and the website's public pages.
+// Discovery documents and the Session probe.
 import type { FastifyInstance } from "fastify";
 import { buildPoppyJson, buildProtectedResourceMetadata } from "../documents.ts";
-import { HttpError } from "../app.ts";
 
 export function discoveryRoutes(app: FastifyInstance): void {
     const { config, brand } = app.gatewayDeps;
@@ -26,26 +25,5 @@ export function discoveryRoutes(app: FastifyInstance): void {
             scopes: token?.scopes ?? [],
             started_at: new Date(session.createdAt).toISOString(),
         };
-    });
-
-    const page = (title: string, body: string) =>
-        `<!doctype html><html lang="it"><meta charset="utf-8"><title>${title}</title><h1>${title}</h1>${body}</html>`;
-
-    // A page fetched without a browser may carry the Session header; it is verified (5.2, 5.3) and
-    // always signed out: an access token is not accepted on website pages.
-    async function pageSession(req: import("fastify").FastifyRequest): Promise<void> {
-        if (req.headers["poppy-session"] === undefined) return;
-        if (req.headers.authorization) throw new HttpError(400, { error: "invalid_session" });
-        await app.requireSession(req);
-    }
-
-    // Website pages for ordinary signed-out browsing (section 6).
-    app.get("/", async (req, reply) => {
-        await pageSession(req);
-        return reply.type("text/html; charset=utf-8").send(page(brand.name, `<p>${brand.description}</p>`));
-    });
-    app.get("/gift-card", async (req, reply) => {
-        await pageSession(req);
-        return reply.type("text/html; charset=utf-8").send(page("Gift card", "<p>Le gift card si usano alla cassa del sito o in negozio.</p>"));
     });
 }

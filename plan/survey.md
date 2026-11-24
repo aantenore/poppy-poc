@@ -10,8 +10,7 @@ Nessun sistema esistente: la Company è simulata e costruita da zero nel PoC. `s
 
 | Domain | Redirects to | Serves customers | Notes |
 | --- | --- | --- | --- |
-| aurora-outdoor.localhost | — | sì (finto) | Brand outdoor |
-| aurora-home.localhost | — | sì (finto) | Brand casa, stesso issuer |
+| aurora-outdoor.localhost | — | sì (finto) | Unico brand: outdoor |
 | login.aurora-group.localhost | — | login | Issuer condiviso |
 
 ## OAuth server or identity provider

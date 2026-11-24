@@ -32,55 +32,11 @@ export class CompanySession {
     async send(
         method: string,
         url: string,
-        opts: { json?: unknown; headers?: Record<string, string>; signedIn?: boolean; withoutSession?: boolean; timeoutMs?: number } = {},
+        opts: { json?: unknown; headers?: Record<string, string>; timeoutMs?: number } = {},
     ): Promise<AgentResponse> {
-        const token = opts.signedIn === false ? undefined : this.accessToken;
-        const headers: Record<string, string> = { ...(opts.headers ?? {}) };
-        if (!opts.withoutSession) {
-            headers["poppy-session"] = await this.sessionHeader(method, url, token);
-            headers["poppy-version"] = PROTOCOL_VERSION;
-        }
+        const token = this.accessToken;
+        const headers: Record<string, string> = { ...(opts.headers ?? {}), "poppy-session": await this.sessionHeader(method, url, token), "poppy-version": PROTOCOL_VERSION };
         if (token) headers.authorization = `Bearer ${token}`;
         return this.http.send(method, url, { headers, json: opts.json, timeoutMs: opts.timeoutMs });
-    }
-}
-
-// Minimal MCP client over Streamable HTTP (MCP 2025-06-18): each JSON-RPC message is one POST
-// carrying the Session header.
-export class McpClient {
-    private session: CompanySession;
-    private url: string;
-    private nextId = 1;
-    private protocolVersion: string | undefined;
-
-    constructor(session: CompanySession, url: string) {
-        this.session = session;
-        this.url = url;
-    }
-
-    private async rpc(method: string, params: unknown, notification = false): Promise<AgentResponse> {
-        const msg: Record<string, unknown> = { jsonrpc: "2.0", method, params };
-        if (!notification) msg.id = this.nextId++;
-        const headers: Record<string, string> = { accept: "application/json, text/event-stream" };
-        if (this.protocolVersion) headers["mcp-protocol-version"] = this.protocolVersion;
-        return this.session.send("POST", this.url, { json: msg, headers });
-    }
-
-    async initialize(): Promise<AgentResponse> {
-        const res = await this.rpc("initialize", {
-            protocolVersion: "2025-06-18",
-            capabilities: {},
-            clientInfo: { name: "poppy-personal-agent", version: "1.0.0" },
-        });
-        const v = (res.json as { result?: { protocolVersion?: string } })?.result?.protocolVersion;
-        this.protocolVersion = v ?? "2025-06-18";
-        if (res.status === 200) await this.rpc("notifications/initialized", {}, true);
-        return res;
-    }
-
-    async callTool(name: string, args: Record<string, unknown>): Promise<{ res: AgentResponse; result: unknown }> {
-        const res = await this.rpc("tools/call", { name, arguments: args });
-        const result = (res.json as { result?: { structuredContent?: unknown } })?.result?.structuredContent;
-        return { res, result };
     }
 }

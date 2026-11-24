@@ -12,7 +12,7 @@ export type ChatMessage =
 export type ToolSpec = { name: string; description: string; input: Record<string, unknown> };
 
 // What the engine may know about the brand: public, from poppy.json, never a credential.
-export type BrandProfile = { name: string; domain: string; excludedTasks: { task: string; alternative?: string }[] };
+export type BrandProfile = { name: string; domain: string };
 
 export type BrainInput = { system: string; profile: BrandProfile; tools: ToolSpec[]; messages: ChatMessage[] };
 export type Usage = { inputTokens: number; outputTokens: number; cacheReadTokens: number };

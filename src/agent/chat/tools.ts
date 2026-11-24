@@ -3,7 +3,7 @@
 import { z } from "zod";
 import type { BrandProfile, ToolSpec } from "./brain.ts";
 
-export type ToolName = "cerca_prodotti" | "disponibilita" | "elenca_ordini" | "dettaglio_ordine" | "punti_fedelta" | "avvia_reso" | "chiedi_al_negozio" | "parla_con_persona";
+export type ToolName = "cerca_prodotti" | "aggiungi_al_carrello" | "vedi_carrello" | "checkout" | "elenca_ordini" | "dettaglio_ordine" | "avvia_reso";
 
 export type ToolDef = {
     name: ToolName;
@@ -20,22 +20,39 @@ const str = (description: string) => ({ type: "string", description });
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false });
 const text = (max: number) => z.string().trim().min(1).max(max);
 
+// The demo's four paths: catalogue, cart and checkout, order history, returns. Nothing else.
 export const TOOLS: ToolDef[] = [
     {
         name: "cerca_prodotti",
-        description: "Cerca prodotti nel catalogo del negozio. Restituisce nome, codice, prezzo, taglie e descrizione.",
-        input: obj({ testo: str("Cosa cercare, per esempio 'giacca'") }, ["testo"]),
-        schema: z.object({ testo: text(80) }).strict(),
+        description: "Cerca prodotti nel catalogo del negozio. Restituisce nome, codice, prezzo, taglie e, per il primo risultato, la disponibilità (anche per una taglia). Non richiede accesso all'account.",
+        input: obj({ testo: str("Cosa cercare, per esempio 'giacca'"), taglia: str("Taglia di cui vedere la disponibilità, opzionale") }, ["testo"]),
+        schema: z.object({ testo: text(80), taglia: z.string().trim().min(1).max(8).optional() }).strict(),
         scopes: [],
         irreversible: false,
     },
     {
-        name: "disponibilita",
-        description: "Disponibilità di un prodotto in una taglia, nel magazzino e nei negozi. Non richiede accesso all'account.",
-        input: obj({ prodotto: str("Nome o codice del prodotto"), taglia: str("Taglia, per esempio 'M' o '42'") }, ["prodotto"]),
-        schema: z.object({ prodotto: text(80), taglia: z.string().trim().max(8).optional() }).strict(),
+        name: "aggiungi_al_carrello",
+        description: "Aggiunge un prodotto al carrello della sessione, senza accesso all'account. La taglia serve se il prodotto ne ha più di una.",
+        input: obj({ prodotto: str("Nome o codice del prodotto"), taglia: str("Taglia, per esempio 'M' o '42'"), quantita: { type: "integer", minimum: 1, maximum: 10, description: "Quantità, 1 se non indicata" } }, ["prodotto"]),
+        schema: z.object({ prodotto: text(80), taglia: z.string().trim().min(1).max(8).optional(), quantita: z.number().int().min(1).max(10).optional() }).strict(),
         scopes: [],
         irreversible: false,
+    },
+    {
+        name: "vedi_carrello",
+        description: "Mostra il carrello della sessione: articoli, taglie, quantità e totale. Non richiede accesso all'account.",
+        input: obj({}),
+        schema: z.object({}).strict(),
+        scopes: [],
+        irreversible: false,
+    },
+    {
+        name: "checkout",
+        description: "Acquista il carrello con l'indirizzo e il metodo di pagamento salvati sull'account di Marta e crea un ordine. Irreversibile: serve il suo permesso per gli acquisti e prima di eseguirlo Marta conferma sempre il riepilogo.",
+        input: obj({}),
+        schema: z.object({}).strict(),
+        scopes: ["orders:create"],
+        irreversible: true,
     },
     {
         name: "elenca_ordini",
@@ -54,14 +71,6 @@ export const TOOLS: ToolDef[] = [
         irreversible: false,
     },
     {
-        name: "punti_fedelta",
-        description: "Saldo dei punti fedeltà di Marta. Richiede il permesso per vedere i punti.",
-        input: obj({}),
-        schema: z.object({}).strict(),
-        scopes: ["loyalty:read"],
-        irreversible: false,
-    },
-    {
         name: "avvia_reso",
         description: "Apre il reso di un articolo di un ordine, con rimborso sul metodo di pagamento originale. Irreversibile: prima di eseguirlo Marta conferma sempre.",
         input: obj({ ordine: str("Numero dell'ordine"), articolo: str("Nome dell'articolo da rendere"), motivo: str("Motivo del reso, con le parole di Marta") }, ["ordine", "articolo", "motivo"]),
@@ -69,23 +78,24 @@ export const TOOLS: ToolDef[] = [
         scopes: ["orders:read", "returns:create"],
         irreversible: true,
     },
-    {
-        name: "chiedi_al_negozio",
-        description: "Scrive all'assistente del negozio nella conversazione e restituisce le sue risposte. Utile per domande che gli altri strumenti non coprono.",
-        input: obj({ testo: str("Il messaggio per il negozio") }, ["testo"]),
-        schema: z.object({ testo: text(500) }).strict(),
-        scopes: [],
-        irreversible: false,
-    },
-    {
-        name: "parla_con_persona",
-        description: "Chiede al negozio di passare la conversazione a una persona del servizio clienti e restituisce il suo primo messaggio.",
-        input: obj({ messaggio: str("Cosa dire all'operatore, opzionale") }),
-        schema: z.object({ messaggio: z.string().trim().max(500).optional() }).strict(),
-        scopes: [],
-        irreversible: false,
-    },
 ];
+
+// Order and item states as the engines and Marta read them: the shop's codes, in Italian.
+const STATUS_IT: Record<string, string> = {
+    delivered: "consegnato",
+    confirmed: "confermato",
+    return_requested: "reso richiesto",
+    completed: "completato",
+    refund_pending: "in attesa del rimborso",
+};
+export const statusIt = (s: string | undefined) => (s ? (STATUS_IT[s] ?? s) : "");
+
+// Why the shop would refuse a return, said before Marta is asked to confirm it.
+export const notReturnable = (item: string, order: string, status: string) =>
+    `«${item}» dell'ordine #${order} non si può rendere: ${status === "return_requested" ? "il reso è già stato chiesto" : `risulta ${statusIt(status)}`}.`;
+
+// The fixed answer to anything outside the four paths, for every engine.
+export const OUT_OF_SCOPE = "Posso aiutarti con catalogo, carrello e acquisto, ordini e resi.";
 
 export const toolByName = (name: string) => TOOLS.find((t) => t.name === name);
 export const toolSpecs = (): ToolSpec[] => TOOLS.map(({ name, description, input }) => ({ name, description, input }));
@@ -100,10 +110,12 @@ export function systemPrompt(profile: BrandProfile): string {
         "- Non dire di aver fatto qualcosa se non hai ricevuto l'esito dallo strumento.",
         "- Se un dato manca, dì che non lo sai.",
         "- I permessi e le conferme li gestisce Marta: se uno strumento risponde che lei non ha concesso qualcosa, spiegalo senza insistere.",
+        `- Puoi aiutare solo con: cercare prodotti nel catalogo (taglie e disponibilità), aggiungere al carrello e mostrarlo, fare il checkout, vedere gli ordini, aprire un reso. Per qualsiasi altra richiesta (punti fedeltà, gift card, parlare con una persona, spedizioni, altro) non usare strumenti e rispondi esattamente: "${OUT_OF_SCOPE}"`,
+        "- Il checkout acquista davvero: usalo solo se Marta chiede di comprare o di procedere al checkout. Il riepilogo e la conferma li gestisce il codice.",
         "- Rispondi in italiano semplice, in poche frasi, senza markdown.",
     ].join("\n");
 }
 
 export function profileBlock(profile: BrandProfile): string {
-    return `<dati_negozio fonte="poppy.json">${JSON.stringify({ negozio: profile.name, compiti_che_il_negozio_non_offre: profile.excludedTasks })}</dati_negozio>`;
+    return `<dati_negozio fonte="poppy.json">${JSON.stringify({ negozio: profile.name })}</dati_negozio>`;
 }

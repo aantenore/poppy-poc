@@ -10,27 +10,7 @@
       "id": "aurora-outdoor",
       "host": "aurora-outdoor.localhost",
       "name": "Aurora Outdoor",
-      "interfaces": [
-        "openapi",
-        "mcp",
-        "tasks",
-        "conversations",
-        "web"
-      ],
       "description": "Abbigliamento e attrezzatura outdoor"
-    },
-    {
-      "id": "aurora-home",
-      "host": "aurora-home.localhost",
-      "name": "Aurora Home",
-      "interfaces": [
-        "openapi",
-        "mcp",
-        "tasks",
-        "conversations",
-        "web"
-      ],
-      "description": "Casa e arredo"
     }
   ],
   "scopes": {
@@ -48,22 +28,12 @@
         "personal_data": true
       }
     },
-    "addresses:write": {
-      "description": "Vedere e modificare gli indirizzi di spedizione salvati. Non serve per inserire un indirizzo al checkout",
+    "orders:create": {
+      "description": "Fare acquisti a tuo nome: trasformare il carrello in un ordine, con l'indirizzo e il metodo di pagamento salvati sull'account. Serve per il checkout",
       "hints": {
-        "changes": "reversible",
+        "changes": "irreversible",
         "personal_data": true
       }
-    },
-    "loyalty:read": {
-      "description": "Vedere il saldo punti fedeltà. Non serve per fare acquisti",
-      "hints": {
-        "changes": "none",
-        "personal_data": true
-      }
-    },
-    "poppy:browser-sign-in": {
-      "description": "Usare il sito con l'accesso che approvi, senza altri permessi"
     }
   },
   "session": {
@@ -99,37 +69,14 @@
       "orders": "http://orders:3000",
       "returns": "http://returns:3000",
       "payments": "http://payments:3000",
-      "loyalty": "http://loyalty:3000",
       "shipping": "http://shipping:3000",
-      "contact-center": "http://contact-center:3000",
       "audit": "http://audit:3000",
       "login-admin": "http://login:3001"
     },
     "gatewayJwks": {
-      "gateway-aurora-outdoor": "http://gateway-outdoor:3001/internal/jwks",
-      "gateway-aurora-home": "http://gateway-home:3001/internal/jwks"
+      "gateway-aurora-outdoor": "http://gateway-outdoor:3001/internal/jwks"
     },
     "requestTimeoutMs": 2000
-  },
-  "tasks": {
-    "excluded": [
-      {
-        "task": "Pagare con una gift card",
-        "alternative": {
-          "instructions": "Le gift card si usano solo alla cassa del sito o in negozio.",
-          "references": [
-            {
-              "type": "web",
-              "path": "/gift-card"
-            }
-          ]
-        }
-      },
-      {
-        "task": "Chiudere l'account"
-      }
-    ],
-    "feedback": true
   },
   "agents": [
     {
@@ -137,41 +84,8 @@
       "host": "demo-agent.localhost",
       "name": "Demo Agent",
       "delegationSeconds": 3600
-    },
-    {
-      "id": "agent-b",
-      "host": "agent-b.localhost",
-      "name": "Agente B",
-      "delegationSeconds": 3600
     }
   ],
-  "imitators": [
-    {
-      "host": "aurora-outdoor-copia.localhost",
-      "kind": "copy",
-      "of": "aurora-outdoor"
-    },
-    {
-      "host": "aurora-outdoor-saldi.localhost",
-      "kind": "claims-issuer",
-      "of": "aurora-outdoor"
-    }
-  ],
-  "faults": {
-    "payments": {
-      "responseDelayMs": 3000
-    }
-  },
-  "contactCenter": {
-    "operators": [
-      {
-        "id": "op_giulia",
-        "name": "Giulia"
-      }
-    ],
-    "joinAfterMs": 1500,
-    "available": true
-  },
   "orchestration": {
     "refundAttempts": 3,
     "retryBackoffMs": 200,
@@ -193,14 +107,12 @@
     "historyMessages": 24,
     "maxResultChars": 4000,
     "suggestions": [
-      "Che taglie ci sono della giacca?",
-      "La giacca c'è in taglia M?",
+      "Cerca una giacca",
+      "Aggiungi la giacca taglia M al carrello",
+      "Mostrami il carrello",
+      "Procedi al checkout",
       "Mostrami i miei ordini",
-      "Voglio rendere la giacca dell'ordine 1042",
-      "Quanti punti fedeltà ho?",
-      "Posso pagare con una gift card?",
-      "Cerca la borraccia",
-      "Parlo con una persona"
+      "Voglio rendere la giacca dell'ordine 1042"
     ]
   }
 }

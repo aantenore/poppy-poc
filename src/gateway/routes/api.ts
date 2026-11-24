@@ -3,17 +3,7 @@
 // Session (5.3).
 import type { FastifyInstance } from "fastify";
 import { API_BASE, OPENAPI_PATH, scopeDescriptions } from "../documents.ts";
-import { contextFrom, type CallContext, type ServicesPort } from "../services.ts";
-
-export type Availability = { sku: string; size: string | null; locations: { id: string; name: string; type: string; quantity: number }[] };
-
-// Same data for the OpenAPI operation and the MCP tool.
-export async function availability(services: ServicesPort, sku: string, size: string | undefined, ctx: CallContext): Promise<Availability> {
-    // The product must exist in this brand's catalog (404 otherwise).
-    await services.call("catalog", "GET", `/products/${encodeURIComponent(sku)}`, ctx);
-    const qs = size ? `?size=${encodeURIComponent(size)}` : "";
-    return services.call<Availability>("inventory", "GET", `/availability/${encodeURIComponent(sku)}${qs}`, ctx);
-}
+import { contextFrom } from "../services.ts";
 
 export function apiRoutes(app: FastifyInstance): void {
     const { config, brand, services } = app.gatewayDeps;
@@ -39,10 +29,12 @@ export function apiRoutes(app: FastifyInstance): void {
         const poppy = await app.requireSession(req);
         const { sku } = req.params as { sku: string };
         const size = (req.query as { size?: string }).size;
-        return productAvailability(sku, size, contextFrom(brand.id, poppy));
+        const ctx = contextFrom(brand.id, poppy);
+        // The product must exist in this brand's catalog (404 otherwise).
+        await services.call("catalog", "GET", `/products/${encodeURIComponent(sku)}`, ctx);
+        const qs = size ? `?size=${encodeURIComponent(size)}` : "";
+        return services.call("inventory", "GET", `/availability/${encodeURIComponent(sku)}${qs}`, ctx);
     });
-
-    const productAvailability = (sku: string, size: string | undefined, ctx: CallContext) => availability(services, sku, size, ctx);
 
     function openApiDocument() {
         const { scopes } = scopeDescriptions(config);
@@ -85,6 +77,21 @@ export function apiRoutes(app: FastifyInstance): void {
                             price: { type: "object", properties: { amount: { type: "number" }, currency: { type: "string" } } },
                             sizes: { type: "array", items: { type: "string" } },
                             description: { type: "string" },
+                        },
+                    },
+                    Money: { type: "object", properties: { amount: { type: "number" }, currency: { type: "string" } }, required: ["amount", "currency"] },
+                    Cart: {
+                        type: "object",
+                        description: "Carrello della Session corrente (anche senza accesso)",
+                        properties: {
+                            items: {
+                                type: "array",
+                                items: {
+                                    type: "object",
+                                    properties: { sku: { type: "string" }, name: { type: "string" }, size: { type: "string" }, quantity: { type: "integer" }, price: { $ref: "#/components/schemas/Money" } },
+                                },
+                            },
+                            total: { $ref: "#/components/schemas/Money" },
                         },
                     },
                     Availability: {
@@ -130,7 +137,7 @@ export function apiRoutes(app: FastifyInstance): void {
                 "/orders/{id}/returns": {
                     post: {
                         operationId: "returnItem",
-                        summary: "Rendere un articolo: reso, rimborso, etichetta e punti in un'unica richiesta",
+                        summary: "Rendere un articolo: reso, rimborso, rientro in magazzino ed etichetta in un'unica richiesta",
                         security: [{ aurora: ["orders:read", "returns:create"] }],
                         parameters: [
                             sessionHeader,
@@ -145,22 +152,46 @@ export function apiRoutes(app: FastifyInstance): void {
                         responses: { "201": { description: "Reso completato" }, "202": { description: "Reso aperto, rimborso in attesa" }, "401": err, "403": err, "404": err, "409": err, "422": err },
                     },
                 },
-                "/returns": {
+                "/cart": {
                     get: {
-                        operationId: "listReturns",
-                        summary: "I miei resi",
-                        security: [{ aurora: ["orders:read"] }],
+                        operationId: "getCart",
+                        summary: "Il carrello della Session: articoli e totale, anche senza accesso",
+                        security: optionalAuth,
                         parameters: [sessionHeader, versionHeader],
-                        responses: { "200": { description: "Resi" }, "401": err, "403": err },
+                        responses: { "200": { description: "Carrello", content: { "application/json": { schema: { $ref: "#/components/schemas/Cart" } } } }, "400": err },
                     },
                 },
-                "/loyalty": {
-                    get: {
-                        operationId: "getLoyaltyPoints",
-                        summary: "Saldo punti fedeltà",
-                        security: [{ aurora: ["loyalty:read"] }],
+                "/cart/items": {
+                    post: {
+                        operationId: "addToCart",
+                        summary: "Aggiungere un prodotto al carrello della Session, anche senza accesso",
+                        security: optionalAuth,
                         parameters: [sessionHeader, versionHeader],
-                        responses: { "200": { description: "Punti" }, "401": err, "403": err },
+                        requestBody: {
+                            required: true,
+                            content: {
+                                "application/json": {
+                                    schema: { type: "object", required: ["sku"], properties: { sku: { type: "string" }, size: { type: "string", description: "Obbligatoria se il prodotto ha più taglie" }, quantity: { type: "integer", minimum: 1, maximum: 10, default: 1 } } },
+                                },
+                            },
+                        },
+                        responses: { "201": { description: "Carrello aggiornato", content: { "application/json": { schema: { $ref: "#/components/schemas/Cart" } } } }, "400": err, "404": err },
+                    },
+                },
+                "/checkout": {
+                    get: {
+                        operationId: "previewCheckout",
+                        summary: "Riepilogo dell'acquisto: carrello, totale, indirizzo e metodo di pagamento salvati sull'account",
+                        security: [{ aurora: ["orders:create"] }],
+                        parameters: [sessionHeader, versionHeader],
+                        responses: { "200": { description: "Riepilogo" }, "401": err, "403": err },
+                    },
+                    post: {
+                        operationId: "checkout",
+                        summary: "Acquistare il carrello con indirizzo e metodo di pagamento salvati: crea un ordine (pagamento simulato)",
+                        security: [{ aurora: ["orders:create"] }],
+                        parameters: [sessionHeader, versionHeader, { name: "Idempotency-Key", in: "header", required: true, schema: { type: "string" } }],
+                        responses: { "201": { description: "Ordine creato" }, "400": err, "401": err, "403": err, "409": err, "422": err },
                     },
                 },
                 "/session": {

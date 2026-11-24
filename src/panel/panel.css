@@ -34,18 +34,18 @@ button.icon:hover { background: var(--faint); }
 button.icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 select { border: 1px solid var(--line); border-radius: var(--r1); background: var(--surface); padding: 2px var(--s2); }
 .chip { display: inline-block; font-size: 12px; font-weight: 600; padding: 0 var(--s2); border-radius: 999px; background: var(--faint); color: var(--muted); white-space: nowrap; }
-.chip.ok { background: #F0FDF4; color: var(--ok); } .chip.ko, .chip.failed { background: #FEF2F2; color: var(--ko); } .chip.pause { background: #FFFBEB; color: var(--pause); } .chip.running { color: var(--focus); }
+.chip.ok { background: #F0FDF4; color: var(--ok); } .chip.ko { background: #FEF2F2; color: var(--ko); } .chip.pause { background: #FFFBEB; color: var(--pause); }
 .chip:empty { padding: 0; }
 
 /* ---- top bar ---- */
-.bar { position: fixed; inset: 0 0 auto 0; height: var(--bar); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--s3); padding: 0 var(--s3); background: var(--surface); border-bottom: 1px solid var(--line); z-index: 10; }
+.bar { position: fixed; inset: 0 0 auto 0; height: var(--bar); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: var(--s3); padding: 0 var(--s3); background: var(--surface); border-bottom: 1px solid var(--line); z-index: 10; }
 .brand { font-size: var(--f-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.brand .act { font-size: var(--f-sm); font-weight: 400; color: var(--muted); margin-left: var(--s2); }
 .transport { display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--r1); }
 .transport select { border: none; }
 #sq-play .i-play, #sq-play.paused .i-pause { display: none; } #sq-play.paused .i-play { display: block; }
 .tools { display: flex; align-items: center; justify-content: flex-end; gap: var(--s2); min-width: 0; }
-.status { display: inline-flex; align-items: center; gap: var(--s2); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The status is never cut: the brand on the left gives way first. */
+.status { display: inline-flex; flex: none; align-items: center; gap: var(--s2); color: var(--muted); white-space: nowrap; }
 .status[data-kind=answer] #status-text { color: #fff; background: var(--pause); padding: 1px var(--s2); border-radius: 999px; font-weight: 600; }
 .status[data-kind=paused] #status-text { color: var(--ink); font-weight: 600; }
 button.link { border: none; background: none; padding: 0; color: var(--focus); font-weight: 600; }
@@ -62,10 +62,6 @@ body.working .progress::after { content: ""; position: absolute; inset: 0 auto 0
 .settings label { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); margin-bottom: var(--s2); }
 .settings label.check { justify-content: flex-start; }
 .settings h2:not(:first-child) { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--line); }
-#scenarios { list-style: none; margin: 0; padding: 0; }
-#scenarios li { display: flex; align-items: center; gap: var(--s2); }
-#scenarios button { flex: 1; text-align: left; background: none; border: none; padding: var(--s1) var(--s2); }
-#scenarios button:hover:not(:disabled) { background: var(--faint); }
 .help ul { list-style: none; margin: 0 0 var(--s3); padding: 0; }
 .help li { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s1); }
 .help li b { color: var(--gc); }
@@ -216,10 +212,9 @@ td code { word-break: break-all; }
 .related .n { display: inline-block; min-width: 22px; color: #78716C; font-variant-numeric: tabular-nums; }
 .detail-foot { display: flex; justify-content: space-between; gap: var(--s2); padding: var(--s3) var(--s4); border-top: 1px solid var(--line); }
 
-/* ---- narrow screens: the act name gives way to the controls ---- */
+/* ---- narrow screens ---- */
 @media (max-width: 900px) {
-  .brand .act { display: none; }
-  .bar { gap: var(--s2); padding: 0 var(--s2); grid-template-columns: auto auto minmax(0, 1fr); }
+  .bar { gap: var(--s2); padding: 0 var(--s2); grid-template-columns: minmax(0, 1fr) auto max-content; }
   .explain, .facts { grid-template-columns: 1fr; }
 }
 

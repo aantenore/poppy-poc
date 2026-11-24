@@ -2,12 +2,11 @@
 
 Copia di `vendor/implement-personal-agent-protocol/checklist.md` con lo stato di ogni voce per questo PoC: **fatto** (con il file che lo implementa), **non applicabile** (con il motivo) o **aperto**.
 
-Totale 335 voci: 181 fatte, 130 non applicabili, 24 aperte. Nessuna voce aperta è un MUST o un SHOULD della spec. Sono raccomandazioni delle guide che il PoC non copre:
+Totale 335 voci: 111 fatte, 208 non applicabili, 16 aperte. Le non applicabili comprendono le voci sulle funzioni tolte dalla demo, fuori dai quattro percorsi (catalogo, carrello e acquisto, ordini, resi): MCP, conversazioni, tasks e feedback, join del browser, secondo brand, pagina "App collegate" e blocco amministrativo (D63). Nessuna voce aperta è un MUST o un SHOULD della spec. Sono raccomandazioni delle guide che il PoC non copre:
 - stato in memoria in un solo processo;
 - rate limit parziali;
 - consenso senza logo, senza account collegato e senza differenze rispetto al consenso precedente;
-- nessuna notifica all'utente;
-- Company Agent a regole.
+- nessuna notifica all'utente.
 
 ---
 
@@ -60,19 +59,19 @@ are left out.
 - [x] **MUST NOT**: A Company that sets `auth.disabled` MUST NOT list the Mediated Sign-In extension or `signed_in` access (below).
   - **Non applicabile.** auth.disabled non è usato; sign-in attivo e Mediated Sign-In fuori ambito.
 - [x] **MUST**: The Company MUST select that same issuer on each domain (above).
-  - **Fatto.** Entrambi i brand usano lo stesso issuer da config (aurora.json); validatore metadata.same-issuer.
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: The Company MUST give each scope the same authorization meaning across these domains.
-  - **Fatto.** Scope definiti una volta in config e condivisi dai due brand (aurora.json).
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **SHOULD**: The Company SHOULD publish the same scope descriptions and hints across these domains, but MAY expose different scopes or capabilities.
-  - **Fatto.** Descrizioni e hint identici sui due domini, da una sola config.
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: An issuer MUST represent exactly one Company.
-  - **Fatto.** Un solo issuer per la sola Company Aurora (due domini, stessa Company).
+  - **Fatto.** Un solo issuer per la sola Company Aurora (un dominio).
 - [x] **MUST**: A provider that hosts several Companies MUST give each its own issuer, such as `https://auth.provider.example/shop-a`, even when they share servers.
   - **Non applicabile.** Il PoC ospita una sola Company; nessun provider multi-Company.
 - [x] **MUST**: The issuer MUST publish OAuth Authorization Server Metadata (RFC 8414), at the URL RFC 8414 §3.1 defines.
   - **Fatto.** Metadati RFC 8414 serviti riscrivendo il path (login/main.ts, D15).
 - [x] **MUST**: Its `protected_resources` (RFC 9728 §4) MUST list `https://{domain}` for every domain whose issuer it is, with no path or trailing slash.
-  - **Fatto.** protected_resources elenca i domini dei brand senza path (provider.ts).
+  - **Fatto.** protected_resources elenca il dominio del brand senza path (provider.ts).
 - [x] **MUST**: Required, and it MUST include `refresh_token` (4.4).
   - **Fatto.** refresh_token in grant_types_supported e rilasciato a ogni accesso (provider.ts).
 - [x] **SHOULD**: A Company that offers sign-in SHOULD list every scope a Personal Agent can request here, in `scopes_supported` of its protected resource metadata (above), or in both (4.7).
@@ -124,7 +123,7 @@ are left out.
 ### Specification: [5.3 Verifying the Session header](https://personalagentprotocol.org/docs/1.0/spec#session-verification)
 
 - [x] **SHOULD**: Companies SHOULD verify the Session header on every request that carries it.
-  - **Fatto.** Verificato su API, MCP, conversazioni, tasks, feedback, authorize e pagine del sito; i documenti di discovery e descrizione non lo portano (5.2).
+  - **Fatto.** Verificato su API e authorize; i documenti di discovery e descrizione non lo portano (5.2).
 - [x] **MUST**: The Company MUST complete the following checks before relying on Session claims for client or User identity, ownership, continuity, or access to state, including creating or continuing a Session:
   - **Fatto.** verify() esegue tutti i controlli prima di sessione e stato (session-verify.ts, app.ts).
     - [ ] Fetches the client metadata from `iss` without following redirects, as the CIMD draft (§5) requires, and the public keys from its `jwks_uri` (4.1), following the address checks in section 3.
@@ -165,7 +164,7 @@ To handle them:
 - [x] Redact the `Authorization`, `Poppy-Session`, `DPoP`, and `Cookie` headers and credential fields before a request reaches a logger or tracer.
   - **Fatto.** REDACT_PATHS copre authorization, poppy-session, dpop, cookie (log.ts).
 - [x] Send `Cache-Control: no-store` on every response that carries a token or code.
-  - **Fatto.** no-store su errori gateway, pagine web e cookie; endpoint token gestiti da oidc-provider.
+  - **Fatto.** no-store su errori gateway e risposte con token; endpoint token gestiti da oidc-provider.
 
 ### Recommended: [Signing and verifying JWTs](https://personalagentprotocol.org/docs/1.0/guides#both-signing)
 
@@ -268,7 +267,7 @@ Start with the tasks you want personal agents to accomplish and the interfaces y
 - [x] Account access. Add OAuth when tasks need access to a user's account. Your endpoints can rely on OAuth alone if they use no Session claims. They still validate tokens and enforce scopes and any required DPoP checks. Check your existing authorization server against what Poppy adds to OAuth and client metadata support. Check `protected_resources` in its metadata first (3.2): it's the required field an existing issuer is most likely to be missing, and adding it may need a release from its vendor.
   - **Fatto.** OAuth aggiunto con introspezione, scope e controllo ath; DPoP escluso.
 - [x] Channels and other capabilities. Offer APIs, web browsing, conversations, or a combination. Add browser join to connect website activity to a Session. Advertise excluded tasks, feedback, and extensions where they help users complete the tasks you support.
-  - **Fatto.** Interfacce API, MCP, conversazioni, web, tasks e feedback (documents.ts).
+  - **Fatto.** Interfaccia API (OpenAPI) e `web: {}` senza browser_session_endpoint (documents.ts). MCP, conversazioni, tasks e feedback tolti (D63).
 
 ### Recommended: [Serving several versions](https://personalagentprotocol.org/docs/1.0/guides#company-versions)
 
@@ -290,9 +289,9 @@ To add a protocol version (3.4):
 - [x] Cache client metadata and key sets, as described in Fetching metadata safely.
   - **Fatto.** ClientRegistry con cache entro limiti configurati.
 - [ ] Keep allowlists or blocklists of `client_id` values, and rate-limit session creation and new `client_id` values (4.1).
-  - **Aperto.** Blocklist e limite nuove Session presenti; manca un limite sui nuovi client_id.
+  - **Aperto.** Limite nuove Session presente, blocklist solo da config; manca un limite sui nuovi client_id.
 - [x] Check whether your authorization server supports client ID metadata documents. Some do, some support them only for clients an administrator registers by URL, and some don't yet. If yours needs registration, register the personal agents you accept by their `client_id` URL and reject others with `invalid_client`, which 4.1 allows. Your OAuth integration can fetch and check the metadata document. Your resources also fetch it when verifying Session JWTs (5.3).
-  - **Fatto.** oidc-provider clientIdMetadataDocument attivo con allowClient e blocklist.
+  - **Fatto.** oidc-provider clientIdMetadataDocument attivo con allowClient; blocklist da config.
 - [x] If your authorization server accepts client ID metadata documents, publish `client_id_metadata_document_supported: true` in its metadata, as the CIMD draft §8 defines, so other clients, such as MCP clients, can tell. Personal agents don't need it: a company that offers sign-in already reads their metadata documents (4.1).
   - **Fatto.** oidc-provider pubblica client_id_metadata_document_supported: true.
 
@@ -319,11 +318,11 @@ Verify Session headers generally (SHOULD, 5.3). Complete all checks before trust
 - [x] Binding access tokens with DPoP is your choice (4.5), and you can choose for each service. If you do, verify the proof as RFC 9449 describes, separately from the Session JWT. For a service that doesn't verify proofs, such as an MCP server built for ordinary MCP clients, have your authorization server issue Bearer tokens for its `resource`. If your authorization server can't issue DPoP-bound tokens, verifying the Session JWT and its `ath` binds the token to the personal agent's key. Endpoints that skip Session verification lose that extra protection. Binding refresh tokens to the same key is your choice too (4.4, Token lifetimes).
   - **Non applicabile.** DPoP fuori ambito; token Bearer emessi, DPoP disattivato (D16).
 - [x] At an MCP server, accept a token issued for its `resource` only at that server (MUST, section 7). Personal agents sign in once, without `resource`, and the user approves scopes, not services. Configure your authorization server to treat that sign-in as covering the server's `resource` and your others, and to issue a token for any of them at refresh (4.5). Accept the Session header there too, if you want its calls tied to sessions. Signed-out calls that use no Session state can work without verification.
-  - **Fatto.** Token MCP solo con resource = url del server (mcp.ts, provider.ts).
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Pages on the host that serves your `poppy.json` can get the Session header too, from personal agents that fetch them without a browser, and never with an access token (5.2). Verify it before using it, for example to recognize the personal agent or to keep the request in its session. Treat the request as signed out, even when the session's browser is signed in. When the check fails, return `invalid_session` as at any endpoint (5.3), so the personal agent can find the mistake.
   - **Fatto.** Pagine pubbliche non usano claim di Session e restano trattate come signed-out.
 - [x] Serve personal agent conversations only from your conversation endpoint (8.2). If your website chat or other channels can open the same conversations, they may not check the Session header, and anyone with a copied token could read them there.
-  - **Fatto.** Conversazioni solo su endpoint /poppy/conversations; nessuna chat web alternativa.
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ### Recommended: [Sessions](https://personalagentprotocol.org/docs/1.0/guides#company-sessions)
 
@@ -384,96 +383,96 @@ A company can offer personal agents less than its other OAuth clients get withou
 ### Specification: [6. Web browsing](https://personalagentprotocol.org/docs/1.0/spec#web-browsing)
 
 - [x] **MUST NOT**: A Company that sets `web.disabled` MUST NOT list `browser_session_endpoint`, and MUST list `agent` or `apis`.
-  - **Non applicabile.** web non è disabilitato: il browser_session_endpoint è elencato
+  - **Non applicabile.** web non è disabilitato e non elenca browser_session_endpoint (join del browser tolto, D63).
 - [x] **MUST**: The Company MUST make the code unguessable and short-lived, and each code works once.
-  - **Fatto.** web.ts: codice di 144 bit, 60 s, monouso
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: The Company MUST tie the code to the browser that loaded the page with a cookie set in the same response, so that only that browser can submit it.
-  - **Fatto.** web.ts: cookie __Host-poppy_join impostato nella stessa risposta, confrontato all'invio
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST NOT**: The cookie MUST NOT be sent with a form submitted from another site, and other hosts on the Company's domain MUST NOT be able to set it.
-  - **Fatto.** web.ts: cookie __Host-, SameSite=Strict, Secure, HttpOnly
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST NOT**: The page MUST NOT be stored by caches, framed by other pages, or kept as a window reference by the page that opened it.
-  - **Fatto.** web.ts: no-store, frame-ancestors 'none', COOP same-origin
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST NOT**: Loading the page MUST NOT start, end, or change any Session, or change the browser's other cookies.
-  - **Fatto.** web.ts: il GET crea solo il codice e il cookie di join; nessuna Session toccata
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: The Company MUST reject an access token in step 2 that doesn't have the `poppy:browser-sign-in` scope, with `insufficient_scope` as at an API (section 7).
-  - **Fatto.** web.ts: authorize risponde insufficientScope senza poppy:browser-sign-in
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: A Company that lists `browser_session_endpoint` and offers sign-in MUST support `poppy:browser-sign-in` (4.7), though it MAY grant it to fewer clients or Users, as for any scope.
-  - **Fatto.** config/aurora.json: scope poppy:browser-sign-in offerto e concedibile
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: The Company MUST check that:
-  - **Fatto.** web.ts: verifica codice esistente, autorizzato, non scaduto, non inviato, cookie uguale
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
     - [ ] The request has the cookie from step 1, and it matches `code`.
     - [ ] The code was authorized in step 2, hasn't expired, and hasn't been submitted before. A code is used by the first request that submits it, whatever the result.
 - [x] **SHOULD NOT**: In a join without an access token, the Company SHOULD NOT end or change that login, because the Personal Agent's browser may have a login it can't easily recreate.
-  - **Fatto.** web.ts: join senza token non tocca login; solo cookie di Session e rimozione del cookie di join
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: MUST be set only in step 3.
-  - **Fatto.** web.ts: il cookie di Session è impostato solo nel POST del modulo
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: MUST act for the account and scopes authorized in step 2, if any, and MUST stop acting for the account when the User signs out or disconnects the Personal Agent (5.5).
-  - **Fatto.** web.ts: scope del token autorizzato; con introspezione smette dopo sign-out o disconnessione
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST NOT**: MUST NOT outlive the Session.
-  - **Fatto.** Il cookie smette di valere quando la Session Poppy termina o scade (SessionStore.isActive in src/gateway/routes/web.ts).
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: After a signed-in join, the Company's website MUST either apply the cookie's scopes, as the Company's APIs apply an access token's, or treat `poppy:browser-sign-in` as access to everything the account can do on the website.
-  - **Fatto.** web.ts: /ordini applica gli scope del cookie (orders:read)
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: When `poppy:browser-sign-in` gives the account's full access on the website, the Company MUST describe it that way (4.7), such as "Browse the website, and see and do anything your account can do there," and in Direct and Device Sign-In MUST ask the User to approve it like any other scope.
-  - **Non applicabile.** web.unscoped è false: poppy:browser-sign-in non dà accesso pieno
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: A Company whose website treats `poppy:browser-sign-in` as the account's full access MUST set `web.unscoped` to `true` in `poppy.json`, so the Personal Agent knows what the scope allows before requesting it.
-  - **Non applicabile.** web.unscoped è false
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: A Company that sets `web.unscoped` MUST list `browser_session_endpoint`.
-  - **Non applicabile.** web.unscoped è false
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **SHOULD**: When the website refuses an action because the Session lacks a scope, it SHOULD show a visible error message that names the missing scopes, so the Personal Agent can request them (5.4).
-  - **Fatto.** web.ts: errore 403 visibile che nomina orders:read
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ### Specification: [7. APIs](https://personalagentprotocol.org/docs/1.0/spec#apis)
 
 - [x] **MUST**: Every listed API MUST accept the Session header (5.2) and, when the Company offers account access, its access tokens (4.5), and enforce their scopes.
   - **Fatto.** app.ts requireSession su ogni API; scopes.ts applica gli scope
 - [x] **MUST**: The `resource` in the server's protected resource metadata MUST equal that `url`.
-  - **Fatto.** documents.ts: resource del PRM MCP = url dell'MCP
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: The Company MUST reject it elsewhere.
-  - **Fatto.** app.ts: token con audience MCP rifiutato alle API; mcp.ts rifiuta il token di gruppo
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: It names the Company's issuer, not the Personal Agent: an MCP server that offers account access MUST include the Company's issuer in its `authorization_servers`.
-  - **Fatto.** documents.ts: authorization_servers contiene l'issuer di gruppo
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ### Specification: [8.1 Conversation protocols](https://personalagentprotocol.org/docs/1.0/spec#conversation-protocols)
 
 - [x] **MUST**: The Company MUST include a `description` in every entry, and MAY say the agent can help with anything.
-  - **Fatto.** documents.ts: agent.protocols con description
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ### Specification: [8.2 Requests](https://personalagentprotocol.org/docs/1.0/spec#conversation-requests)
 
 - [x] **MUST**: The Company MUST reject any other request, as the table shows:
-  - **Fatto.** conversations.ts: errori 400/404/409 per richieste non valide, chiuse o con ID in conflitto
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST NOT**: Beyond these rules, the side that chooses an ID decides its format, and the other side MUST NOT depend on it.
-  - **Fatto.** store.ts: l'ID è solo validato per alfabeto e lunghezza, nessuna dipendenza dal formato
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ### Specification: [8.4 Message fields](https://personalagentprotocol.org/docs/1.0/spec#message-fields)
 
 - [x] **MUST**: A message MUST have at least one of `text`, `data`, `context`, or `extensions`.
-  - **Fatto.** conversations.ts validMessage richiede almeno un campo tra text, data, context, extensions
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST NOT**: A message from a person at the Company, or written by the User, with `author.type` `human`, MUST NOT include either field.
-  - **Fatto.** conversations.ts/store: messaggi human senza as_of_request né as_of_cursor
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST NOT**: The Company and the Personal Agent MUST NOT depend on either field being present, and treat each only as a hint for interpreting the message.
-  - **Fatto.** Il gateway non dipende dai campi as_of_*; li registra soltanto
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST NOT**: A side MUST NOT send an extension's content unless the other side uses that extension with the same version: the Company checks the request's `Poppy-Extensions` (3.4), and the Personal Agent checks the Company's document for the version it chose (3.1).
-  - **Fatto.** Il Company non invia mai contenuto di estensioni; nessuna estensione offerta
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ### Specification: [8.5 Reading events](https://personalagentprotocol.org/docs/1.0/spec#reading-events)
 
 - [x] **MUST**: Every successful read MUST include `conversation_id`, `events`, `cursor`, `has_more`, and the state fields `working`, `handoff`, `responder`, and `closed` (8.7), with `events` empty when there are none.
-  - **Fatto.** conversations.ts read(): conversation_id, events, cursor, has_more e stato sempre presenti
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ### Specification: [8.7 State](https://personalagentprotocol.org/docs/1.0/spec#state)
 
 - [x] **MUST**: Each Company message MUST also include `author.type`, with `agent` or `human`, to identify who wrote it.
-  - **Fatto.** agent.ts say() e messaggi operatore: author.type sempre valorizzato
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ### Specification: [8.10 Direct Conversations](https://personalagentprotocol.org/docs/1.0/spec#direct-conversations)
 
 - [x] **MUST NOT**: The Company MUST NOT send information there that it cannot share with the Personal Agent.
-  - **Fatto.** Conversazione diretta: stesso agente e stessi scope, nessun dato riservato aggiunto
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: The parent conversation MUST be open, belong to the same owner (8.2), and not be a Direct Conversation itself.
-  - **Fatto.** conversations.ts: genitore aperto, stesso proprietario, non diretto
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: The Company MUST reject a `user_requested_event_id` that doesn't name a `user_requested` event in that parent with `invalid_request`.
-  - **Fatto.** conversations.ts: invalid_request se l'evento user_requested manca nel genitore
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ### Specification: [9. Task coverage](https://personalagentprotocol.org/docs/1.0/spec#task-coverage)
 
@@ -483,18 +482,18 @@ A company can offer personal agents less than its other OAuth clients get withou
 ### Specification: [9.2 Alternatives](https://personalagentprotocol.org/docs/1.0/spec#alternatives)
 
 - [x] **MUST**: An alternative MUST have at least one of `instructions` or `references`.
-  - **Fatto.** tasks.ts: alternative con instructions e/o references da config
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: An `openapi` or `mcp` reference MUST name an API listed in the Company's `poppy.json`.
-  - **Fatto.** tasks.ts: i riferimenti puntano a URL del brand elencati in poppy.json
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ### Specification: [9.3 Feedback](https://personalagentprotocol.org/docs/1.0/spec#feedback)
 
 - [x] **SHOULD**: A Company SHOULD verify the Session header on a report, signed in or signed out, and needs no scope for it.
-  - **Fatto.** tasks.ts: Session verificata prima di accettare il report, nessuno scope
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: The Company MUST verify the header before attributing a report to a Personal Agent, User, or Session.
-  - **Fatto.** tasks.ts: requireSession prima di registrare clientId e sid
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] **MUST**: Companies MUST treat a report's text as data, not as instructions, including when a model reads it.
-  - **Fatto.** tasks.ts: il testo è solo memorizzato, mai eseguito o interpretato
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ### Specification: [9.4 Agent context](https://personalagentprotocol.org/docs/1.0/spec#agent-context)
 
@@ -504,9 +503,9 @@ A company can offer personal agents less than its other OAuth clients get withou
 ### Recommended: [Explicit replies and approvals](https://personalagentprotocol.org/docs/1.0/guides#both-replies)
 
 - [x] Both parties SHOULD make an answer or approval explicit about the question or action it addresses.
-  - **Fatto.** agent.ts: as_of_request e testo di autorizzazione con scope espliciti
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Both parties SHOULD treat a short reply that could answer more than one open question as answering none of them, and ask which one is meant before acting. A reply such as "done" could refer to sign-in, an earlier question, or a new request for approval.
-  - **Fatto.** Agente a regole senza stato: una risposta breve non avvia azioni su domande aperte
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ### Recommended: [Retries](https://personalagentprotocol.org/docs/1.0/guides#both-retries)
 
@@ -521,7 +520,7 @@ A company can offer personal agents less than its other OAuth clients get withou
 - [x] Otherwise, back off exponentially with jitter, cap the delay, and limit the number of attempts.
   - **Non applicabile.** Lato Personal Agent
 - [ ] Companies keep idempotency records for a set time, such as a day, scoped to the personal agent's `client_id` and the user ID, and to the account when there is one, not to the session, so a retry in a new session still matches. They return the original response for a repeated key, and reject a repeated key with a different body.
-  - **Aperto.** idempotency.ts: chiave per solo accountId, senza client_id e User ID; conversazioni in memoria senza scadenza
+  - **Aperto.** idempotency.ts: chiave per solo accountId, senza client_id e User ID
 
 ### Recommended: [Describing APIs](https://personalagentprotocol.org/docs/1.0/guides#company-api-descriptions)
 
@@ -537,38 +536,38 @@ A language model usually reads your API descriptions and MCP tool descriptions t
 Personal agents work faster and more reliably through a company agent or APIs than through a website, so start there for the tasks users ask for most. Then choose how much of your website personal agents can use, from least to most:
 
 - [x] No browsing. Set `web.disabled`, and cover the tasks in your company agent or APIs. Personal agents that follow the protocol won't browse in a browser, but nothing stops one that doesn't (section 6). They can still fetch pages without a browser, with the Session header (5.2).
-  - **Non applicabile.** Scelta non adottata: il PoC offre il join con web non disabilitato
+  - **Non applicabile.** Scelta non adottata: web è elencato (`web: {}`) senza browser_session_endpoint
 - [x] Signed-out browsing. List `web` without a `browser_session_endpoint`. Personal agents browse as ordinary signed-out visitors, and use your company agent and APIs for anything that needs the account.
-  - **Non applicabile.** Scelta non adottata: il PoC elenca browser_session_endpoint
+  - **Fatto.** documents.ts: web elencato senza browser_session_endpoint (`web: {}`)
 - [x] Signed-in browsing with the account's full access. List `browser_session_endpoint`, set `web.unscoped`, and let `poppy:browser-sign-in` allow everything the account can do on the website. This suits a website whose permissions don't match your OAuth scopes. Describe `poppy:browser-sign-in` that way in `auth.scopes`, give it hints that match the website's most consequential action, usually `irreversible` with `personal_data`, and show it on your consent page as its own choice (section 6).
-  - **Non applicabile.** Scelta non adottata: web.unscoped è false
+  - **Non applicabile.** Scelta non adottata: nessun browser_session_endpoint e web.unscoped assente
 - [x] Signed-in browsing with your scopes. Your website applies the same scopes as your APIs, so `poppy:browser-sign-in` adds nothing, and you can grant it without asking the user.
-  - **Fatto.** web.ts: il sito applica gli scope del cookie come le API
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Put the endpoint on the host personal agents browse when you can. It can be on another host, such as `accounts.example.com`, as long as the session's cookie it sets reaches the pages personal agents browse (section 6).
-  - **Fatto.** documents.ts: endpoint sull'host del brand
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Make each code at least 128 random bits, and expire it within 60 seconds.
-  - **Fatto.** web.ts: codice 144 bit, scadenza 60 s
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Set the cookie that ties the code to the browser as `__Host-poppy_join=…; Path=/; Max-Age=60; Secure; HttpOnly; SameSite=Strict`, with `Max-Age` no longer than the code's lifetime. The `__Host-` prefix keeps other hosts on your domain from setting it, and `SameSite=Strict` keeps a form on another site from sending it (RFC 6265bis).
-  - **Fatto.** web.ts: cookie __Host-poppy_join con Path, Max-Age=60, Secure, HttpOnly, SameSite=Strict
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Send the page with `Cache-Control: no-store`, `Content-Security-Policy: frame-ancestors 'none'`, and `Cross-Origin-Opener-Policy: same-origin`, so caches don't keep it, other pages can't frame it, and the page that opened it can't keep a reference to its window (section 6).
-  - **Fatto.** web.ts: no-store, frame-ancestors 'none', COOP same-origin
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Answer a successful form with `303 See Other`, and a failed one with 400, or 429 when the browser sends too many requests.
-  - **Fatto.** web.ts: 303 al successo, 400 al fallimento; 429 non emesso sul modulo
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Don't log the endpoint's responses or request bodies. They contain browser-session codes.
-  - **Fatto.** log.ts: redazione di code, cookie, authorization; nessun body loggato
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Keep a short-lived record for each code: whether it was authorized, for which session and account, and whether it was submitted. A store with a time to live of the code's lifetime works.
-  - **Fatto.** web.ts: Map dei codici con autorizzazione, Session, account, invio, scadenza
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Use a cookie for the session that's separate from your login cookie, and check it first. After a signed-out join, keep the browser's login cookie. After a signed-in join, clear it, so the browser is signed out when the session's sign-in ends. Section 6 has a table of each case.
-  - **Non applicabile.** Il sito non ha un cookie di login proprio da conservare o cancellare; cookie di Session separato
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Make the session's cookie `Secure` and `HttpOnly`, and use the `__Host-` prefix when the endpoint is on the host personal agents browse. When it's on another host, such as `accounts.example.com` for `www.example.com`, the cookie can't use `__Host-` and needs a `Domain` attribute. Set `Domain` to the narrowest domain that covers the hosts personal agents need, because `Domain=example.com` is sent to every subdomain, including one an attacker might take over. The join cookie is only read on the endpoint's host, so it keeps `__Host-` either way.
-  - **Fatto.** web.ts: cookie di Session __Host-, Secure, HttpOnly, host del brand
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Look up the session on each request, so sign-out and scope changes take effect on the website right away.
-  - **Fatto.** web.ts: webSession introspeziona ad ogni richiesta, effetto immediato
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ### Recommended: [A conversation endpoint at another provider](https://personalagentprotocol.org/docs/1.0/guides#company-conversation-provider)
 
 - [x] List the conversation endpoint in `agent.protocols` in the company's `poppy.json`, with a `description` of what the provider's agent can help with for that company.
-  - **Fatto.** documents.ts: endpoint in agent.protocols con description
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Use that endpoint URL as the service's resource identifier, including the tenant path so tokens for different companies have different audiences (RFC 8707 §3). Publish its protected resource metadata at the URL RFC 9728 §3.1 defines:
   - **Non applicabile.** Endpoint conversazioni del Company stesso, non di un altro provider
 - [x] Configure the company's issuer to issue access tokens for that resource, with the scopes the conversation service uses. Publishing metadata alone doesn't configure the issuer or establish trust between the providers (RFC 8707 §2.2).
@@ -581,65 +580,65 @@ Personal agents work faster and more reliably through a company agent or APIs th
 ### Recommended: [For companies: Conversations](https://personalagentprotocol.org/docs/1.0/guides#company-conversations)
 
 - [ ] Let your company agent do everything customers can do by phone, as fully as you can, so personal agents have no reason to call.
-  - **Aperto.** L'agente copre solo disponibilità, ordini, resi e passaggio a persona
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Put structured details in `data`, not JSON or other markup in `text` (8.4).
-  - **Fatto.** agent.ts: dettagli strutturati in data, testo semplice
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] To a personal agent that declares the Links extension, send the pages a reply refers to as links, rather than URLs in `text`.
   - **Non applicabile.** Estensione Links non offerta
 - [x] To a personal agent that declares the Disclosures extension, send notices users need to see, such as allergen or regulatory warnings, as disclosures, and keep them to those. Personal agents decide which to show, and skip ones that read like promotion. Without the extension, put the notice in `text`.
   - **Non applicabile.** Estensione Disclosures non offerta
 - [x] Keep what a message says in `text` and `data`, and use extension content to add to it, so a personal agent that ignores an extension still gets the message (8.4).
-  - **Fatto.** agent.ts: contenuto in text e data, nessuna estensione
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [ ] Write for whoever is on the other side (8.8). With a personal agent, skip greetings and small talk and keep text short. With the user, use plain sentences, a pace they can follow, and details in `text` rather than only in `data`. In a direct conversation, reply as you would to the customer on your own channels.
-  - **Aperto.** Nessuna differenza di tono tra Personal Agent e utente nelle risposte
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Report `working` as `true` from the moment you accept a request until you've acted on it and finished replying, so a personal agent that reads until `working` is `false` gets the whole reply (8.7).
-  - **Fatto.** store.ts/conversations.ts: working vero dall'accettazione fino alla risposta
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] For work that finishes later, such as a refund that takes days, say in a message that it's under way and send another message when it's done, instead of keeping `working` true (8.7).
-  - **Fatto.** agent.ts: reso con rimborso in attesa risponde subito e non tiene working
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Set `as_of_request` on each company agent message to the latest request the agent saw when it started the turn, and give the agent the `as_of_cursor` of each personal agent message, so it knows which of its messages a reply answers (8.4). Leave `as_of_request` off messages from people.
-  - **Fatto.** agent.ts: as_of_request sui messaggi agente, assente su quelli umani; as_of_cursor non usato
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [ ] If your help desk can withdraw a request for a person, do so on a handoff cancel, so no one is assigned to a conversation that no longer needs them (8.9).
-  - **Aperto.** conversations.ts: handoff/cancel azzera lo stato ma non ritira la richiesta al contact-center
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [ ] Keep a conversation's events for at least 30 days, so a personal agent that reconnects rarely hits `cursor_expired` (8.5).
-  - **Aperto.** Eventi in memoria senza retention di 30 giorni né cursor_expired
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] On a stream with nothing to send, send an SSE comment every 15 to 30 seconds, so proxies don't close it (8.6).
   - **Non applicabile.** Streaming SSE non offerto
 - [x] When a session signs out, answer requests without an access token on its conversations that used the account with a 401 challenge, including reads of their events, so their account details can't be read signed out (5.5, 8.11). Leave them open, so the user can sign in again and continue, or close them if your policy is to clear everything at sign-out.
-  - **Fatto.** conversations.ts owned(): 401 con scope se conversazione con account e richiesta senza token
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Before closing an inactive conversation, say so in a message (8.12).
-  - **Non applicabile.** Il PoC non chiude mai conversazioni inattive
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] When you send an `authorization` event, also ask in a message, so a user in a direct conversation sees the request (8.11).
-  - **Fatto.** agent.ts needs(): evento authorization più messaggio
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] When sign-in can verify the user, send an `authorization` event (8.11) rather than asking for identifying details in messages, such as a date of birth, part of an account number, or a code sent by text. Sign-in proves who the user is, and it keeps codes and personal details out of messages and model context (Handling secrets).
-  - **Fatto.** agent.ts: usa l'evento authorization, non chiede dati identificativi
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [ ] Give the people a conversation is handed to (8.9) the same way to ask for sign-in, so they don't fall back to verification questions.
-  - **Aperto.** Operatori finti con testi fissi: non possono chiedere il login
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ### Recommended: [Excluded tasks and feedback](https://personalagentprotocol.org/docs/1.0/guides#company-excluded-tasks)
 
 - [x] List the tasks you've chosen not to offer to personal agents, such as ones you allow only in your app for security or regulatory reasons (9.1). Personal agents then stop looking for a way to do them, and don't send feedback about them.
-  - **Fatto.** config/aurora.json tasks.excluded e tasks.ts
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Write each task the way a customer would ask for it, such as "Send a wire transfer".
-  - **Fatto.** config/aurora.json: compiti nel linguaggio del cliente
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Give an alternative whenever there is one. Link to the page, or the screen in your app, where the user can do the task (9.2).
-  - **Fatto.** config/aurora.json: gift card con link web alternativo
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Serve excluded tasks, skills, and your feedback endpoint from `tasks.endpoint` (section 9). If every Session gets the same response, you can cache it at your edge without verifying the Session header.
-  - **Fatto.** tasks.ts: excluded_tasks, feedback.endpoint da tasks.endpoint
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] To try different skills, alternatives, or feedback endpoints with some users, choose each Session's variant after verifying its Session header, and mark the response `private`. Choose by User ID to keep a user in the same variant across Sessions, or by Session ID to vary it from one Session to the next.
   - **Non applicabile.** Varianti per Session non usate
 - [x] If different Sessions can get different versions of a skill, give each version its own URL. A personal agent rejects a file whose digest doesn't match the index it got.
   - **Non applicabile.** Nessuna skill pubblicata
 - [ ] When a feedback report asks for a task you do offer, answer with an alternative that says how, so the personal agent can finish the task (9.3).
-  - **Aperto.** tasks.ts: il feedback risponde 202 senza alternativa per compiti offerti
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Take feedback from personal agents at the `feedback.endpoint` in your tasks response (9.3). If your APIs also serve clients that don't read `poppy.json` and you keep a feedback operation for them, say in its description that personal agents use `feedback.endpoint`. Ideally both feed the same place.
-  - **Fatto.** tasks.ts: feedback.endpoint nella risposta tasks
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ### Recommended: [Error messages](https://personalagentprotocol.org/docs/1.0/guides#company-errors)
 
 - [x] Keep `error_description` and other error text free of account details and other users' data.
-  - **Fatto.** Errori con codici generici, senza dati account (app.ts, conversations.ts)
+  - **Fatto.** Errori con codici generici, senza dati account (app.ts)
 - [x] Return the same error for "doesn't exist" and "belongs to someone else", as `conversation_not_found` does (8.13).
-  - **Fatto.** conversations.ts: conversation_not_found per assente o altrui
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ## Sign-in and accounts
 
@@ -697,9 +696,9 @@ Personal agents work faster and more reliably through a company agent or APIs th
 - [x] Give access tokens a lifetime of hours, not days.
   - **Fatto.** aurora.json: access token 600 s
 - [x] At sign-out, invalidate the access tokens issued under the revoked refresh token, as RFC 7009 §2.1 describes, or check on each request whether the authorization is still active, so sign-out takes effect right away. If you can do neither, keep access tokens to a few minutes (5.5).
-  - **Fatto.** main.ts revokeGrants revoca access token; gateway introspeziona senza cache
+  - **Fatto.** Il gateway introspeziona il token a ogni richiesta, senza cache (login/main.ts, gateway/main.ts). La disconnessione dalla pagina utente è tolta (D63).
 - [x] Don't stop accepted work because the access token that started it expired. A job can outlast the token.
-  - **Fatto.** Il lavoro in coda non rivalida il token scaduto (conversations.ts enqueue)
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [ ] Where work in progress can take consequential actions on the user's account, such as payments or changes that are hard to undo, tie it to the refresh token, so revoking access stops it right away.
   - **Aperto.** Reso in corso non legato al refresh token: continua dopo revoca
 - [x] Give refresh tokens a lifetime that fits the account, such as 90 days, and expire ones that go unused sooner. Keep it long enough that users don't have to sign in again often.
@@ -711,7 +710,7 @@ Personal agents work faster and more reliably through a company agent or APIs th
 - [x] Where account access has meaningful consequences, bind refresh tokens to the DPoP key they were issued with (4.4), so a copied refresh token is useless without the key.
   - **Non applicabile.** DPoP non offerto (opzionale)
 - [x] If a personal agent's signing key may have leaked, revoke every refresh token issued to its `client_id` that isn't bound to a DPoP key (4.4).
-  - **Fatto.** Blocklist client_id: invalid_client al login e invalid_session alle risorse
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ### Recommended: [Describing scopes](https://personalagentprotocol.org/docs/1.0/guides#company-scope-descriptions)
 
@@ -722,14 +721,14 @@ A description gives the personal agent context on what the scope is for and when
 - [x] When should an agent request it? The tasks that need it, named the way a user would ask for them, such as tracking an order or starting a return.
   - **Fatto.** aurora.json: description nomina i compiti, per esempio rendere un articolo
 - [x] Can the task be done without it? Some scopes aren't required for any call, and only make the result better. Catalog search might work signed out, and return personalized results with a scope. Checkout might work as a guest, and apply store credit and loyalty discounts when signed in. An insurer might give limited quotes signed out and full quotes signed in, and a brokerage delayed prices signed out and real-time prices signed in. Say what the scope adds and that the task works without it.
-  - **Fatto.** aurora.json: addresses:write e loyalty:read dicono quando non servono
+  - **Fatto.** aurora.json: catalogo e carrello non richiedono scope; orders:read, orders:create e returns:create servono solo per i compiti sull'account
 
 Also:
 
 - [x] Be specific enough for a model to match a task to the scopes it needs. "See your orders and returns" works better than "Read access".
   - **Fatto.** aurora.json: descrizioni specifiche per compito
 - [x] Say whether the scope only reads, and whether a write scope also allows reading.
-  - **Fatto.** aurora.json: addresses:write dice vedere e modificare; read e write separati
+  - **Fatto.** aurora.json: orders:read solo lettura (changes: none); orders:create e returns:create scrivono (irreversible)
 - [ ] Say in words which actions can't be undone and what personal data the scope shows.
   - **Aperto.** Le description non dicono a parole azioni irreversibili e dati personali (solo hints)
 - [x] Give each scope its hints in `auth.scope_hints` (4.7). Judge each scope by the most consequential operation that requires it: one operation that can't be undone makes the whole scope `irreversible`. When you're unsure about a scope, leave it out of `auth.scope_hints` rather than guess.
@@ -754,9 +753,9 @@ The page where the user approves access, in direct and device sign-in (4.2, 4.3)
 - [x] Point out scopes that allow changes that can't be undone or that show personal data, the scopes your `auth.scope_hints` mark `irreversible` or with `personal_data`.
   - **Fatto.** interactions.ts: hint azioni non annullabili e dati personali accanto allo scope
 - [x] When `poppy:browser-sign-in` allows everything the account can do on your website, say so in plain language, such as "Use the website as you, with full access to your account", and let the user leave it out while approving the rest (section 6).
-  - **Non applicabile.** web.unscoped è false: poppy:browser-sign-in non è accesso pieno
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [ ] When your issuer serves several domains, `poppy:browser-sign-in` signs the browser in on each of them that lists a `browser_session_endpoint`. Name those websites when you ask the user to approve it, such as "Use example.com and example.co.uk as you" (3.2). If any of those websites is unscoped, describe the scope as full access and set `web.unscoped` on every domain (section 6).
-  - **Aperto.** Il consenso non nomina i siti dei due brand per poppy:browser-sign-in
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [ ] When the user already granted some of the scopes, mark which ones are new, but still list them all (10.8). A personal agent that needs more access requests every scope it needs again (4.7).
   - **Aperto.** Non segna gli scope nuovi rispetto a un consenso precedente
 - [x] Show the page in device sign-in, and in direct sign-in when the request has `prompt=consent`, even if the user approved every scope before. Skipping it there lets anyone who forwards a sign-in link get access the person never saw (4.2, 4.3). Without `prompt=consent`, you can skip the page for scopes the user already approved, as your server does for other clients.
@@ -768,7 +767,7 @@ The page where the user approves access, in direct and device sign-in (4.2, 4.3)
 - [x] Accept PKCE with `S256` only, and reject `plain`.
   - **Fatto.** provider.ts: pkce obbligatorio, oidc-provider accetta solo S256 di default
 - [x] Return `iss` in every redirect, success or error (4.2). Personal agents reject a redirect without it.
-  - **Fatto.** oidc-provider aggiunge iss; verificato dall'agente in oauth.ts (e2e S4)
+  - **Fatto.** oidc-provider aggiunge iss; verificato dall'agente in oauth.ts
 - [x] For extra protection, support Pushed Authorization Requests (RFC 9126), and require them where sign-in grants access with meaningful consequences, such as payments. Personal agents then have to use them (4.2). Give each `request_uri` a lifetime of a minute or two.
   - **Fatto.** provider.ts: PAR abilitato (non obbligatorio), request_uri 60 s
 
@@ -809,22 +808,22 @@ If you offer mediated sign-in, protect the credentials you accept (Mediated Sign
 ### Recommended: [Account settings](https://personalagentprotocol.org/docs/1.0/guides#company-account-settings)
 
 - [ ] In account settings, list each connected personal agent with its name, domain, scopes, and when it was last used.
-  - **Aperto.** App collegate mostra nome, client_id e scope, ma non l'ultimo utilizzo
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Offer a control to disconnect each one. Disconnecting revokes its refresh tokens, and its sessions continue signed out (5.5). Also invalidate the access tokens issued under them, as RFC 7009 §2.1 allows.
-  - **Fatto.** main.ts accountApps/revokeGrants: revoca refresh, access token e codici
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ### Recommended: [Enforcing scopes everywhere](https://personalagentprotocol.org/docs/1.0/guides#company-scopes)
 
 - [x] Apply the same scope rules on your website, APIs, company agent, and live agents. One shared check that every channel calls is easiest to keep consistent. Until your website can, let `poppy:browser-sign-in` stand for the account's full access there (Browser sessions).
-  - **Fatto.** Stessi scope in API, sito, agente e servizi (scopes.ts, web.ts, agent.ts), controlli separati
+  - **Fatto.** Stessi scope su API e servizi (scopes.ts), controlli separati
 - [x] Have the company agent's tools check the token's scopes on every call. Don't rely on the model to decide.
-  - **Fatto.** agent.ts needs(): controllo scope nel codice, non nel modello; servizi ricontrollano
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 - [x] Give live agents' tools the same checks, so a person can't make a change the token doesn't allow (8.11).
   - **Non applicabile.** Operatori finti senza strumenti sull'account
 - [x] Check read and write scopes separately. If a write scope also allows reading, say so in its description.
   - **Fatto.** orders:read e returns:create separati e controllati insieme
 - [x] When your website refuses an action for a missing scope, show an error that names the scopes (SHOULD, section 6).
-  - **Fatto.** web.ts: errore che nomina orders:read
+  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
 
 ## Extensions
 
@@ -833,7 +832,7 @@ If you offer mediated sign-in, protect the credentials you accept (Mediated Sign
 - [x] **MUST**: Anyone else MUST start an extension's name with a domain they control, such as `example.com/gift-wrap`.
   - **Non applicabile.** Nessuna estensione propria definita da Aurora.
 - [x] **MUST**: Personal Agents and Companies MUST ignore extensions and versions they don't support and fields they don't recognize, so either side can work with the other under this specification alone.
-  - **Fatto.** Header Poppy-Extensions e campi sconosciuti ignorati; check extensions del validatore superato (src/gateway/routes/conversations.ts).
+  - **Fatto.** Campi sconosciuti ignorati nel parsing delle richieste; nessuna estensione offerta.
 
 ### Operations: [2. Advertising support](https://personalagentprotocol.org/docs/1.0/extensions/operations#support)
 
