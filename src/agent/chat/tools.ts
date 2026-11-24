@@ -85,8 +85,8 @@ const STATUS_IT: Record<string, string> = {
     delivered: "consegnato",
     confirmed: "confermato",
     return_requested: "reso richiesto",
-    completed: "completato",
-    refund_pending: "in attesa del rimborso",
+    awaiting_pickup: "richiesto, in attesa del ritiro",
+    refund_pending: "richiesto, in attesa del rimborso",
 };
 export const statusIt = (s: string | undefined) => (s ? (STATUS_IT[s] ?? s) : "");
 

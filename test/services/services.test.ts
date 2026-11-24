@@ -174,11 +174,21 @@ describe("inventory restock", () => {
 describe("shipping", () => {
     it("issues deterministic labels, idempotent per key", async () => {
         const { app } = await make("shipping", shippingRoutes);
-        const body = { returnId: "RET-1", idempotencyKey: "l1" };
+        const body = { returnId: "RET-1", orderId: "1042", item: "Zaino Trail 30 (taglia unica)", idempotencyKey: "l1" };
         const a = (await app.inject({ method: "POST", url: "/labels", payload: body })).json();
-        expect(a).toEqual({ labelId: "LBL-1", carrier: "Corriere Demo", trackingCode: "CD0000000001", url: "/resi/LBL-1.pdf" });
+        expect(a).toMatchObject({ labelId: "LBL-1", carrier: "Corriere Demo", trackingCode: "CD0000000001" });
+        expect(a.url).toMatch(/^\/resi\/[A-Za-z0-9_-]{22}$/); // a random token, not the label number
         expect((await app.inject({ method: "POST", url: "/labels", payload: body })).json()).toEqual(a);
         expect((await app.inject({ method: "POST", url: "/labels", payload: { ...body, returnId: "RET-2" } })).statusCode).toBe(409);
+    });
+
+    it("shows a label it issued: return, order and item, nothing else", async () => {
+        const { app } = await make("shipping", shippingRoutes);
+        const { url } = (await app.inject({ method: "POST", url: "/labels", payload: { returnId: "RET-1", orderId: "1042", item: "Giacca Stormline (M)", idempotencyKey: "l1" } })).json();
+        const shown = (await app.inject({ url: `/labels/${url.split("/").pop()}` })).json();
+        expect(shown).toMatchObject({ labelId: "LBL-1", returnId: "RET-1", orderId: "1042", item: "Giacca Stormline (M)", trackingCode: "CD0000000001" });
+        expect(shown.token).toBeUndefined();
+        expect((await app.inject({ url: "/labels/LBL-1" })).statusCode).toBe(404); // the number is not the address
     });
 });
 

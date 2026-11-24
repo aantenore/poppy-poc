@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import type { BrandProfile } from "./brain.ts";
 import type { ToolOutcome, ToolRuntime } from "./agent.ts";
 import { notReturnable, statusIt, toolByName } from "./tools.ts";
+import { sizeCode, sizeText } from "../../shared/sizes.ts";
 
 const seed = (f: string) => JSON.parse(readFileSync(new URL(`../../../data/seed/${f}`, import.meta.url), "utf8"));
 
@@ -45,19 +46,19 @@ export class FakeRuntime implements ToolRuntime {
     }
 
     private cart() {
-        return { items: this.cartItems.map((i) => ({ ...i })), total: { amount: this.cartItems.reduce((n, i) => n + i.price.amount * i.quantity, 0), currency: "EUR" } };
+        return { items: this.cartItems.map((i) => ({ ...i, size: sizeText(i.size) })), total: { amount: this.cartItems.reduce((n, i) => n + i.price.amount * i.quantity, 0), currency: "EUR" } };
     }
 
     async describeIrreversible(name: string, args: Record<string, unknown>): Promise<{ summary: string } | { error: string }> {
         if (name === "checkout") {
             if (!this.cartItems.length) return { error: "Il carrello è vuoto: aggiungi prima un articolo." };
             const c = this.cart();
-            return { summary: `Acquistare: ${c.items.map((i) => `${i.name} (${i.size}) × ${i.quantity}`).join("; ")}. Totale ${c.total.amount} EUR. Spedizione a: Via Mazzini 12, Verona. Pagamento: metodo salvato (simulato).` };
+            return { summary: `Acquistare: ${c.items.map((i) => `${i.name} (${sizeText(i.size)}) × ${i.quantity}`).join("; ")}. Totale ${c.total.amount} EUR. Spedizione a: Via Mazzini 12, Verona. Pagamento: metodo salvato (simulato).` };
         }
         const item = this.item(String(args.ordine), String(args.articolo));
         if (!item) return { error: `Nell'ordine #${String(args.ordine)} non trovo «${String(args.articolo)}».` };
         if (item.status !== "delivered") return { error: notReturnable(item.name, String(args.ordine), item.status) };
-        return { summary: `Rendere «${item.name} (${item.size})» dell'ordine #${String(args.ordine)}. Motivo: «${String(args.motivo)}». Rimborso di ${item.price.amount} EUR.` };
+        return { summary: `Rendere «${item.name} (${sizeText(item.size)})» dell'ordine #${String(args.ordine)}. Motivo: «${String(args.motivo)}». Rimborso di ${item.price.amount} EUR.` };
     }
 
     async execute(name: string, args: Record<string, unknown>): Promise<ToolOutcome> {
@@ -70,12 +71,12 @@ export class FakeRuntime implements ToolRuntime {
             case "cerca_prodotti": {
                 const products = this.products.filter((p) => `${p.name} ${p.category}`.toLowerCase().includes(q(args.testo)));
                 const first = products[0];
-                return ok({ products, availability: first ? { sku: first.sku, name: first.name, size: args.taglia ?? null, locations: [{ name: "Magazzino centrale Verona", type: "warehouse", quantity: 12 }] } : undefined });
+                return ok({ products: products.map((p) => ({ ...p, sizes: p.sizes.map(sizeText) })), availability: first ? { sku: first.sku, name: first.name, size: args.taglia ? sizeText(sizeCode(String(args.taglia))) : null, locations: [{ name: "Magazzino centrale Verona", type: "warehouse", quantity: 12 }] } : undefined });
             }
             case "aggiungi_al_carrello": {
                 const p = this.products.find((x) => `${x.name} ${x.sku}`.toLowerCase().includes(q(args.prodotto)));
                 if (!p) return { kind: "error", message: "Prodotto non trovato." };
-                const size = args.taglia ? String(args.taglia).toUpperCase() : p.sizes.length === 1 ? p.sizes[0] : undefined;
+                const size = args.taglia ? sizeCode(String(args.taglia)) : p.sizes.length === 1 ? p.sizes[0] : undefined;
                 if (!size || !p.sizes.includes(size)) return { kind: "error", message: `Per «${p.name}» serve una taglia valida.` };
                 this.cartItems.push({ name: p.name, sku: p.sku, size, quantity: Number(args.quantita ?? 1), price: p.price });
                 return ok(this.cart());
@@ -102,7 +103,7 @@ export class FakeRuntime implements ToolRuntime {
                 if (!item) return { kind: "error", message: "Articolo non trovato." };
                 item.status = "return_requested";
                 this.returns.push({ ordine: String(args.ordine), articolo: String(args.articolo) });
-                return ok({ return_id: `RET-${this.returns.length}`, status: "completed", refund: { amount: 189 } });
+                return ok({ return_id: `RET-${this.returns.length}`, status: statusIt("awaiting_pickup"), refund: { amount: 189 } });
             }
             default:
                 return { kind: "error", message: "Strumento non previsto." };

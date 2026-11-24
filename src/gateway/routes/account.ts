@@ -41,7 +41,7 @@ export function accountRoutes(app: FastifyInstance): void {
         const ctx = contextFrom(brand.id, poppy);
         const result = await keys.run(`${poppy.token!.accountId}`, typeof key === "string" ? key : undefined, { orderId, ...body }, async () => {
             const r = await orchestrator.returnItem(ctx, { orderId, itemId: body.item_id as string, reason: (body.reason as string) ?? "" }, `${poppy.token!.accountId}:${key}`);
-            return { status: r.status === "completed" ? 201 : 202, body: r, keep: r.status === "completed" };
+            return { status: r.status === "awaiting_pickup" ? 201 : 202, body: r, keep: r.status === "awaiting_pickup" };
         });
         if (result.replayed) reply.header("idempotent-replayed", "true");
         return reply.code(result.status).send(result.body);

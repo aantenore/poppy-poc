@@ -4,6 +4,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { AppConfig } from "../shared/config.ts";
 import type { AuditPort } from "../shared/audit.ts";
+import { sizeText } from "../shared/sizes.ts";
 import { HttpError } from "./app.ts";
 import type { CallContext, ServicesPort } from "./services.ts";
 
@@ -12,7 +13,8 @@ type Order = { orderId: string; items: Item[] };
 
 export type ReturnResult = {
     return_id: string;
-    status: "completed" | "refund_pending";
+    // awaiting_pickup: refund issued and label ready, the parcel still has to be picked up.
+    status: "awaiting_pickup" | "refund_pending";
     order_id: string;
     item: { item_id: string; name: string; size: string };
     refund?: { refund_id: string; amount: number; currency: string; attempts: number };
@@ -68,13 +70,13 @@ export class ReturnOrchestrator {
         }
 
         await s.call("inventory", "POST", "/restock", ctx, { sku: item.sku, size: item.size, location: item.warehouse, quantity: item.quantity, idempotencyKey: `${key}:restock` });
-        const label = await s.call<{ labelId: string; carrier: string; trackingCode: string; url: string }>("shipping", "POST", "/labels", ctx, { returnId: ret.returnId, idempotencyKey: `${key}:label` });
+        const label = await s.call<{ labelId: string; carrier: string; trackingCode: string; url: string }>("shipping", "POST", "/labels", ctx, { returnId: ret.returnId, orderId: req.orderId, item: `${item.name} (${sizeText(item.size)})`, idempotencyKey: `${key}:label` });
         await s.call("returns", "PATCH", `/returns/${ret.returnId}`, ctx, {
-            status: "completed", refundId: refund.refundId, labelId: label.labelId, restocked: true,
+            status: "awaiting_pickup", refundId: refund.refundId, labelId: label.labelId, restocked: true,
         });
         return {
             return_id: ret.returnId,
-            status: "completed",
+            status: "awaiting_pickup",
             order_id: req.orderId,
             item: { item_id: item.itemId, name: item.name, size: item.size },
             refund: { refund_id: refund.refundId, amount: refund.amount, currency: refund.currency, attempts },

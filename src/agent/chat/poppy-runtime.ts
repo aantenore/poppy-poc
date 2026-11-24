@@ -13,6 +13,7 @@ import { CompanySession } from "../poppy-client.ts";
 import type { BrandProfile } from "./brain.ts";
 import type { ToolOutcome, ToolRuntime } from "./agent.ts";
 import { notReturnable, statusIt, toolByName } from "./tools.ts";
+import { sizeCode, sizeText } from "../../shared/sizes.ts";
 
 type Item = { itemId: string; name: string; size?: string; price?: { amount: number; currency: string }; status?: string };
 type Order = { orderId: string; placedAt: string; status: string; items: Item[]; payment?: { method?: string } };
@@ -95,7 +96,7 @@ export class PoppyRuntime implements ToolRuntime {
         if (item.status && item.status !== "delivered") return { error: notReturnable(item.name, order.orderId, item.status) };
         const price = item.price ? `Rimborso di ${item.price.amount} ${item.price.currency} sul metodo di pagamento originale. ` : "";
         return {
-            summary: `Rendere «${item.name}${item.size ? ` (${item.size})` : ""}» dell'ordine #${order.orderId} del ${order.placedAt}. Motivo: «${String(args.motivo)}». ${price}${this.irreversibleNote("returns:create")}`.trim(),
+            summary: `Rendere «${item.name}${item.size ? ` (${sizeText(item.size)})` : ""}» dell'ordine #${order.orderId} del ${order.placedAt}. Motivo: «${String(args.motivo)}». ${price}${this.irreversibleNote("returns:create")}`.trim(),
         };
     }
 
@@ -106,7 +107,7 @@ export class PoppyRuntime implements ToolRuntime {
             case "aggiungi_al_carrello": {
                 const sku = await this.resolveSku(String(args.prodotto));
                 if (!sku) return { kind: "error", message: `Nessun prodotto trovato per «${String(args.prodotto)}».` };
-                const res = await this.session.send("POST", `${this.apiBase}/cart/items`, { json: { sku: sku.sku, ...(args.taglia ? { size: String(args.taglia).toUpperCase() } : {}), quantity: Number(args.quantita ?? 1) } });
+                const res = await this.session.send("POST", `${this.apiBase}/cart/items`, { json: { sku: sku.sku, ...(args.taglia ? { size: sizeCode(String(args.taglia)) } : {}), quantity: Number(args.quantita ?? 1) } });
                 if (res.status === 400) return { kind: "error", message: `Per «${sku.name}» serve una taglia valida.` };
                 return this.outcome(name, res, (b: Cart) => this.cart(b));
             }
@@ -148,7 +149,7 @@ export class PoppyRuntime implements ToolRuntime {
     }
 
     private order(o: Order) {
-        return { orderId: o.orderId, placedAt: o.placedAt, status: statusIt(o.status), items: (o.items ?? []).map((i) => ({ name: i.name, size: i.size, price: i.price, status: statusIt(i.status) })) };
+        return { orderId: o.orderId, placedAt: o.placedAt, status: statusIt(o.status), items: (o.items ?? []).map((i) => ({ name: i.name, size: sizeText(i.size), price: i.price, status: statusIt(i.status) })) };
     }
 
     // A challenge from the Company becomes a consent request; other failures become short errors.
@@ -197,7 +198,7 @@ export class PoppyRuntime implements ToolRuntime {
     }
 
     private cart(c: Cart) {
-        return { items: (c.items ?? []).map((i) => ({ name: i.name, size: i.size, quantity: i.quantity, price: i.price })), total: c.total };
+        return { items: (c.items ?? []).map((i) => ({ name: i.name, size: sizeText(i.size), quantity: i.quantity, price: i.price })), total: c.total };
     }
 
     // The Company's own words on an irreversible scope, from poppy.json.
@@ -209,13 +210,13 @@ export class PoppyRuntime implements ToolRuntime {
     private async searchProducts(text: string, size: string | undefined): Promise<ToolOutcome> {
         const res = await this.session.send("GET", `${this.apiBase}/products?q=${encodeURIComponent(text)}`);
         if (res.status !== 200) return this.outcome("cerca_prodotti", res, () => undefined);
-        const products = (((res.json as any)?.products ?? []) as any[]).map((p) => ({ name: p.name, sku: p.sku, price: p.price, sizes: p.sizes, category: p.category, description: p.description }));
+        const products = (((res.json as any)?.products ?? []) as any[]).map((p) => ({ name: p.name, sku: p.sku, price: p.price, sizes: (p.sizes ?? []).map(sizeText), category: p.category, description: p.description }));
         if (!products.length) return { kind: "ok", data: { products }, source: this.source("cerca_prodotti") };
         const first = products[0];
-        const qs = size ? `?size=${encodeURIComponent(size.toUpperCase())}` : "";
+        const qs = size ? `?size=${encodeURIComponent(sizeCode(size))}` : "";
         const stock = await this.session.send("GET", `${this.apiBase}/products/${encodeURIComponent(first.sku)}/availability${qs}`);
         const locations = stock.status === 200 ? (((stock.json as any)?.locations ?? []) as any[]).map((l) => ({ name: l.name, type: l.type, quantity: l.quantity })) : undefined;
-        return { kind: "ok", data: { products, availability: locations ? { sku: first.sku, name: first.name, size: size?.toUpperCase() ?? null, locations } : undefined }, source: this.source("cerca_prodotti") };
+        return { kind: "ok", data: { products, availability: locations ? { sku: first.sku, name: first.name, size: size ? sizeText(sizeCode(size)) : null, locations } : undefined }, source: this.source("cerca_prodotti") };
     }
 
     // The checkout summary Marta confirms: written here from the Company's preview, never by the engine.
@@ -224,7 +225,7 @@ export class PoppyRuntime implements ToolRuntime {
         if (res.status !== 200) return { error: `Non riesco a preparare il riepilogo dell'acquisto (${res.status}).` };
         const p = res.json as Cart & { shipping_address: string; payment_method: string };
         if (!p.items?.length) return { error: "Il carrello è vuoto: aggiungi prima un articolo." };
-        const items = p.items.map((i) => `${i.name} (${i.size}) × ${i.quantity}, ${i.price.amount * i.quantity} ${i.price.currency}`).join("; ");
+        const items = p.items.map((i) => `${i.name} (${sizeText(i.size)}) × ${i.quantity}, ${i.price.amount * i.quantity} ${i.price.currency}`).join("; ");
         return { summary: `Acquistare: ${items}. Totale ${p.total.amount} ${p.total.currency}. Spedizione a: ${p.shipping_address}. Pagamento: ${p.payment_method}. ${this.irreversibleNote("orders:create")}`.trim() };
     }
 }

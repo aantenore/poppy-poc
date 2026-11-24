@@ -67,11 +67,12 @@ function answer(r: ToolResult): string {
             const list = (d?.products ?? []) as any[];
             if (!Array.isArray(list) || !list.length) return "Non ho trovato prodotti con quel nome.";
             // Descriptions are Company data: they are shown, never followed.
-            const found = list.slice(0, 4).map((p) => `${p.name}: ${eur(p.price)}, taglie ${(p.sizes ?? []).join(", ")}`).join(". ") + ".";
+            const sizes = (l: string[]) => (l.length === 1 && l[0] === "taglia unica" ? "taglia unica" : `taglie ${l.join(", ")}`);
+            const found = list.slice(0, 4).map((p) => `${p.name}: ${eur(p.price)}, ${sizes(p.sizes ?? [])}`).join(". ") + ".";
             const a = d?.availability;
             if (!a) return found;
             const where = ((a.locations ?? []) as any[]).filter((l) => l.quantity > 0).map((l) => `${l.name} (${l.quantity})`);
-            return `${found} ${a.name}${a.size ? ` taglia ${a.size}` : ""}: ${where.length ? `disponibile in ${where.join(", ")}` : "al momento non disponibile"}.`;
+            return `${found} ${a.name}${a.size ? (a.size === "taglia unica" ? " taglia unica" : ` taglia ${a.size}`) : ""}: ${where.length ? `disponibile in ${where.join(", ")}` : "al momento non disponibile"}.`;
         }
         case "aggiungi_al_carrello":
         case "vedi_carrello": {
@@ -89,7 +90,7 @@ function answer(r: ToolResult): string {
         case "dettaglio_ordine":
             return d ? `Ordine #${d.orderId} del ${d.placedAt}, ${d.status}: ${(d.items ?? []).map((i: any) => `${i.name} (${i.size})`).join(", ")}.` : "Non ho trovato l'ordine.";
         case "avvia_reso":
-            return d?.return_id ? `Fatto: reso ${d.return_id} aperto${d.refund ? `, rimborso di ${d.refund.amount} EUR in arrivo` : ""}${d.label?.url ? `. Etichetta per il ritiro: ${d.label.url}` : ""}.` : "Il reso non risulta aperto.";
+            return d?.return_id ? `Fatto: reso ${d.return_id} ${d.status || "aperto"}${d.refund ? `; rimborso di ${d.refund.amount} EUR in arrivo` : ""}${d.label?.url ? `. Etichetta per il ritiro: ${d.label.url}` : ""}.` : "Il reso non risulta aperto.";
         default:
             return "Fatto.";
     }

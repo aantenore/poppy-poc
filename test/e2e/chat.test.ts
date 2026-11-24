@@ -64,7 +64,7 @@ describe("the four demo paths", () => {
         const r = await say("Voglio rendere la giacca dell'ordine 1042");
         expect(r.pauses).toEqual(["consent:returns:create", "confirm"]);
         expect(r.api).toContain("POST /api/v1/orders/1042/returns 201");
-        expect(r.reply).toMatch(/reso RET-1 aperto/);
+        expect(r.reply).toMatch(/reso RET-1 richiesto, in attesa del ritiro/);
     });
 
     it("anything else: the fixed answer, no call to the shop", async () => {

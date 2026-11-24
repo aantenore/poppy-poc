@@ -149,7 +149,7 @@ export function apiRoutes(app: FastifyInstance): void {
                             required: true,
                             content: { "application/json": { schema: { type: "object", required: ["item_id"], properties: { item_id: { type: "string" }, reason: { type: "string" } } } } },
                         },
-                        responses: { "201": { description: "Reso completato" }, "202": { description: "Reso aperto, rimborso in attesa" }, "401": err, "403": err, "404": err, "409": err, "422": err },
+                        responses: { "201": { description: "Reso aperto: rimborso emesso, etichetta pronta, in attesa del ritiro (awaiting_pickup)" }, "202": { description: "Reso aperto, rimborso in attesa" }, "401": err, "403": err, "404": err, "409": err, "422": err },
                     },
                 },
                 "/cart": {
