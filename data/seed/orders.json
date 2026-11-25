@@ -19,7 +19,7 @@
       "placedAt": "2026-10-12",
       "status": "delivered",
       "items": [
-        { "itemId": "itm_1038_1", "sku": "OUT-BOOT-RIDGE", "image": "images/boot-ridge.jpg", "name": "Scarponcino Ridge", "size": "42", "quantity": 1, "price": { "amount": 165, "currency": "EUR" }, "status": "delivered", "warehouse": "MAG-VR" }
+        { "itemId": "itm_1038_1", "sku": "OUT-BOOT-RIDGE", "image": "images/boot-ridge.jpg", "name": "Scarponi Ridge GTX", "size": "42", "quantity": 1, "price": { "amount": 165, "currency": "EUR" }, "status": "delivered", "warehouse": "MAG-VR" }
       ],
       "payment": { "method": "card", "last4": "4242" }
     }
