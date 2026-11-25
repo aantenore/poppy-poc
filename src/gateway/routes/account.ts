@@ -5,13 +5,17 @@ import { API_BASE } from "../documents.ts";
 import { HttpError } from "../app.ts";
 import { requireScopes } from "../scopes.ts";
 import { contextFrom } from "../services.ts";
+import { withImage } from "../images.ts";
 import { IdempotencyKeys } from "../idempotency.ts";
 import { ReturnOrchestrator } from "../orchestrator.ts";
 
 export const RETURN_SCOPES = ["orders:read", "returns:create"];
 
+type Order = { items: { image?: unknown }[] };
+
 export function accountRoutes(app: FastifyInstance): void {
     const { config, brand, services } = app.gatewayDeps;
+    const withItemImages = (o: Order) => ({ ...o, items: o.items.map((i) => withImage(brand, i)) });
     const audit = app.gatewayDeps.audit;
     const orchestrator = new ReturnOrchestrator(services, config, audit, brand.origin);
     const keys = new IdempotencyKeys(config.orchestration.idempotencyKeySeconds);
@@ -20,13 +24,14 @@ export function accountRoutes(app: FastifyInstance): void {
     app.get(`${API_BASE}/orders`, async (req) => {
         const poppy = await app.requireSession(req);
         requireScopes(poppy, ["orders:read"]);
-        return services.call("orders", "GET", "/orders", contextFrom(brand.id, poppy));
+        const res = await services.call<{ orders: Order[] }>("orders", "GET", "/orders", contextFrom(brand.id, poppy));
+        return { orders: res.orders.map(withItemImages) };
     });
 
     app.get(`${API_BASE}/orders/:id`, async (req) => {
         const poppy = await app.requireSession(req);
         requireScopes(poppy, ["orders:read"]);
-        return services.call("orders", "GET", `/orders/${encodeURIComponent((req.params as { id: string }).id)}`, contextFrom(brand.id, poppy));
+        return withItemImages(await services.call<Order>("orders", "GET", `/orders/${encodeURIComponent((req.params as { id: string }).id)}`, contextFrom(brand.id, poppy)));
     });
 
     // One request from the Personal Agent; the gateway coordinates the services behind it.

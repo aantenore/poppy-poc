@@ -13,6 +13,7 @@ import { CompanySession } from "../poppy-client.ts";
 import type { BrandProfile } from "./brain.ts";
 import type { ToolOutcome, ToolRuntime } from "./agent.ts";
 import { notReturnable, statusIt, toolByName } from "./tools.ts";
+import { cartCard, ordersCard, productsCard, type Card } from "./cards.ts";
 import { sizeCode, sizeText } from "../../shared/sizes.ts";
 
 type Item = { itemId: string; name: string; size?: string; price?: { amount: number; currency: string }; status?: string };
@@ -109,11 +110,11 @@ export class PoppyRuntime implements ToolRuntime {
                 if (!sku) return { kind: "error", message: `Nessun prodotto trovato per «${String(args.prodotto)}».` };
                 const res = await this.session.send("POST", `${this.apiBase}/cart/items`, { json: { sku: sku.sku, ...(args.taglia ? { size: sizeCode(String(args.taglia)) } : {}), quantity: Number(args.quantita ?? 1) } });
                 if (res.status === 400) return { kind: "error", message: `Per «${sku.name}» serve una taglia valida.` };
-                return this.outcome(name, res, (b: Cart) => this.cart(b));
+                return this.outcome(name, res, (b: Cart) => this.cart(b), (b: Cart) => cartCard(b, this.origin, sizeText));
             }
             case "vedi_carrello": {
                 const res = await this.session.send("GET", `${this.apiBase}/cart`);
-                return this.outcome(name, res, (b: Cart) => this.cart(b));
+                return this.outcome(name, res, (b: Cart) => this.cart(b), (b: Cart) => cartCard(b, this.origin, sizeText));
             }
             case "checkout": {
                 const res = await this.withRefresh(() => this.session.send("POST", `${this.apiBase}/checkout`, { json: {}, headers: { "idempotency-key": randomUUID() }, timeoutMs: 20000 }));
@@ -121,11 +122,11 @@ export class PoppyRuntime implements ToolRuntime {
             }
             case "elenca_ordini": {
                 const res = await this.withRefresh(() => this.session.send("GET", `${this.apiBase}/orders`));
-                return this.outcome(name, res, (b: any) => ({ orders: (b.orders ?? []).map((o: Order) => this.order(o)) }));
+                return this.outcome(name, res, (b: any) => ({ orders: (b.orders ?? []).map((o: Order) => this.order(o)) }), (b: any) => ordersCard(b.orders ?? [], this.origin, sizeText, statusIt));
             }
             case "dettaglio_ordine": {
                 const res = await this.withRefresh(() => this.session.send("GET", `${this.apiBase}/orders/${encodeURIComponent(String(args.numero))}`));
-                return this.outcome(name, res, (b: Order) => this.order(b));
+                return this.outcome(name, res, (b: Order) => this.order(b), (b: Order) => ordersCard([b], this.origin, sizeText, statusIt));
             }
             case "avvia_reso": {
                 const found = await this.findItem(String(args.ordine), String(args.articolo));
@@ -144,6 +145,11 @@ export class PoppyRuntime implements ToolRuntime {
 
     // ---- helpers ---------------------------------------------------------------------------
 
+    // The shop's origin: images in cards must come from here.
+    private get origin(): string {
+        return `https://${this.company.domain}`;
+    }
+
     private source(name: string): string {
         return `${this.brandProfile.name} · ${name}`;
     }
@@ -153,8 +159,9 @@ export class PoppyRuntime implements ToolRuntime {
     }
 
     // A challenge from the Company becomes a consent request; other failures become short errors.
-    private outcome(name: string, res: AgentResponse, shape: (body: any) => unknown): ToolOutcome {
-        if (res.status === 200 || res.status === 201 || res.status === 202) return { kind: "ok", data: shape(res.json ?? {}), source: this.source(name) };
+    // `card`: what the panel draws for this result, from the same body (never from the model).
+    private outcome(name: string, res: AgentResponse, shape: (body: any) => unknown, card?: (body: any) => Card): ToolOutcome {
+        if (res.status === 200 || res.status === 201 || res.status === 202) return { kind: "ok", data: shape(res.json ?? {}), source: this.source(name), ...(card ? { card: card(res.json ?? {}) } : {}) };
         if (res.status === 401 || res.status === 403) {
             const scopes = challengeScopes(res);
             const needed = scopes.length ? scopes : (toolByName(name)?.scopes ?? []);
@@ -184,7 +191,8 @@ export class PoppyRuntime implements ToolRuntime {
         const res = await this.session.send("GET", `${this.apiBase}/products?q=${encodeURIComponent(product)}`);
         const list = ((res.json as any)?.products ?? res.json ?? []) as { sku: string; name: string }[];
         if (!Array.isArray(list)) return undefined;
-        return list.find((p) => p.sku.toLowerCase() === product.toLowerCase()) ?? list[0];
+        const wanted = product.trim().toLowerCase();
+        return list.find((p) => p.name.toLowerCase() === wanted) ?? list.find((p) => p.sku.toLowerCase() === wanted) ?? list[0];
     }
 
     private async findItem(orderId: string, article: string): Promise<{ order: Order; item: Item } | { error: string }> {
@@ -210,13 +218,15 @@ export class PoppyRuntime implements ToolRuntime {
     private async searchProducts(text: string, size: string | undefined): Promise<ToolOutcome> {
         const res = await this.session.send("GET", `${this.apiBase}/products?q=${encodeURIComponent(text)}`);
         if (res.status !== 200) return this.outcome("cerca_prodotti", res, () => undefined);
-        const products = (((res.json as any)?.products ?? []) as any[]).map((p) => ({ name: p.name, sku: p.sku, price: p.price, sizes: (p.sizes ?? []).map(sizeText), category: p.category, description: p.description }));
+        const raw = ((res.json as any)?.products ?? []) as any[];
+        const products = raw.map((p) => ({ name: p.name, sku: p.sku, price: p.price, sizes: (p.sizes ?? []).map(sizeText), category: p.category, description: p.description }));
         if (!products.length) return { kind: "ok", data: { products }, source: this.source("cerca_prodotti") };
+        const card = productsCard(raw, this.origin, sizeText);
         const first = products[0];
         const qs = size ? `?size=${encodeURIComponent(sizeCode(size))}` : "";
         const stock = await this.session.send("GET", `${this.apiBase}/products/${encodeURIComponent(first.sku)}/availability${qs}`);
         const locations = stock.status === 200 ? (((stock.json as any)?.locations ?? []) as any[]).map((l) => ({ name: l.name, type: l.type, quantity: l.quantity })) : undefined;
-        return { kind: "ok", data: { products, availability: locations ? { sku: first.sku, name: first.name, size: size ? sizeText(sizeCode(size)) : null, locations } : undefined }, source: this.source("cerca_prodotti") };
+        return { kind: "ok", data: { products, availability: locations ? { sku: first.sku, name: first.name, size: size ? sizeText(sizeCode(size)) : null, locations } : undefined }, source: this.source("cerca_prodotti"), card };
     }
 
     // The checkout summary Marta confirms: written here from the Company's preview, never by the engine.

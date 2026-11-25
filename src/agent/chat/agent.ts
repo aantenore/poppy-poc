@@ -11,9 +11,10 @@
 import { randomBytes } from "node:crypto";
 import { type AgentBrain, type BrandProfile, type ChatMessage, type ToolCall, type ToolResult, type Usage, BrainError } from "./brain.ts";
 import { asCompanyData } from "./redact.ts";
+import type { Card } from "./cards.ts";
 import { TOOLS, profileBlock, systemPrompt, toolByName, toolSpecs } from "./tools.ts";
 
-export type ToolOutcome = { kind: "ok"; data: unknown; source: string } | { kind: "error"; message: string } | { kind: "consent"; scopes: string[]; reason: string };
+export type ToolOutcome = { kind: "ok"; data: unknown; source: string; card?: Card } | { kind: "error"; message: string } | { kind: "consent"; scopes: string[]; reason: string };
 
 // Everything the loop needs from the Personal Agent; the real one speaks Poppy, tests use a fake.
 export interface ToolRuntime {
@@ -60,7 +61,7 @@ export type ConfirmPause = { id: string; kind: "confirm"; summary: string; tool:
 export type Pause = ConsentPause | ConfirmPause;
 export type Step = { tool: string; outcome: "ok" | "error" | "consent" | "confirm" | "declined" | "invalid" | "repeated" | "skipped"; detail?: string };
 // `stopped`: a limit ended the turn; `error` (with stopReason model_error): the engine failed.
-export type TurnResult = { reply?: string; pause?: Pause; steps: Step[]; error?: string; stopped?: Stop; stopReason?: StopReason; usage: Usage; brain: AgentBrain["id"]; durationMs: number };
+export type TurnResult = { reply?: string; pause?: Pause; cards?: Card[]; steps: Step[]; error?: string; stopped?: Stop; stopReason?: StopReason; usage: Usage; brain: AgentBrain["id"]; durationMs: number };
 
 type Pending = { pause: Pause; call: ToolCall; done: ToolResult[]; rest: ToolCall[] };
 
@@ -116,6 +117,7 @@ export class ChatAgent {
     private tokensUsed = 0;
     // Per call to send/resolve (what the panel shows for this reply)
     private steps: Step[] = [];
+    private cards: Card[] = []; // what the panel draws under this reply, from tool results
     private usage: Usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
     private segmentStart = 0;
     // Per turn: from Marta's message to the final line, across her answers to the cards
@@ -342,6 +344,7 @@ export class ChatAgent {
         }
         this.consecutiveErrors = 0;
         this.steps.push({ tool: call.name, outcome: "ok" });
+        if (outcome.card) this.cards.push(outcome.card);
         return { id: call.id, name: call.name, content: asCompanyData(outcome.source, outcome.data, this.limits.maxResultChars) };
     }
 
@@ -412,6 +415,7 @@ export class ChatAgent {
 
     private begin(): number {
         this.steps = [];
+        this.cards = [];
         this.usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
         this.segmentStart = Date.now();
         return this.segmentStart;
@@ -420,6 +424,6 @@ export class ChatAgent {
     private finish(started: number, r: Partial<TurnResult>): TurnResult {
         const durationMs = Date.now() - started;
         this.agentMs += durationMs;
-        return { ...r, steps: this.steps, usage: this.usage, brain: this.brain.id, durationMs };
+        return { ...r, ...(this.cards.length ? { cards: this.cards } : {}), steps: this.steps, usage: this.usage, brain: this.brain.id, durationMs };
     }
 }

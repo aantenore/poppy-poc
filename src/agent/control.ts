@@ -6,6 +6,7 @@ import type { AppConfig } from "../shared/config.ts";
 import type { Environment } from "./environment.ts";
 import type { AuditPort } from "../shared/audit.ts";
 import { ChatService } from "./chat/service.ts";
+import { shopImage } from "./chat/cards.ts";
 
 // `act`: the diagram starts over (a new chat, or a reset).
 type StreamItem = { kind: "call"; call: unknown } | { kind: "audit"; event: unknown } | { kind: "act"; status: "start" | "reset" } | { kind: "chat"; [k: string]: unknown };
@@ -80,6 +81,21 @@ export function buildControl(opts: { config: AppConfig; env: Environment; adminT
         broadcast({ kind: "act", status: "reset" });
         return { reset: true };
     });
+    // Product photos in the chat's cards, fetched from the shop by the agent: only an https URL on
+    // a shop's own origin under /images/ (cards.ts), only an image back, at most 2 MB. The panel
+    // needs no trust in the shop's certificate, and this is not a way to fetch anything else.
+    app.get("/shop-image", async (req, reply) => {
+        const src = (req.query as { src?: string }).src;
+        const url = config.brandsResolved.map((b) => shopImage(src, b.origin)).find(Boolean);
+        if (!url) return reply.code(404).send();
+        const res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(5000) }).catch(() => undefined);
+        const type = res?.headers.get("content-type") ?? "";
+        if (!res?.ok || !/^image\/(jpeg|png|webp)$/.test(type)) return reply.code(404).send();
+        const body = Buffer.from(await res.arrayBuffer());
+        if (body.length > 2_000_000) return reply.code(404).send();
+        return reply.header("cache-control", "max-age=3600").header("x-content-type-options", "nosniff").type(type).send(body);
+    });
+
     // Chat with the Personal Agent (local panel only).
     app.get("/api/chat", async () => chat.info());
     app.post("/api/chat/restart", async (req, reply) => {

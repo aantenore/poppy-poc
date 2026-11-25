@@ -1,6 +1,6 @@
 # Copione della demo (10 minuti)
 
-Preparazione: `make up`, poi apri `http://localhost:8088` a schermo intero. Il diagramma di sequenza occupa tutta la finestra; la chat è una card in basso a destra. Clic su una freccia: si apre il dettaglio.
+Preparazione: `make up`, poi apri `http://localhost:8088` a schermo intero. Il diagramma di sequenza è in alto; la chat è in basso a tutta larghezza (circa 40% dell'altezza, regolabile trascinando il bordo). Clic su una freccia: si apre il dettaglio.
 
 Introduzione (nulla da cliccare): "Marta usa un assistente personale. Aurora ha un negozio online e tanti sistemi dietro. Vediamo cosa può fare l'assistente senza integrazioni su misura, con quali permessi, e come Aurora resta in controllo." Il pannello è vuoto e c'è la legenda dei colori.
 
@@ -10,7 +10,7 @@ Se qualcosa va storto: "Ricomincia" nella barra in alto, oppure `make reset`.
 
 ## Chat dal vivo (consigliata)
 
-Il diagramma è la vista principale; la chat è in basso a destra e si riduce a un solo campo di testo. "Ricomincia" riporta tutto ai dati iniziali. Il menu ⚙ ha due voci: Motore (modello o regole) e Istantaneo.
+Il diagramma è in alto, la chat in basso e si riduce a un solo campo di testo. Prodotti, carrello e ordini arrivano anche come card con foto: taglia e "Aggiungi al carrello", "Procedi al checkout", "Rendi" scrivono la frase in chat come se Marta la digitasse, poi consenso e conferme restano quelli di sempre. "Ricomincia" riporta tutto ai dati iniziali. Il menu ⚙ ha due voci: Motore (modello o regole) e Istantaneo.
 
 La chat copre solo quattro percorsi: catalogo, carrello e checkout, storico ordini, reso. Qualsiasi altra richiesta riceve "Posso aiutarti con catalogo, carrello e acquisto, ordini e resi." Gli esempi seguono l'ordine della demo.
 

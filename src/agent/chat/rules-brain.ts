@@ -14,6 +14,14 @@ const call = (name: string, args: Record<string, unknown> = {}): BrainOutput => 
 const say = (text: string): BrainOutput => ({ text, toolCalls: [] });
 const product = (t: string) => t.match(PRODUCTS)?.[1]?.toLowerCase() ?? t.replace(/[?!.]/g, "").split(/\s+/).slice(-1)[0];
 const orderNo = (t: string) => t.match(/\b(\d{3,10})\b/)?.[1];
+const ARTICLE = /^(?:il|lo|la|i|gli|le|un|una|uno)\s+|^(?:l'|un')\s*/i;
+// The product as Marta (or a card button) names it, e.g. "Giacca Stormline Insulated"; else the known word.
+const named = (t: string, re: RegExp) => {
+    const m = t.match(re)?.[1]?.trim().replace(ARTICLE, "").toLowerCase();
+    return m && m.length > 1 ? m : product(t);
+};
+const ADD = /\b(?:aggiung\w*|metti\w*)\s+(.+?)(?:\s+taglia\s+\S+)?(?:\s+(?:al|nel)\s+carrello)?\s*[.!?]*$/i;
+const RETURN = /\b(?:rend\w*|restitu\w*)\s+(.+?)\s+(?:dell'|dall'|del\s+|dal\s+)?ordine\b/i;
 
 const size = (t: string) => {
     const m = t.match(SIZE);
@@ -32,10 +40,10 @@ const INTENTS: Intent[] = [
     {
         name: "reso",
         test: (t) => /\b(rend\w*|reso|resi|restitu\w*)\b/i.test(t) && orderNo(t) !== undefined,
-        act: (t) => call("avvia_reso", { ordine: orderNo(t), articolo: product(t), motivo: (t.match(/perch[ée]\s+(.+)$/i)?.[1] ?? "Richiesto da Marta in chat").slice(0, 200) }),
+        act: (t) => call("avvia_reso", { ordine: orderNo(t), articolo: named(t, RETURN), motivo: (t.match(/perch[ée]\s+(.+)$/i)?.[1] ?? "Richiesto da Marta in chat").slice(0, 200) }),
     },
     { name: "checkout", test: (t) => /checkout|procedi|\bacquista\b|completa l'acquisto|\bcompr(a|o|are)\b|conferma l'ordine/i.test(t), act: () => call("checkout", {}) },
-    { name: "aggiungi al carrello", test: (t) => /\b(aggiung\w*|metti\w*)\b/i.test(t), act: (t) => call("aggiungi_al_carrello", withSize(t, "taglia", { prodotto: product(t.replace(/\bal carrello\b|\bnel carrello\b/gi, "")) })) },
+    { name: "aggiungi al carrello", test: (t) => /\b(aggiung\w*|metti\w*)\b/i.test(t), act: (t) => call("aggiungi_al_carrello", withSize(t, "taglia", { prodotto: named(t, ADD) })) },
     { name: "carrello", test: (t) => /carrell/i.test(t), act: () => call("vedi_carrello", {}) },
     { name: "dettaglio ordine", test: (t) => /\bordine\b/i.test(t) && orderNo(t) !== undefined, act: (t) => call("dettaglio_ordine", { numero: orderNo(t) }) },
     { name: "ordini", test: (t) => /\bordini\b|\bmiei acquisti\b|storico/i.test(t), act: () => call("elenca_ordini", {}) },

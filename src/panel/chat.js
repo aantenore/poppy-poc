@@ -1,5 +1,8 @@
-// Chat with Marta's assistant: a small card in the corner, closable to a single input. Text from
-// the assistant and the Company is always shown as text, never as HTML. Consent and confirmation
+// Chat with Marta's assistant: a band at the bottom of the screen, its height set by the splitter,
+// closable to a single input. Text from the assistant and the Company is always shown as text,
+// never as HTML. Product, cart and order cards are drawn here from the structured data the agent's
+// code returns with the reply (never from the model's text); their buttons write a sentence in the
+// chat, so every action goes through the agent and the shop like a typed one. Consent and confirmation
 // cards are answered here by Marta, not by the assistant. The protocol steps are in the diagram;
 // the answer (or card) shows when the diagram draws the turn's last line, so pause, step and speed
 // apply to both. "Istantaneo" shows it without waiting.
@@ -127,8 +130,119 @@ function confirmCard(p) {
     return c;
 }
 
+// ---- cards from the shop's data --------------------------------------------------------------
+
+const money = (p) => `${Number(p.amount).toLocaleString("it-IT", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${p.currency}`;
+// Photos come through the agent's server, which accepts only the shop's own image URLs.
+function photo(url, alt, cls) {
+    const box = el("div", cls);
+    if (url) {
+        const img = el("img");
+        img.src = `/shop-image?src=${encodeURIComponent(url)}`;
+        img.alt = alt;
+        img.loading = "lazy";
+        img.decoding = "async";
+        img.addEventListener("error", () => img.remove());
+        box.append(img);
+    }
+    return box;
+}
+const ask = (text) => () => send(text);
+
+function productCard(p) {
+    const c = el("article", "shop-card product");
+    c.append(photo(p.image, p.name, "photo"), el("h4", "", p.name), el("p", "price", money(p.price)));
+    const add = el("button", "primary", "Aggiungi al carrello");
+    add.type = "button";
+    const one = p.sizes.length === 1 && p.sizes[0].code === "U";
+    let chosen = one ? p.sizes[0] : null;
+    if (one) c.append(el("p", "muted", "Taglia unica"));
+    else {
+        const sizes = el("div", "sizes");
+        sizes.setAttribute("role", "group");
+        sizes.setAttribute("aria-label", `Taglie di ${p.name}`);
+        for (const s of p.sizes) {
+            const b = el("button", "size", s.label);
+            b.type = "button";
+            b.setAttribute("aria-pressed", "false");
+            b.addEventListener("click", () => {
+                chosen = s;
+                for (const o of sizes.children) o.setAttribute("aria-pressed", String(o === b));
+                add.disabled = false;
+            });
+            sizes.append(b);
+        }
+        c.append(sizes);
+    }
+    add.disabled = !chosen;
+    add.addEventListener("click", () => send(one ? `Aggiungi ${p.name} al carrello` : `Aggiungi ${p.name} taglia ${chosen.code} al carrello`));
+    c.append(add);
+    return c;
+}
+
+function cartCard(cart) {
+    const c = el("article", "shop-card cart");
+    c.append(el("h4", "", "Carrello"));
+    const list = el("ul", "lines");
+    for (const i of cart.items) {
+        const li = el("li");
+        li.append(photo(i.image, i.name, "thumb"), el("span", "what", `${i.name} (${i.size})`), el("span", "qty", `× ${i.quantity}`), el("span", "amount", money({ amount: i.price.amount * i.quantity, currency: i.price.currency })));
+        list.append(li);
+    }
+    c.append(list, el("p", "total", `Totale ${money(cart.total)}`));
+    if (cart.items.length) {
+        const go = el("button", "primary", "Procedi al checkout");
+        go.type = "button";
+        go.addEventListener("click", ask("Procedi al checkout"));
+        c.append(go);
+    }
+    return c;
+}
+
+function ordersCard(orders) {
+    const box = el("div", "shop-cards stack");
+    for (const o of orders) {
+        const c = el("article", "shop-card order");
+        c.append(el("h4", "", `Ordine #${o.orderId}`), el("p", "muted", `${o.placedAt} · ${o.status}`));
+        const list = el("ul", "lines");
+        for (const i of o.items) {
+            const li = el("li");
+            li.append(photo(i.image, i.name, "thumb"), el("span", "what", `${i.name} (${i.size})`));
+            if (i.returnable) {
+                const r = el("button", "secondary", "Rendi");
+                r.type = "button";
+                r.setAttribute("aria-label", `Rendi ${i.name} dell'ordine ${o.orderId}`);
+                r.addEventListener("click", ask(`Voglio rendere ${i.name} dell'ordine ${o.orderId}`));
+                li.append(r);
+            }
+            list.append(li);
+        }
+        c.append(list);
+        box.append(c);
+    }
+    return box;
+}
+
+function cards(list) {
+    const li = el("li", "msg cards");
+    for (const card of list) {
+        if (card.kind === "products" && card.products.length) {
+            const row = el("div", "shop-cards row");
+            row.setAttribute("aria-label", "Prodotti");
+            for (const p of card.products) row.append(productCard(p));
+            li.append(row);
+        } else if (card.kind === "cart") li.append(cartCard(card));
+        else if (card.kind === "orders" && card.orders.length) li.append(ordersCard(card.orders));
+    }
+    if (li.childElementCount) {
+        $("#chat-log").append(li);
+        scrollLog();
+    }
+}
+
 function show(r) {
     if (r.reply) bubble("agent", r.reply);
+    if (r.cards?.length) cards(r.cards);
     if (r.stopped) bubble("banner", `Agente fermato: ${r.stopped.message}`);
     if (r.error) {
         const li = bubble("banner", r.error);
@@ -318,6 +432,85 @@ function setOpen(on) {
     t.setAttribute("aria-expanded", String(on));
     t.setAttribute("aria-label", on ? "Riduci la chat" : "Apri la chat");
     document.body.classList.toggle("chat-open", on);
+    applyHeight();
+}
+
+// ---- the chat's height: a splitter between the diagram and the chat ------------------------
+
+const HEIGHT_KEY = "poppy.chatHeight"; // this browser only; storage may be unavailable
+const MIN_CHAT = 160; // px: the input and a few lines
+const MIN_DIAGRAM = 160; // px: the column heads and a few rows
+const DEFAULT_SHARE = 0.4; // of the window, until Marta drags the splitter
+let chatHeight = 0;
+let chosenHeight = false;
+
+function barHeight() {
+    return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bar")) || 44;
+}
+
+function clampHeight(h) {
+    const max = Math.max(MIN_CHAT, window.innerHeight - barHeight() - MIN_DIAGRAM);
+    return Math.round(Math.min(max, Math.max(MIN_CHAT, h)));
+}
+
+function applyHeight() {
+    const open = $("#chat").classList.contains("open");
+    const h = open ? chatHeight : $("#chat-form").offsetHeight + 1;
+    document.documentElement.style.setProperty("--chat-h", `${h}px`);
+    const s = $("#chat-splitter");
+    s.setAttribute("aria-valuenow", String(chatHeight));
+    s.setAttribute("aria-valuemin", String(MIN_CHAT));
+    s.setAttribute("aria-valuemax", String(clampHeight(Infinity)));
+}
+
+function saveHeight() {
+    chosenHeight = true;
+    try {
+        localStorage.setItem(HEIGHT_KEY, String(chatHeight));
+    } catch {
+        // private window or storage off: the height lasts until reload
+    }
+}
+
+function initHeight() {
+    let stored;
+    try {
+        stored = Number(localStorage.getItem(HEIGHT_KEY)) || undefined;
+    } catch {
+        stored = undefined;
+    }
+    chosenHeight = stored !== undefined;
+    chatHeight = clampHeight(stored ?? window.innerHeight * DEFAULT_SHARE);
+    const s = $("#chat-splitter");
+    s.addEventListener("pointerdown", (e) => {
+        s.setPointerCapture(e.pointerId);
+        document.body.classList.add("resizing");
+        const move = (ev) => {
+            chatHeight = clampHeight(window.innerHeight - ev.clientY);
+            applyHeight();
+        };
+        const up = () => {
+            s.removeEventListener("pointermove", move);
+            document.body.classList.remove("resizing");
+            saveHeight();
+        };
+        s.addEventListener("pointermove", move);
+        s.addEventListener("pointerup", up, { once: true });
+        s.addEventListener("pointercancel", up, { once: true });
+    });
+    s.addEventListener("keydown", (e) => {
+        const step = e.shiftKey ? 96 : 24;
+        if (e.key === "ArrowUp") chatHeight = clampHeight(chatHeight + step);
+        else if (e.key === "ArrowDown") chatHeight = clampHeight(chatHeight - step);
+        else return;
+        e.preventDefault();
+        applyHeight();
+        saveHeight();
+    });
+    window.addEventListener("resize", () => {
+        chatHeight = clampHeight(chosenHeight ? chatHeight : window.innerHeight * DEFAULT_SHARE);
+        applyHeight();
+    });
 }
 
 async function init() {
@@ -332,6 +525,7 @@ async function init() {
     }
     state.info = await api("/api/chat");
     renderSettings();
+    initHeight();
     setOpen(true);
     $("#chat-form").addEventListener("submit", (e) => {
         e.preventDefault();

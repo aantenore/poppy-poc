@@ -1,0 +1,58 @@
+// Cards the panel draws under the agent's answer: built by code from the shop's structured data,
+// never from the model's text. The shop is untrusted content (10.1): text is shown as text, and an
+// image is kept only when it is an https URL on the shop's own origin under /images/.
+
+export type CardSize = { code: string; label: string };
+export type ProductCard = { kind: "products"; products: { sku: string; name: string; price: { amount: number; currency: string }; sizes: CardSize[]; image?: string }[] };
+export type CartCard = { kind: "cart"; items: { name: string; size: string; quantity: number; price: { amount: number; currency: string }; image?: string }[]; total: { amount: number; currency: string } };
+export type OrdersCard = { kind: "orders"; orders: { orderId: string; placedAt: string; status: string; items: { name: string; size: string; image?: string; returnable: boolean }[] }[] };
+export type Card = ProductCard | CartCard | OrdersCard;
+
+const IMAGE_PATH = /^\/images\/[a-z0-9-]{1,64}\.(jpg|png|webp)$/;
+
+export function shopImage(url: unknown, shopOrigin: string): string | undefined {
+    if (typeof url !== "string") return undefined;
+    try {
+        const u = new URL(url);
+        return u.protocol === "https:" && u.origin === shopOrigin && IMAGE_PATH.test(u.pathname) && !u.search && !u.hash ? u.href : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+const text = (v: unknown, max = 120) => String(v ?? "").slice(0, max);
+const money = (p: any) => ({ amount: Number(p?.amount ?? 0), currency: text(p?.currency ?? "EUR", 3) });
+
+export function productsCard(products: any[], origin: string, sizeText: (s: string) => string): ProductCard {
+    return {
+        kind: "products",
+        products: products.slice(0, 8).map((p) => ({
+            sku: text(p.sku, 40),
+            name: text(p.name),
+            price: money(p.price),
+            sizes: ((p.sizes ?? []) as unknown[]).slice(0, 12).map((s) => ({ code: text(s, 8), label: sizeText(text(s, 8)) })),
+            image: shopImage(p.image, origin),
+        })),
+    };
+}
+
+export function cartCard(cart: any, origin: string, sizeText: (s: string) => string): CartCard {
+    return {
+        kind: "cart",
+        items: ((cart?.items ?? []) as any[]).slice(0, 20).map((i) => ({ name: text(i.name), size: sizeText(text(i.size, 8)), quantity: Number(i.quantity ?? 1), price: money(i.price), image: shopImage(i.image, origin) })),
+        total: money(cart?.total),
+    };
+}
+
+export function ordersCard(orders: any[], origin: string, sizeText: (s: string) => string, statusText: (s: string) => string): OrdersCard {
+    return {
+        kind: "orders",
+        orders: orders.slice(0, 10).map((o) => ({
+            orderId: text(o.orderId, 20),
+            placedAt: text(o.placedAt, 20),
+            status: statusText(text(o.status, 30)),
+            // Only a delivered item can be returned: the button appears only there.
+            items: ((o.items ?? []) as any[]).slice(0, 10).map((i) => ({ name: text(i.name), size: sizeText(text(i.size, 8)), image: shopImage(i.image, origin), returnable: i.status === "delivered" })),
+        })),
+    };
+}

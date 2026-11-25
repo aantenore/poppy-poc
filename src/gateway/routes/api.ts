@@ -4,6 +4,7 @@
 import type { FastifyInstance } from "fastify";
 import { API_BASE, OPENAPI_PATH, scopeDescriptions } from "../documents.ts";
 import { contextFrom } from "../services.ts";
+import { withImage } from "../images.ts";
 
 export function apiRoutes(app: FastifyInstance): void {
     const { config, brand, services } = app.gatewayDeps;
@@ -16,13 +17,14 @@ export function apiRoutes(app: FastifyInstance): void {
     app.get(`${API_BASE}/products`, async (req) => {
         const poppy = await app.requireSession(req);
         const q = String((req.query as { q?: string }).q ?? "");
-        return services.call("catalog", "GET", `/products?q=${encodeURIComponent(q)}`, contextFrom(brand.id, poppy));
+        const res = await services.call<{ products: { image?: unknown }[] }>("catalog", "GET", `/products?q=${encodeURIComponent(q)}`, contextFrom(brand.id, poppy));
+        return { products: res.products.map((p) => withImage(brand, p)) };
     });
 
     app.get(`${API_BASE}/products/:sku`, async (req) => {
         const poppy = await app.requireSession(req);
         const { sku } = req.params as { sku: string };
-        return services.call("catalog", "GET", `/products/${encodeURIComponent(sku)}`, contextFrom(brand.id, poppy));
+        return withImage(brand, await services.call<{ image?: unknown }>("catalog", "GET", `/products/${encodeURIComponent(sku)}`, contextFrom(brand.id, poppy)));
     });
 
     app.get(`${API_BASE}/products/:sku/availability`, async (req) => {
@@ -77,6 +79,7 @@ export function apiRoutes(app: FastifyInstance): void {
                             price: { type: "object", properties: { amount: { type: "number" }, currency: { type: "string" } } },
                             sizes: { type: "array", items: { type: "string" } },
                             description: { type: "string" },
+                            image: { type: "string", format: "uri", description: "Foto del prodotto, sul dominio del negozio" },
                         },
                     },
                     Money: { type: "object", properties: { amount: { type: "number" }, currency: { type: "string" } }, required: ["amount", "currency"] },

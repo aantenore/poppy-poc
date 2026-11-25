@@ -8,18 +8,20 @@ import { HttpError } from "../app.ts";
 import { requireScopes } from "../scopes.ts";
 import { contextFrom } from "../services.ts";
 import { IdempotencyKeys } from "../idempotency.ts";
+import { withImage } from "../images.ts";
+import type { Brand } from "../../shared/config.ts";
 
 export const CHECKOUT_SCOPES = ["orders:create"];
 const MAX_QUANTITY = 10;
 
 type Money = { amount: number; currency: string };
-type CartItem = { sku: string; name: string; size: string; quantity: number; price: Money };
+type CartItem = { sku: string; name: string; size: string; quantity: number; price: Money; image?: string };
 type Cart = { items: CartItem[]; total: Money };
 type Profile = { shippingAddress: string; paymentMethod: string };
-type Product = { sku: string; name: string; price: Money; sizes: string[] };
+type Product = { sku: string; name: string; price: Money; sizes: string[]; image?: string };
 
-const cartView = (c: Cart) => ({
-    items: c.items.map((i) => ({ sku: i.sku, name: i.name, size: i.size, quantity: i.quantity, price: i.price })),
+const cartView = (brand: Brand, c: Cart) => ({
+    items: c.items.map((i) => withImage(brand, { sku: i.sku, name: i.name, size: i.size, quantity: i.quantity, price: i.price, image: i.image })),
     total: c.total,
 });
 
@@ -30,7 +32,7 @@ export function cartRoutes(app: FastifyInstance): void {
 
     app.get(`${API_BASE}/cart`, async (req) => {
         const poppy = await app.requireSession(req);
-        return cartView(await services.call<Cart>("orders", "GET", "/cart", contextFrom(brand.id, poppy)));
+        return cartView(brand, await services.call<Cart>("orders", "GET", "/cart", contextFrom(brand.id, poppy)));
     });
 
     // Name and price come from the catalog, never from the request.
@@ -44,8 +46,8 @@ export function cartRoutes(app: FastifyInstance): void {
         const product = await services.call<Product>("catalog", "GET", `/products/${encodeURIComponent(body.sku)}`, ctx);
         const size = (body.size as string | undefined) ?? (product.sizes.length === 1 ? product.sizes[0] : undefined);
         if (!size || !product.sizes.includes(size)) throw new HttpError(400, { error: "invalid_request", error_description: `size must be one of ${product.sizes.join(", ")}` });
-        const cart = await services.call<Cart>("orders", "POST", "/cart/items", ctx, { sku: product.sku, name: product.name, size, quantity, price: product.price });
-        return reply.code(201).send(cartView(cart));
+        const cart = await services.call<Cart>("orders", "POST", "/cart/items", ctx, { sku: product.sku, name: product.name, size, quantity, price: product.price, ...(product.image ? { image: product.image } : {}) });
+        return reply.code(201).send(cartView(brand, cart));
     });
 
     // What the purchase would be: cart, total, address and payment method saved on the account.
@@ -55,7 +57,7 @@ export function cartRoutes(app: FastifyInstance): void {
         const ctx = contextFrom(brand.id, poppy);
         const cart = await services.call<Cart>("orders", "GET", "/cart", ctx);
         const profile = await services.call<Profile>("orders", "GET", "/checkout-profile", ctx);
-        return { ...cartView(cart), shipping_address: profile.shippingAddress, payment_method: profile.paymentMethod };
+        return { ...cartView(brand, cart), shipping_address: profile.shippingAddress, payment_method: profile.paymentMethod };
     });
 
     app.post(`${API_BASE}/checkout`, async (req, reply) => {
@@ -88,7 +90,7 @@ export function cartRoutes(app: FastifyInstance): void {
                     order_id: order.orderId,
                     placed_at: order.placedAt,
                     status: order.status,
-                    ...cartView(cart),
+                    ...cartView(brand, cart),
                     shipping_address: profile.shippingAddress,
                     payment: { charge_id: charge.chargeId, method: profile.paymentMethod, simulated: charge.simulated },
                 },

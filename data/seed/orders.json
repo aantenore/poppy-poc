@@ -7,8 +7,8 @@
       "placedAt": "2026-11-02",
       "status": "delivered",
       "items": [
-        { "itemId": "itm_1042_1", "sku": "OUT-JKT-STORM", "name": "Giacca Stormline", "size": "M", "quantity": 1, "price": { "amount": 189, "currency": "EUR" }, "status": "delivered", "warehouse": "MAG-VR" },
-        { "itemId": "itm_1042_2", "sku": "OUT-PACK-30", "name": "Zaino Trail 30", "size": "U", "quantity": 1, "price": { "amount": 99, "currency": "EUR" }, "status": "delivered", "warehouse": "MAG-VR" }
+        { "itemId": "itm_1042_1", "sku": "OUT-JKT-STORM", "image": "images/storm.jpg", "name": "Giacca Stormline", "size": "M", "quantity": 1, "price": { "amount": 189, "currency": "EUR" }, "status": "delivered", "warehouse": "MAG-VR" },
+        { "itemId": "itm_1042_2", "sku": "OUT-PACK-30", "image": "images/pack-30.jpg", "name": "Zaino Trail 30", "size": "U", "quantity": 1, "price": { "amount": 99, "currency": "EUR" }, "status": "delivered", "warehouse": "MAG-VR" }
       ],
       "payment": { "method": "card", "last4": "4242" }
     },
@@ -19,7 +19,7 @@
       "placedAt": "2026-10-12",
       "status": "delivered",
       "items": [
-        { "itemId": "itm_1038_1", "sku": "OUT-BOOT-RIDGE", "name": "Scarponcino Ridge", "size": "42", "quantity": 1, "price": { "amount": 165, "currency": "EUR" }, "status": "delivered", "warehouse": "MAG-VR" }
+        { "itemId": "itm_1038_1", "sku": "OUT-BOOT-RIDGE", "image": "images/boot-ridge.jpg", "name": "Scarponcino Ridge", "size": "42", "quantity": 1, "price": { "amount": 165, "currency": "EUR" }, "status": "delivered", "warehouse": "MAG-VR" }
       ],
       "payment": { "method": "card", "last4": "4242" }
     }

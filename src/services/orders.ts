@@ -19,6 +19,7 @@ export type OrderItem = {
     status: string;
     warehouse: string;
     returnId?: string;
+    image?: string;
 };
 export type Order = {
     orderId: string;
@@ -30,12 +31,12 @@ export type Order = {
     payment: { method: string; last4?: string; chargeId?: string };
     shippingAddress?: string;
 };
-export type CartItem = { sku: string; name: string; size: string; quantity: number; price: Money };
+export type CartItem = { sku: string; name: string; size: string; quantity: number; price: Money; image?: string };
 export type Cart = { items: CartItem[]; total: Money };
 
 const ReturnBody = z.object({ returnId: z.string().min(1) });
 const Money = z.object({ amount: z.number().nonnegative(), currency: z.string().length(3) });
-const CartItemBody = z.object({ sku: z.string().min(1), name: z.string().min(1), size: z.string().min(1), quantity: z.number().int().positive().max(10), price: Money });
+const CartItemBody = z.object({ sku: z.string().min(1), name: z.string().min(1), size: z.string().min(1), quantity: z.number().int().positive().max(10), price: Money, image: z.string().max(200).optional() });
 const CreateOrderBody = z.object({
     items: z.array(CartItemBody).min(1),
     shippingAddress: z.string().min(1),
@@ -126,7 +127,7 @@ export function ordersRoutes(app: FastifyInstance, _deps?: RouteDeps): () => voi
                 brand: req.internal.brand,
                 placedAt: new Date().toISOString().slice(0, 10),
                 status: "confirmed",
-                items: body.items.map((i, n) => ({ itemId: `itm_${orderId}_${n + 1}`, sku: i.sku, name: i.name, size: i.size, quantity: i.quantity, price: i.price, status: "confirmed", warehouse: WAREHOUSE })),
+                items: body.items.map((i, n) => ({ itemId: `itm_${orderId}_${n + 1}`, sku: i.sku, name: i.name, size: i.size, quantity: i.quantity, price: i.price, status: "confirmed", warehouse: WAREHOUSE, ...(i.image ? { image: i.image } : {}) })),
                 payment: { method: body.paymentMethod, chargeId: body.chargeId },
                 shippingAddress: body.shippingAddress,
             };

@@ -15,6 +15,7 @@ import { apiRoutes } from "./routes/api.ts";
 import { accountRoutes } from "./routes/account.ts";
 import { cartRoutes } from "./routes/cart.ts";
 import { labelRoutes } from "./routes/labels.ts";
+import { imageRoutes } from "./images.ts";
 import { NoopAudit, type AuditPort } from "../shared/audit.ts";
 
 export type GatewayDeps = {
@@ -193,6 +194,7 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
     accountRoutes(app);
     cartRoutes(app);
     labelRoutes(app);
+    imageRoutes(app);
     return app;
 }
 

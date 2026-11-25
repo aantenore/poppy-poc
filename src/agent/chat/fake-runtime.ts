@@ -4,22 +4,27 @@ import { readFileSync } from "node:fs";
 import type { BrandProfile } from "./brain.ts";
 import type { ToolOutcome, ToolRuntime } from "./agent.ts";
 import { notReturnable, statusIt, toolByName } from "./tools.ts";
+import { cartCard, ordersCard, productsCard } from "./cards.ts";
 import { sizeCode, sizeText } from "../../shared/sizes.ts";
 
 const seed = (f: string) => JSON.parse(readFileSync(new URL(`../../../data/seed/${f}`, import.meta.url), "utf8"));
+
+// The shop's origin as the gateway reports it in image URLs.
+export const FAKE_SHOP = "https://aurora-outdoor.localhost";
 
 export class FakeRuntime implements ToolRuntime {
     readonly executed: string[] = [];
     readonly returns: { ordine: string; articolo: string }[] = [];
     readonly purchases: string[] = [];
-    private cartItems: { name: string; sku: string; size: string; quantity: number; price: { amount: number; currency: string } }[] = [];
+    private cartItems: { name: string; sku: string; size: string; quantity: number; price: { amount: number; currency: string }; image?: string }[] = [];
     readonly signIns: string[][] = [];
     private granted = new Set<string>();
     // What Marta approves on the Company's page; by default everything asked.
     approve: (scopes: string[]) => string[] = (s) => s;
     // Extra fields mixed into every result (tests use it to plant credentials).
     extra: Record<string, unknown> = {};
-    private products = (seed("catalog.json") as any[]).filter((p) => p.brand === "aurora-outdoor");
+    // Images as the gateway serves them: absolute, on the shop's origin.
+    private products = (seed("catalog.json") as any[]).filter((p) => p.brand === "aurora-outdoor").map((p) => ({ ...p, image: p.image ? `${FAKE_SHOP}/${p.image}` : undefined }));
     private orders = ((seed("orders.json") as { orders: any[] }).orders ?? []).filter((o) => o.brand === "aurora-outdoor");
 
     profile(): BrandProfile {
@@ -43,6 +48,14 @@ export class FakeRuntime implements ToolRuntime {
     private item(n: string, article: string) {
         const words = article.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
         return this.order(n)?.items.find((i: any) => words.some((w) => i.name.toLowerCase().includes(w.slice(0, Math.max(4, w.length - 1)))));
+    }
+
+    private withCartCard(outcome: ToolOutcome): ToolOutcome {
+        return outcome.kind === "ok" ? { ...outcome, card: cartCard({ items: this.cartItems, total: this.cart().total }, FAKE_SHOP, sizeText) } : outcome;
+    }
+
+    private withImages(o: any) {
+        return { ...o, items: (o.items ?? []).map((i: any) => ({ ...i, image: i.image && !String(i.image).startsWith("https:") ? `${FAKE_SHOP}/${i.image}` : i.image })) };
     }
 
     private cart() {
@@ -71,18 +84,20 @@ export class FakeRuntime implements ToolRuntime {
             case "cerca_prodotti": {
                 const products = this.products.filter((p) => `${p.name} ${p.category}`.toLowerCase().includes(q(args.testo)));
                 const first = products[0];
-                return ok({ products: products.map((p) => ({ ...p, sizes: p.sizes.map(sizeText) })), availability: first ? { sku: first.sku, name: first.name, size: args.taglia ? sizeText(sizeCode(String(args.taglia))) : null, locations: [{ name: "Magazzino centrale Verona", type: "warehouse", quantity: 12 }] } : undefined });
+                const card = productsCard(products, FAKE_SHOP, sizeText);
+                return { ...ok({ products: products.map((p) => ({ ...p, image: undefined, sizes: p.sizes.map(sizeText) })), availability: first ? { sku: first.sku, name: first.name, size: args.taglia ? sizeText(sizeCode(String(args.taglia))) : null, locations: [{ name: "Magazzino centrale Verona", type: "warehouse", quantity: 12 }] } : undefined }), card } as ToolOutcome;
             }
             case "aggiungi_al_carrello": {
-                const p = this.products.find((x) => `${x.name} ${x.sku}`.toLowerCase().includes(q(args.prodotto)));
+                const wanted = String(args.prodotto ?? "").toLowerCase();
+                const p = this.products.find((x) => x.name.toLowerCase() === wanted) ?? this.products.find((x) => `${x.name} ${x.sku}`.toLowerCase().includes(q(args.prodotto)));
                 if (!p) return { kind: "error", message: "Prodotto non trovato." };
                 const size = args.taglia ? sizeCode(String(args.taglia)) : p.sizes.length === 1 ? p.sizes[0] : undefined;
                 if (!size || !p.sizes.includes(size)) return { kind: "error", message: `Per «${p.name}» serve una taglia valida.` };
-                this.cartItems.push({ name: p.name, sku: p.sku, size, quantity: Number(args.quantita ?? 1), price: p.price });
-                return ok(this.cart());
+                this.cartItems.push({ name: p.name, sku: p.sku, size, quantity: Number(args.quantita ?? 1), price: p.price, image: p.image });
+                return this.withCartCard(ok(this.cart()));
             }
             case "vedi_carrello":
-                return ok(this.cart());
+                return this.withCartCard(ok(this.cart()));
             case "checkout": {
                 if (!this.cartItems.length) return { kind: "error", message: "Il carrello è vuoto: non c'è niente da acquistare." };
                 const orderId = String(1043 + this.purchases.length);
@@ -93,10 +108,10 @@ export class FakeRuntime implements ToolRuntime {
                 return ok({ order_id: orderId, status: "confirmed", ...c, payment: { simulated: true } });
             }
             case "elenca_ordini":
-                return ok({ orders: this.orders.map((o) => ({ orderId: o.orderId, placedAt: o.placedAt, status: statusIt(o.status) })) });
+                return { ...ok({ orders: this.orders.map((o) => ({ orderId: o.orderId, placedAt: o.placedAt, status: statusIt(o.status) })) }), card: ordersCard(this.orders.map((o) => this.withImages(o)), FAKE_SHOP, sizeText, statusIt) } as ToolOutcome;
             case "dettaglio_ordine": {
                 const o = this.order(String(args.numero));
-                return o ? ok({ ...o, status: statusIt(o.status) }) : { kind: "error", message: "Il negozio non l'ha trovato." };
+                return o ? ({ ...ok({ ...o, status: statusIt(o.status) }), card: ordersCard([this.withImages(o)], FAKE_SHOP, sizeText, statusIt) } as ToolOutcome) : { kind: "error", message: "Il negozio non l'ha trovato." };
             }
             case "avvia_reso": {
                 const item = this.item(String(args.ordine), String(args.articolo));

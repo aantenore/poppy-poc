@@ -16,7 +16,7 @@ open http://localhost:8088
 ```
 
 - `make up`: genera i segreti locali in `.local/`, scarica il kit del protocollo in `vendor/` con verifica del checksum, avvia lo stack e pubblica la CA locale.
-- `http://localhost:8088`: il pannello. Il **diagramma di sequenza** occupa tutta la finestra e si riempie riga per riga: chi parla con chi, con quale credenziale e con quale esito. Clic su una freccia per il dettaglio (spiegazione, richiesta, risposta, credenziali decodificate, chiamate collegate, copia come curl). In basso a destra la **chat**: scrivi come Marta al suo assistente. Nel menu ⚙ il motore (modello o regole) e la modalità Istantaneo.
+- `http://localhost:8088`: il pannello. Il **diagramma di sequenza** occupa tutta la finestra e si riempie riga per riga: chi parla con chi, con quale credenziale e con quale esito. Clic su una freccia per il dettaglio (spiegazione, richiesta, risposta, credenziali decodificate, chiamate collegate, copia come curl). In basso la **chat**, a tutta larghezza (l'altezza si regola trascinando il bordo): scrivi come Marta al suo assistente. Le risposte su prodotti, carrello e ordini hanno card con foto e pulsanti (taglia, "Aggiungi al carrello", "Procedi al checkout", "Rendi"); un pulsante scrive la frase in chat, come se Marta la digitasse. Nel menu ⚙ il motore (modello o regole) e la modalità Istantaneo.
 
 Altri comandi:
 

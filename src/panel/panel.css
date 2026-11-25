@@ -73,9 +73,8 @@ body.working .progress::after { content: ""; position: absolute; inset: 0 auto 0
 .band-demo { width: 24px; height: 12px; background: #F5F3FF; border: 1px solid #E4DCFB; border-radius: 2px; }
 
 /* ---- the diagram ---- */
-#center { position: fixed; inset: var(--bar) 0 0 0; }
-/* The open chat keeps its own space: the diagram never runs under it. */
-body.chat-open #center { right: calc(360px + 2 * var(--s4)); }
+/* The diagram above, the chat below: --chat-h is set by the splitter (chat.js). */
+#center { position: fixed; inset: var(--bar) 0 var(--chat-h, 40vh) 0; }
 
 #sq-scroll { position: absolute; inset: 0; overflow: auto; }
 /* No border or padding on the svgs: their box must equal their viewBox, or the content is scaled. */
@@ -136,8 +135,12 @@ body.chat-open #center { right: calc(360px + 2 * var(--s4)); }
 .pill-button { position: absolute; left: 50%; bottom: var(--s5); transform: translateX(-50%); padding: var(--s2) var(--s4); border: none; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 600; box-shadow: var(--shadow); }
 
 /* ---- chat: a card in the corner; closed, only the input ---- */
-.chat { position: fixed; right: var(--s4); bottom: var(--s4); width: 360px; max-width: calc(100vw - 2 * var(--s4)); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 4px 16px rgba(28, 25, 23, .10); z-index: 5; }
-.chat.open { height: min(480px, calc(100vh - var(--bar) - 32px)); border-radius: var(--r2); }
+.chat { position: fixed; left: 0; right: 0; bottom: 0; height: var(--chat-h, 40vh); display: flex; flex-direction: column; background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(28, 25, 23, .06); z-index: 5; }
+#chat-splitter { position: absolute; top: -5px; left: 0; right: 0; height: 10px; cursor: row-resize; z-index: 6; touch-action: none; }
+#chat-splitter::after { content: ""; position: absolute; left: 50%; top: 3px; width: 48px; height: 4px; margin-left: -24px; border-radius: 2px; background: var(--line); }
+#chat-splitter:hover::after, #chat-splitter:focus-visible::after, body.resizing #chat-splitter::after { background: var(--muted); }
+body.resizing { cursor: row-resize; user-select: none; }
+.chat:not(.open) #chat-splitter { display: none; }
 .chat-head { display: flex; justify-content: space-between; align-items: center; padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line); }
 #chat-log { list-style: none; margin: 0; padding: var(--s3); flex: 1; overflow: auto; display: flex; flex-direction: column; gap: var(--s2); }
 #chat-log .msg { max-width: 88%; }
@@ -234,8 +237,27 @@ td code { word-break: break-all; }
   .explain, .facts { grid-template-columns: 1fr; }
 }
 
-/* Narrow screens: the open chat is a bottom sheet and the diagram stops above it. */
-@media (max-width: 1100px) {
-  body.chat-open #center { right: 0; bottom: calc(min(480px, 50vh) + 2 * var(--s4)); }
-  .chat.open { left: var(--s4); width: auto; max-width: none; height: min(480px, 50vh); }
-}
+/* ---- cards from the shop's data, in the chat ---- */
+#chat-log .msg.cards { align-self: stretch; max-width: none; }
+.shop-cards.row { display: flex; gap: var(--s3); overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 2px var(--s2); }
+.shop-cards.stack { display: flex; flex-direction: column; gap: var(--s2); max-width: 640px; }
+.shop-card { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r2); background: var(--surface); }
+.shop-card h4 { margin: 0; font-size: var(--f-md); }
+.shop-card p { margin: 0; }
+.shop-card .price, .shop-card .total { font-weight: 600; }
+/* A product: square photo (cropped, the shop's photos are not square) beside its details. */
+.shop-card.product { flex: 0 0 280px; display: grid; grid-template-columns: 96px 1fr; grid-auto-rows: min-content; column-gap: var(--s3); row-gap: var(--s1); scroll-snap-align: start; }
+.shop-card.product .photo { grid-row: 1 / span 5; }
+.shop-card.product > :not(.photo) { grid-column: 2; }
+.shop-card .photo { width: 96px; aspect-ratio: 1; overflow: hidden; border-radius: var(--r1); background: var(--faint); }
+.shop-card .photo img, .shop-card .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shop-card .sizes { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.shop-card .size { min-width: 36px; padding: 2px var(--s2); border: 1px solid var(--line); border-radius: var(--r1); background: var(--surface); color: var(--ink); }
+.shop-card .size[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+.shop-card .lines { list-style: none; margin: var(--s1) 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.shop-card .lines li { display: grid; grid-template-columns: 40px 1fr auto auto; align-items: center; gap: var(--s2); }
+.shop-card .thumb { width: 40px; height: 40px; overflow: hidden; border-radius: var(--r1); background: var(--faint); }
+.shop-card .qty { color: var(--muted); }
+.shop-card.cart, .shop-card.order { max-width: 640px; }
+.shop-card button.primary, .shop-card > button { align-self: start; justify-self: start; margin-top: var(--s1); }
+
