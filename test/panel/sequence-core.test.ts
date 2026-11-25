@@ -132,6 +132,17 @@ describe("Marta's sign-in as beats", () => {
     });
 });
 
+describe("expired key and ended Session as beats", () => {
+    it("the same words on any call that gets them, and the new Session shows at the gateway", () => {
+        const key = seq.beatsForCall(call({ path: "/api/v1/products", status: 401, responseBody: { error: "invalid_token" } }));
+        expect([key[0].text, key[1].text, key[1].outcome?.reason]).toEqual(["Chiede il catalogo", "Rifiuta: chiave scaduta o revocata", "chiave scaduta o revocata"]);
+        const ended = seq.beatsForCall(call({ path: "/api/v1/cart", status: 400, responseBody: { error: "session_ended" } }));
+        expect([ended[1].text, ended[1].outcome?.reason]).toEqual(["Rifiuta: sessione scaduta", "sessione scaduta"]);
+        const started = seq.beatsForAudit({ at: at(1), component: "gateway-aurora-outdoor", action: "session.started", outcome: "ok", sid: "s2" });
+        expect(started.map((b) => `${b.from}:${b.text}`)).toEqual(["gwOutdoor:Apre una nuova sessione"]);
+    });
+});
+
 describe("audit events as beats", () => {
     const base = { at: at(10), component: "gateway-aurora-outdoor", sid: "sid_1", requestId: "j1" };
 

@@ -67,9 +67,15 @@ function data(r: ToolResult): any {
 
 const eur = (p: { amount?: number; currency?: string } | undefined) => (p?.amount !== undefined ? `${p.amount} ${p.currency ?? "EUR"}` : "");
 
+// A notice the code added to the result (a new Session with the shop) comes first, in its words.
 function answer(r: ToolResult): string {
     if (r.isError) return r.content;
     const d = data(r);
+    const body = answerFor(r, d);
+    return typeof d?.avviso === "string" ? `${d.avviso} ${body}` : body;
+}
+
+function answerFor(r: ToolResult, d: any): string {
     switch (r.name) {
         case "cerca_prodotti": {
             const list = (d?.products ?? []) as any[];

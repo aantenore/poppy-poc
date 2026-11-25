@@ -42,7 +42,8 @@
   ],
   "credentials": {"sessionJwt": "pass di sessione", "accessToken": "pass + chiave di accesso", "clientAssertion": "firma dell'assistente", "cookie": "cookie del sito", "internal": "contesto firmato da Aurora", "chat": "chat privata", "none": "nessuna credenziale"},
   "scopes": {"orders:read": "vedere gli ordini", "orders:create": "fare acquisti", "returns:create": "aprire resi"},
-  "reasons": {"unauthorized": "serve il permesso «{scopeLabel}»", "insufficient_scope": "manca il permesso «{scopeLabel}»", "invalid_token": "chiave non più valida", "invalid_session": "pass non valido", "invalid_client": "assistente bloccato", "invalid_scope": "permesso mai concesso", "idempotency_key_reused": "stessa chiave, richiesta diversa", "request_id_conflict": "stesso numero, messaggio diverso", "timeout": "nessuna risposta in tempo", "error": "errore", "default": "rifiutato"},
+  "errorReplies": {"invalid_token": "Rifiuta: chiave scaduta o revocata", "session_ended": "Rifiuta: sessione scaduta"},
+  "reasons": {"unauthorized": "serve il permesso «{scopeLabel}»", "insufficient_scope": "manca il permesso «{scopeLabel}»", "invalid_token": "chiave scaduta o revocata", "session_ended": "sessione scaduta", "invalid_session": "pass non valido", "invalid_client": "assistente bloccato", "invalid_scope": "permesso mai concesso", "idempotency_key_reused": "stessa chiave, richiesta diversa", "request_id_conflict": "stesso numero, messaggio diverso", "timeout": "nessuna risposta in tempo", "error": "errore", "default": "rifiutato"},
   "calls": [
     {"when": {"path": "/\\.well-known/poppy\\.json$"}, "say": "Chiede il biglietto da visita", "reply": "Restituisce il biglietto da visita", "group": "discovery"},
     {"when": {"path": "oauth-protected-resource"}, "say": "Chiede chi gestisce i permessi", "reply": "Risponde: il Login Aurora", "group": "discovery"},
@@ -58,7 +59,6 @@
     {"when": {"path": "^/api/v1/checkout$", "status": 409}, "say": "Acquista il carrello", "reply": "Rifiuta: carrello vuoto"},
     {"when": {"path": "^/api/v1/checkout$", "status": "ko"}, "say": "Acquista il carrello", "reply": "Risponde: serve il permesso «{scopeLabel}»"},
     {"when": {"path": "^/api/v1/checkout$"}, "say": "Acquista il carrello", "reply": "Crea l'ordine"},
-    {"when": {"path": "^/api/v1/orders$", "error": "^invalid_token$"}, "say": "Chiede gli ordini di Marta", "reply": "Risponde: chiave revocata da Marta"},
     {"when": {"path": "^/api/v1/orders$", "status": "ko"}, "say": "Chiede gli ordini di Marta", "reply": "Risponde: serve il permesso «{scopeLabel}»"},
     {"when": {"path": "^/api/v1/orders$"}, "say": "Chiede gli ordini di Marta", "reply": "Restituisce gli ordini di Marta"},
     {"when": {"path": "^/api/v1/orders/[^/]+$", "status": "ko"}, "say": "Chiede l'ordine #{order}", "reply": "Risponde: serve il permesso «{scopeLabel}»"},
@@ -90,6 +90,7 @@
     "confirm": {"from": "agent", "to": "marta", "text": "Chiede conferma: {text}"}
   },
   "audit": [
+    {"when": {"action": "^session\\.started$"}, "self": true, "say": "Apre una nuova sessione"},
     {"when": {"action": "^GET /cart$"}, "say": "Chiede il carrello", "reply": "Restituisce il carrello"},
     {"when": {"action": "^POST /cart/items$"}, "say": "Aggiunge al carrello", "reply": "Aggiorna il carrello"},
     {"when": {"action": "^DELETE /cart$"}, "say": "Svuota il carrello", "reply": "Conferma"},
@@ -114,6 +115,6 @@
     {"when": {"action": "^session\\.rejected$", "detail": "iat"}, "self": true, "say": "Rifiuta: pass fuori orario", "outcome": {"ok": false, "reason": "fuori orario"}},
     {"when": {"action": "^session\\.rejected$", "detail": "client refused"}, "self": true, "say": "Rifiuta: assistente bloccato", "outcome": {"ok": false, "reason": "assistente bloccato"}},
     {"when": {"action": "^session\\.rejected$"}, "self": true, "say": "Rifiuta: pass non valido", "outcome": {"ok": false, "reason": "pass non valido"}},
-    {"when": {"action": "^token\\.rejected$"}, "self": true, "say": "Rifiuta: chiave revocata", "outcome": {"ok": false, "reason": "chiave revocata"}}
+    {"when": {"action": "^token\\.rejected$"}, "self": true, "say": "Rifiuta: chiave scaduta o revocata", "outcome": {"ok": false, "reason": "chiave scaduta o revocata"}}
   ]
 }

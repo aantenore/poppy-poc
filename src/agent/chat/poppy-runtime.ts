@@ -38,18 +38,29 @@ const companyError = (res: AgentResponse) =>
 const challengeScopes = (res: AgentResponse) => (res.headers["www-authenticate"]?.match(/scope="([^"]+)"/)?.[1] ?? "").split(" ").filter(Boolean);
 const errorOf = (res: AgentResponse) => (res.json as { error?: string } | undefined)?.error;
 
+type CallOptions = { json?: unknown; headers?: Record<string, string>; timeoutMs?: number };
+
+// What Marta is told when the agent had to open a new Session (5.5): the old one's cart is gone.
+const SESSION_RENEWED = "La sessione col negozio era scaduta: ne ho aperta una nuova.";
+const CART_LOST = "Il carrello di prima non c'è più.";
+
 export class PoppyRuntime implements ToolRuntime {
     private company: Company;
     private session: CompanySession;
+    private newSession: () => CompanySession;
     private oauth: OAuthClient;
     private apiBase: string;
     private browser: () => MartaBrowser;
     private brandProfile: BrandProfile;
     private tokens: Tokens | undefined;
+    private cartUsed = false; // something went into this Session's cart
+    private notices: string[] = []; // said with the next tool result, in code's words
 
-    private constructor(init: { company: Company; session: CompanySession; oauth: OAuthClient; apiBase: string; browser: () => MartaBrowser; profile: BrandProfile }) {
+    // `newSession`: a Session with a new, never reused sid (5.2), for when the Company ended the old one.
+    constructor(init: { company: Company; newSession: () => CompanySession; oauth: OAuthClient; apiBase: string; browser: () => MartaBrowser; profile: BrandProfile }) {
         this.company = init.company;
-        this.session = init.session;
+        this.newSession = init.newSession;
+        this.session = init.newSession();
         this.oauth = init.oauth;
         this.apiBase = init.apiBase;
         this.browser = init.browser;
@@ -61,13 +72,12 @@ export class PoppyRuntime implements ToolRuntime {
     static async create(opts: { config: AppConfig; identity: AgentIdentity; brandId: string; http: AgentHttp; browser: () => MartaBrowser }): Promise<PoppyRuntime> {
         const brand = brandById(opts.config, opts.brandId);
         const company = await discover(opts.http, brand.domain);
-        const session = new CompanySession(opts.identity, company, opts.http);
         const oauth = new OAuthClient(opts.identity, company, opts.http);
         const openapi = (company.document.apis ?? []).find((a: { type: string }) => a.type === "openapi");
         const desc = await opts.http.send("GET", openapi.url);
         const apiBase = (desc.json as { servers: { url: string }[] }).servers[0].url;
         const profile: BrandProfile = { name: brand.name, domain: company.domain };
-        return new PoppyRuntime({ company, session, oauth, apiBase, browser: opts.browser, profile });
+        return new PoppyRuntime({ company, newSession: () => new CompanySession(opts.identity, company, opts.http), oauth, apiBase, browser: opts.browser, profile });
     }
 
     profile(): BrandProfile {
@@ -88,6 +98,13 @@ export class PoppyRuntime implements ToolRuntime {
     }
 
     async describeIrreversible(name: string, args: Record<string, unknown>): Promise<{ summary: string } | { error: string }> {
+        const d = await this.describe(name, args);
+        const notice = this.takeNotices();
+        if (!notice) return d;
+        return "error" in d ? { error: `${notice} ${d.error}` } : { summary: `${notice} ${d.summary}` };
+    }
+
+    private async describe(name: string, args: Record<string, unknown>): Promise<{ summary: string } | { error: string }> {
         if (name === "checkout") return this.describeCheckout();
         if (name !== "avvia_reso") return { error: "Azione non prevista." };
         const found = await this.findItem(String(args.ordine), String(args.articolo));
@@ -102,36 +119,55 @@ export class PoppyRuntime implements ToolRuntime {
     }
 
     async execute(name: string, args: Record<string, unknown>): Promise<ToolOutcome> {
+        const out = await this.run(name, args);
+        const notice = this.takeNotices();
+        if (!notice) return out;
+        if (out.kind === "ok") return { ...out, data: { avviso: notice, ...(out.data as object) } };
+        if (out.kind === "error") return { ...out, message: `${notice} ${out.message}` };
+        return { ...out, reason: `${notice} ${out.reason}` };
+    }
+
+    private takeNotices(): string {
+        const text = this.notices.join(" ");
+        this.notices = [];
+        return text;
+    }
+
+    private async run(name: string, args: Record<string, unknown>): Promise<ToolOutcome> {
         switch (name) {
             case "cerca_prodotti":
                 return this.searchProducts(String(args.testo), args.taglia ? String(args.taglia) : undefined);
             case "aggiungi_al_carrello": {
                 const sku = await this.resolveSku(String(args.prodotto));
+                if (sku && "error" in sku) return { kind: "error", message: sku.error };
                 if (!sku) return { kind: "error", message: `Nessun prodotto trovato per «${String(args.prodotto)}».` };
-                const res = await this.session.send("POST", `${this.apiBase}/cart/items`, { json: { sku: sku.sku, ...(args.taglia ? { size: sizeCode(String(args.taglia)) } : {}), quantity: Number(args.quantita ?? 1) } });
-                if (res.status === 400) return { kind: "error", message: `Per «${sku.name}» serve una taglia valida.` };
+                const res = await this.call("POST", `${this.apiBase}/cart/items`, { json: { sku: sku.sku, ...(args.taglia ? { size: sizeCode(String(args.taglia)) } : {}), quantity: Number(args.quantita ?? 1) } });
+                if (res.status === 400 && errorOf(res) === "invalid_request") return { kind: "error", message: `Per «${sku.name}» serve una taglia valida.` };
+                if (res.status === 201) this.cartUsed = true;
                 return this.outcome(name, res, (b: Cart) => this.cart(b), (b: Cart) => cartCard(b, this.origin, sizeText));
             }
             case "vedi_carrello": {
-                const res = await this.session.send("GET", `${this.apiBase}/cart`);
+                const res = await this.call("GET", `${this.apiBase}/cart`);
                 return this.outcome(name, res, (b: Cart) => this.cart(b), (b: Cart) => cartCard(b, this.origin, sizeText));
             }
             case "checkout": {
-                const res = await this.withRefresh(() => this.session.send("POST", `${this.apiBase}/checkout`, { json: {}, headers: { "idempotency-key": randomUUID() }, timeoutMs: 20000 }));
+                // One key for this purchase: a retry after a refresh or a new Session is the same request.
+                const res = await this.call("POST", `${this.apiBase}/checkout`, { json: {}, headers: { "idempotency-key": randomUUID() }, timeoutMs: 20000 });
+                if (res.status === 201) this.cartUsed = false;
                 return this.outcome(name, res, (b: any) => ({ order_id: b.order_id, status: b.status, ...this.cart(b), shipping_address: b.shipping_address, payment: { method: b.payment?.method, simulated: b.payment?.simulated } }));
             }
             case "elenca_ordini": {
-                const res = await this.withRefresh(() => this.session.send("GET", `${this.apiBase}/orders`));
+                const res = await this.call("GET", `${this.apiBase}/orders`);
                 return this.outcome(name, res, (b: any) => ({ orders: (b.orders ?? []).map((o: Order) => this.order(o)) }), (b: any) => ordersCard(b.orders ?? [], this.origin, sizeText, statusIt));
             }
             case "dettaglio_ordine": {
-                const res = await this.withRefresh(() => this.session.send("GET", `${this.apiBase}/orders/${encodeURIComponent(String(args.numero))}`));
+                const res = await this.call("GET", `${this.apiBase}/orders/${encodeURIComponent(String(args.numero))}`);
                 return this.outcome(name, res, (b: Order) => this.order(b), (b: Order) => ordersCard([b], this.origin, sizeText, statusIt));
             }
             case "avvia_reso": {
                 const found = await this.findItem(String(args.ordine), String(args.articolo));
                 if ("error" in found) return { kind: "error", message: found.error };
-                const res = await this.session.send("POST", `${this.apiBase}/orders/${encodeURIComponent(found.order.orderId)}/returns`, {
+                const res = await this.call("POST", `${this.apiBase}/orders/${encodeURIComponent(found.order.orderId)}/returns`, {
                     json: { item_id: found.item.itemId, reason: String(args.motivo) },
                     headers: { "idempotency-key": randomUUID() },
                     timeoutMs: 20000,
@@ -172,23 +208,52 @@ export class PoppyRuntime implements ToolRuntime {
         return { kind: "error", message: companyError(res) };
     }
 
-    // An expired or revoked access token: renew once with the refresh token, then ask the Company again.
-    private async withRefresh(send: () => Promise<AgentResponse>): Promise<AgentResponse> {
-        const res = await send();
-        if (res.status !== 401 || !/invalid_token/.test(res.headers["www-authenticate"] ?? "") || !this.tokens?.refreshToken) return res;
+    // The one way to the shop for every tool. An ended Session (5.5) is replaced once by a new one
+    // with a new sid, keeping the tokens; the old Session's cart is gone and Marta is told. An expired
+    // or revoked access token (invalid_token) is refreshed once (4.4); when it can't be, the tokens
+    // are dropped and the request goes again without one: a call that needs no account works, one
+    // that needs it gets the Company's challenge, which becomes the usual consent card. The same
+    // options go again, so an Idempotency-Key is the same in the retry.
+    private async call(method: string, url: string, opts: CallOptions = {}): Promise<AgentResponse> {
+        let renewed = false;
+        let refreshed = false;
+        for (;;) {
+            const res = await this.session.send(method, url, opts);
+            if (!renewed && res.status === 400 && errorOf(res) === "session_ended") {
+                renewed = true;
+                this.renewSession();
+            } else if (!refreshed && res.status === 401 && /invalid_token/.test(res.headers["www-authenticate"] ?? "") && this.session.accessToken) {
+                refreshed = true;
+                await this.refreshTokens();
+            } else return res;
+        }
+    }
+
+    private renewSession(): void {
+        const token = this.session.accessToken;
+        this.session = this.newSession();
+        this.session.accessToken = token;
+        this.notices.push(this.cartUsed ? `${SESSION_RENEWED} ${CART_LOST}` : SESSION_RENEWED);
+        this.cartUsed = false;
+    }
+
+    private async refreshTokens(): Promise<boolean> {
         try {
+            if (!this.tokens?.refreshToken) throw new Error("no refresh token");
             this.tokens = await this.oauth.refresh(this.tokens.refreshToken);
             this.session.accessToken = this.tokens.accessToken;
+            return true;
         } catch {
             this.tokens = undefined;
             this.session.accessToken = undefined;
-            return res;
+            return false;
         }
-        return send();
     }
 
-    private async resolveSku(product: string): Promise<{ sku: string; name: string } | undefined> {
-        const res = await this.session.send("GET", `${this.apiBase}/products?q=${encodeURIComponent(product)}`);
+    // undefined: no such product; an error: the shop could not answer (never taken for "not found").
+    private async resolveSku(product: string): Promise<{ sku: string; name: string } | { error: string } | undefined> {
+        const res = await this.call("GET", `${this.apiBase}/products?q=${encodeURIComponent(product)}`);
+        if (res.status !== 200) return { error: `Non riesco a leggere il catalogo: ${companyError(res)}` };
         const list = ((res.json as any)?.products ?? res.json ?? []) as { sku: string; name: string }[];
         if (!Array.isArray(list)) return undefined;
         const wanted = product.trim().toLowerCase();
@@ -196,8 +261,8 @@ export class PoppyRuntime implements ToolRuntime {
     }
 
     private async findItem(orderId: string, article: string): Promise<{ order: Order; item: Item } | { error: string }> {
-        const res = await this.withRefresh(() => this.session.send("GET", `${this.apiBase}/orders/${encodeURIComponent(orderId)}`));
-        if (res.status !== 200) return { error: res.status === 404 ? `L'ordine #${orderId} non esiste.` : `Non riesco a leggere l'ordine #${orderId}.` };
+        const res = await this.call("GET", `${this.apiBase}/orders/${encodeURIComponent(orderId)}`);
+        if (res.status !== 200) return { error: res.status === 404 ? `L'ordine #${orderId} non esiste.` : `Non riesco a leggere l'ordine #${orderId}: ${companyError(res)}` };
         const order = res.json as Order;
         const words = article.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
         const item = order.items.find((i) => i.itemId === article) ?? order.items.find((i) => words.some((w) => i.name.toLowerCase().includes(w.slice(0, Math.max(4, w.length - 1)))));
@@ -216,23 +281,23 @@ export class PoppyRuntime implements ToolRuntime {
 
     // The catalogue answer: products with sizes, and stock for the first one (in a size, if asked).
     private async searchProducts(text: string, size: string | undefined): Promise<ToolOutcome> {
-        const res = await this.session.send("GET", `${this.apiBase}/products?q=${encodeURIComponent(text)}`);
-        if (res.status !== 200) return this.outcome("cerca_prodotti", res, () => undefined);
+        const res = await this.call("GET", `${this.apiBase}/products?q=${encodeURIComponent(text)}`);
+        if (res.status !== 200) return { kind: "error", message: `Non riesco a leggere il catalogo: ${companyError(res)}` };
         const raw = ((res.json as any)?.products ?? []) as any[];
         const products = raw.map((p) => ({ name: p.name, sku: p.sku, price: p.price, sizes: (p.sizes ?? []).map(sizeText), category: p.category, description: p.description }));
         if (!products.length) return { kind: "ok", data: { products }, source: this.source("cerca_prodotti") };
         const card = productsCard(raw, this.origin, sizeText);
         const first = products[0];
         const qs = size ? `?size=${encodeURIComponent(sizeCode(size))}` : "";
-        const stock = await this.session.send("GET", `${this.apiBase}/products/${encodeURIComponent(first.sku)}/availability${qs}`);
+        const stock = await this.call("GET", `${this.apiBase}/products/${encodeURIComponent(first.sku)}/availability${qs}`);
         const locations = stock.status === 200 ? (((stock.json as any)?.locations ?? []) as any[]).map((l) => ({ name: l.name, type: l.type, quantity: l.quantity })) : undefined;
         return { kind: "ok", data: { products, availability: locations ? { sku: first.sku, name: first.name, size: size ? sizeText(sizeCode(size)) : null, locations } : undefined }, source: this.source("cerca_prodotti"), card };
     }
 
     // The checkout summary Marta confirms: written here from the Company's preview, never by the engine.
     private async describeCheckout(): Promise<{ summary: string } | { error: string }> {
-        const res = await this.withRefresh(() => this.session.send("GET", `${this.apiBase}/checkout`));
-        if (res.status !== 200) return { error: `Non riesco a preparare il riepilogo dell'acquisto (${res.status}).` };
+        const res = await this.call("GET", `${this.apiBase}/checkout`);
+        if (res.status !== 200) return { error: `Non riesco a preparare il riepilogo dell'acquisto: ${companyError(res)}` };
         const p = res.json as Cart & { shipping_address: string; payment_method: string };
         if (!p.items?.length) return { error: "Il carrello è vuoto: aggiungi prima un articolo." };
         const items = p.items.map((i) => `${i.name} (${sizeText(i.size)}) × ${i.quantity}, ${i.price.amount * i.quantity} ${i.price.currency}`).join("; ");

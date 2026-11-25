@@ -145,7 +145,8 @@ export function createSequence(script) {
         const ok = call.status !== "error" && call.status < 400;
         const ref = { kind: "call", data: call };
         const outcome = outcomeFor(ok, vars.error, vars, rule.outcome);
-        const reply = clip(interpolate(rule.reply, vars)) || (outcome.ok ? "Ok." : outcome.reason);
+        // Expired key or ended Session: the same words on every call that gets them.
+        const reply = clip(interpolate((!ok && script.errorReplies?.[vars.error]) || rule.reply, vars)) || (outcome.ok ? "Ok." : outcome.reason);
         const group = groupOf(rule.group);
         return [
             { t, kind: "request", from, to, text: clip(interpolate(rule.say, vars)), badge: badgeFor(call, rule), ref, ...group },

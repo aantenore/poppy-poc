@@ -63,6 +63,16 @@ describe("sign-in explanations", () => {
     });
 });
 
+describe("expiry explanations", () => {
+    it("an ended Session and an expired key are not explained as a bad Session header", () => {
+        const title = (status: number, error: string) => explain(content, { kind: "call", data: call({ url: `${GW}/api/v1/cart`, status, responseBody: { error } }) })?.title;
+        expect(title(400, "session_ended")).toBe("Sessione scaduta");
+        expect(title(401, "invalid_token")).toBe("Chiave scaduta o revocata");
+        expect(title(400, "invalid_session")).toBe("Header di sessione rifiutato");
+        expect(explain(content, { kind: "audit", data: { action: "session.started" } })?.title).toBe("Nuova sessione al gateway");
+    });
+});
+
 describe("copy as curl", () => {
     it("uses placeholders for every secret and keeps the rest", () => {
         const c = call({
