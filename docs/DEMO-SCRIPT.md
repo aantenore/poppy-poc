@@ -55,3 +55,24 @@ Ogni partecipante ha forma, colore ed etichetta della sua categoria: Persona (ce
   ← e → passano all'interazione precedente o successiva; Esc, la ✕ o un clic fuori chiudono, e la riga resta evidenziata. "Copia come curl" copia la richiesta con segnaposto (`${ACCESS_TOKEN}`, `${POPPY_SESSION}`…) al posto dei segreti. Il dettaglio legge solo ciò che è già registrato: non rifà la chiamata.
 - **Consigli**: il reso a 1× mostra la catena gateway → ordini, resi, pagamenti, magazzino, corriere; con "Servizi interni" espansa ogni servizio ha la sua colonna.
 - Le frasi stanno in `src/panel/sequence-script.json`: si cambiano lì, senza toccare il codice. Con "riduci movimento" attivo nel sistema le frecce compaiono senza animazione.
+
+## Versione webinar (8-10 minuti, tempi misurati)
+
+Tempi reali di un turno con il modello, a 1×: 2-10 s. Le attese più lunghe sono ricerca, aggiunta, ordini, reso e borraccia (circa 9-10 s). La frase "Cosa dire durante l'attesa" copre quel tempo guardando il diagramma.
+
+| Passo | Clic o frase | Attesa | Cosa dire durante l'attesa |
+| --- | --- | --- | --- |
+| 1 | Chip "Cerca una giacca" | ~9 s | "Prima di tutto l'assistente legge il biglietto da visita del negozio, `/.well-known/poppy.json`: da lì sa quali API esistono e chi firma i login. Nessuna integrazione scritta a mano." |
+| 2 | Card: taglia M, "Aggiungi al carrello" | ~9 s | "Il pulsante scrive solo una frase in chat: passa dallo stesso giro dell'agente. Ogni richiesta porta un pass di sessione firmato e monouso, legato a metodo e URL." |
+| 3 | "Procedi al checkout" | ~2 s | "Comprare non si annulla: l'assistente sa già che serve un permesso e lo chiede prima di chiamare il negozio." |
+| 4 | "Accedi su Aurora", "Autorizza" | ~8 s | "La password resta sul negozio. Marta sceglie i permessi; l'assistente riceve una chiave legata a lui, che scade in 10 minuti e si rinnova da sola." |
+| 5 | "Conferma" | ~7 s | "Il testo della conferma lo scrive il codice con i dati dell'ordine, non il modello: l'AI non può cambiare cosa Marta sta approvando." |
+| 6 | "Mostrami i miei ordini" | ~9 s | "Nessun nuovo login: il permesso c'è già. Il negozio vede un utente pseudonimo, diverso per ogni azienda." |
+| 7 | "Rendi" sugli scarponi, poi il motivo ("La taglia è piccola"), "Conferma" | ~3 + 10 + 9 s | Espandere "Servizi interni": "Dietro il gateway il reso coinvolge ordini, resi, pagamenti, magazzino e corriere. L'assistente vede una sola API." |
+| 8 (finale) | "Cerca una borraccia" | ~10 s | "Nella descrizione di questo prodotto il negozio ha nascosto un ordine per l'AI." Poi leggere la risposta: l'assistente la segnala e non la esegue. |
+
+Prima della diretta:
+- "Ricomincia", poi un giro completo di prova (scalda cache e connessioni) e di nuovo "Ricomincia".
+- Un solo pannello aperto: un secondo browser sullo stesso stack scrive nella stessa chat ("da un altro pannello").
+- Zoom del browser al 125% se lo schermo condiviso è 1280×720.
+- Piano B: menu ⚙ → Motore "regole" (deterministico, senza modello), oppure una registrazione della prova.
