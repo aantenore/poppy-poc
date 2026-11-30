@@ -11,7 +11,7 @@ make validate MILESTONE=all
 make validate-design
 ```
 
-Dopo il taglio a quattro percorsi (D63), `poppy.json` elenca solo `apis: [openapi]` e `web: {}`. Il validatore esegue i controlli delle interfacce che trova elencate e salta le altre.
+Dopo il taglio a quattro percorsi (D63) e il ritorno del server MCP con la sola ricerca nel catalogo (D68), `poppy.json` elenca `apis: [openapi, mcp]` e `web: {}`. Il validatore esegue i controlli delle interfacce che trova elencate e salta le altre.
 
 ## Esito
 
@@ -20,8 +20,9 @@ Dominio: `aurora-outdoor.localhost` (l'unico brand).
 | Milestone | Passati | Falliti | Saltati |
 | --- | --- | --- | --- |
 | 1. Foundation | 58 | 0 | 7 |
-| 2. Interfaces | 2 | 0 | 63 |
+| 2. Interfaces | 6 | 0 | 59 |
 | 3. Sign-in and accounts | 0 | 0 | 2 |
+| 4. Extensions | 0 | 0 | 1 |
 
 Nessun controllo fallito.
 
@@ -35,7 +36,7 @@ Nessun controllo fallito.
 | `metadata.same-issuer`, `metadata.same-auth` | The issuer's protected_resources lists no other domain. | Un solo dominio: il secondo brand è stato tolto. |
 | `session.invalid-everywhere` | poppy.json lists no conversation, feedback, or browser-session endpoint. | Interfacce tolte dalla demo. |
 | `metadata.mediated-grant`, `mediated.unknown-sign-in` | poppy.json doesn't list Mediated Sign-In version 1. | Mediated Sign-In fuori ambito. |
-| `mcp.*` (4) | poppy.json lists no MCP servers. | MCP tolto dalla demo. |
+| `extensions.not-returned` | No conversation responses to check. | Conversazioni tolte dalla demo. |
 | `tasks.*` (3), `feedback.*` (4) | poppy.json lists no tasks endpoint. | Endpoint tasks e feedback tolti dalla demo. |
 | `web.*` (12) | poppy.json lists no web.browser_session_endpoint. | Join del browser tolto dalla demo; `web: {}` resta senza endpoint. |
 | `conversations.*` (40) | poppy.json lists no conversation endpoint (agent.protocols with type poppy). | Conversazioni con l'assistente della Company tolte dalla demo. |

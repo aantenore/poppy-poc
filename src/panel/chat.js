@@ -413,6 +413,8 @@ function renderSettings() {
     };
     opts($("#chat-brain"), [{ id: "anthropic", name: i.llmAvailable ? `Modello (${i.model})` : "Modello (chiave non configurata)" }, { id: "rules", name: "Regole (demo ripetibile)" }], i.settings.brain);
     $("#chat-brain").options[0].disabled = !i.llmAvailable;
+    opts($("#chat-catalog"), [{ id: "openapi", name: "OpenAPI" }, { id: "mcp", name: i.mcpAvailable ? "MCP" : "MCP (non offerto dal negozio)" }], i.settings.catalogChannel);
+    $("#chat-catalog").options[1].disabled = !i.mcpAvailable;
     const box = $("#chat-suggest");
     box.innerHTML = "";
     for (const s of i.suggestions ?? []) {
@@ -578,6 +580,15 @@ async function init() {
         for (const turnId of [...state.turns.keys()]) act(pacer.flush(turnId));
     });
     $("#chat-brain").addEventListener("change", () => restart());
+    // Same chat and same Session: only the next catalogue search changes channel.
+    $("#chat-catalog").addEventListener("change", async () => {
+        try {
+            state.info = await api("/api/chat/settings", { catalogChannel: $("#chat-catalog").value });
+        } catch {
+            // the select goes back to the server's value
+        }
+        renderSettings();
+    });
     setInterval(status, 250);
 }
 

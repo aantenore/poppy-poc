@@ -15,6 +15,7 @@ import { apiRoutes } from "./routes/api.ts";
 import { accountRoutes } from "./routes/account.ts";
 import { cartRoutes } from "./routes/cart.ts";
 import { labelRoutes } from "./routes/labels.ts";
+import { mcpRoutes } from "./routes/mcp.ts";
 import { imageRoutes } from "./images.ts";
 import { NoopAudit, type AuditPort } from "../shared/audit.ts";
 
@@ -30,6 +31,10 @@ export type GatewayDeps = {
     logger?: Logger;
 };
 
+// tokenAudience: the resource a token must be issued for (the MCP server's url, 4.5); challengeParams:
+// extra challenge parameters, such as resource_metadata at the MCP server (section 7).
+export type SessionOptions = { tokenAudience?: string; challengeParams?: Record<string, string> };
+
 export type PoppyContext = {
     verified: VerifiedSession;
     session: SessionRecord;
@@ -41,7 +46,7 @@ declare module "fastify" {
         poppy?: PoppyContext;
     }
     interface FastifyInstance {
-        requireSession: (req: FastifyRequest) => Promise<PoppyContext>;
+        requireSession: (req: FastifyRequest, opts?: SessionOptions) => Promise<PoppyContext>;
         gatewayDeps: GatewayDeps;
         resetAll: () => void;
         onReset: (fn: () => void) => void;
@@ -117,8 +122,8 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
 
     // Verifies the Session header and any access token, used by every endpoint that relies on
     // Session claims (5.3).
-    async function requireSession(req: FastifyRequest): Promise<PoppyContext> {
-        const extra: Record<string, string> = {};
+    async function requireSession(req: FastifyRequest, opts: SessionOptions = {}): Promise<PoppyContext> {
+        const extra = opts.challengeParams ?? {};
         // 5.6: tokens are taken only from the Authorization header, never from the URL.
         const accessToken = bearerToken(req, extra);
         const publicUrl = `${brand.origin}${req.url}`; // htu from the configured origin, not Host
@@ -146,7 +151,7 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
         let token: TokenInfo | undefined;
         if (accessToken) {
             token = await deps.introspector.introspect(accessToken);
-            const audience = config.group.defaultAudience;
+            const audience = opts.tokenAudience ?? config.group.defaultAudience;
             if (!token || !token.audience.includes(audience)) {
                 audit.emit({ action: "token.rejected", outcome: "denied", sid: verified.sid, clientId: verified.clientId, requestId: verified.jti, detail: "access token non valido, scaduto o revocato" });
                 throw invalidToken(extra);
@@ -195,6 +200,7 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
     cartRoutes(app);
     labelRoutes(app);
     imageRoutes(app);
+    if (brand.interfaces.includes("mcp")) mcpRoutes(app);
     return app;
 }
 

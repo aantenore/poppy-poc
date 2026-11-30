@@ -22,6 +22,8 @@ const ConfigFile = z.object({
                 host: z.string(),
                 name: z.string(),
                 description: z.string(),
+                // Interfaces listed in poppy.json: the OpenAPI API always, the MCP server if named.
+                interfaces: z.array(z.enum(["openapi", "mcp"])).default(["openapi"]),
             }),
         )
         .min(1),
@@ -67,6 +69,8 @@ const ConfigFile = z.object({
         // "all": the first sign-in asks every account scope the chat's tools use (Marta can untick);
         // "needed": only what the action requires.
         signInScopes: z.enum(["all", "needed"]),
+        // Channel of the catalogue search: the OpenAPI API or the MCP server (if the shop offers it).
+        catalogChannel: z.enum(["openapi", "mcp"]).default("openapi"),
         model: z.string(),
         apiUrl: z.string().url(),
         apiVersion: z.string(),

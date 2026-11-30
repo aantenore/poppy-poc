@@ -84,7 +84,9 @@ export function createSequence(script) {
             toName: cast.get(to)?.name ?? "",
             scope,
             scopeLabel: joinLabels(scope),
-            size: u.searchParams.get("size") ?? "",
+            // OpenAPI: in the query; MCP: in the tool's arguments.
+            size: u.searchParams.get("size") ?? (typeof req.params?.arguments?.size === "string" ? req.params.arguments.size : ""),
+            mcpMethod: typeof req.method === "string" ? req.method : "",
             order: u.pathname.match(/\/orders\/([^/]+)/)?.[1] ?? "",
             reqScopeLabels: joinLabels(req.scope),
             confirmScopeLabels: joinLabels(req.scope),

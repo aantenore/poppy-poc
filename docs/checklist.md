@@ -2,7 +2,7 @@
 
 Copia di `vendor/implement-personal-agent-protocol/checklist.md` con lo stato di ogni voce per questo PoC: **fatto** (con il file che lo implementa), **non applicabile** (con il motivo) o **aperto**.
 
-Totale 335 voci: 111 fatte, 208 non applicabili, 16 aperte. Le non applicabili comprendono le voci sulle funzioni tolte dalla demo, fuori dai quattro percorsi (catalogo, carrello e acquisto, ordini, resi): MCP, conversazioni, tasks e feedback, join del browser, secondo brand, pagina "App collegate" e blocco amministrativo (D63). Nessuna voce aperta è un MUST o un SHOULD della spec. Sono raccomandazioni delle guide che il PoC non copre:
+Totale 335 voci: 114 fatte, 205 non applicabili, 16 aperte. Le non applicabili comprendono le voci sulle funzioni tolte dalla demo, fuori dai quattro percorsi (catalogo, carrello e acquisto, ordini, resi): strumenti MCP con account e token per risorsa (il server MCP offre solo la ricerca nel catalogo, D68), conversazioni, tasks e feedback, join del browser, secondo brand, pagina "App collegate" e blocco amministrativo (D63). Nessuna voce aperta è un MUST o un SHOULD della spec. Sono raccomandazioni delle guide che il PoC non copre:
 - stato in memoria in un solo processo;
 - rate limit parziali;
 - consenso senza logo, senza account collegato e senza differenze rispetto al consenso precedente;
@@ -267,7 +267,7 @@ Start with the tasks you want personal agents to accomplish and the interfaces y
 - [x] Account access. Add OAuth when tasks need access to a user's account. Your endpoints can rely on OAuth alone if they use no Session claims. They still validate tokens and enforce scopes and any required DPoP checks. Check your existing authorization server against what Poppy adds to OAuth and client metadata support. Check `protected_resources` in its metadata first (3.2): it's the required field an existing issuer is most likely to be missing, and adding it may need a release from its vendor.
   - **Fatto.** OAuth aggiunto con introspezione, scope e controllo ath; DPoP escluso.
 - [x] Channels and other capabilities. Offer APIs, web browsing, conversations, or a combination. Add browser join to connect website activity to a Session. Advertise excluded tasks, feedback, and extensions where they help users complete the tasks you support.
-  - **Fatto.** Interfaccia API (OpenAPI) e `web: {}` senza browser_session_endpoint (documents.ts). MCP, conversazioni, tasks e feedback tolti (D63).
+  - **Fatto.** API OpenAPI, server MCP con la ricerca nel catalogo senza account (D68) e `web: {}` senza browser_session_endpoint (documents.ts). Conversazioni, tasks e feedback tolti (D63).
 
 ### Recommended: [Serving several versions](https://personalagentprotocol.org/docs/1.0/guides#company-versions)
 
@@ -318,7 +318,7 @@ Verify Session headers generally (SHOULD, 5.3). Complete all checks before trust
 - [x] Binding access tokens with DPoP is your choice (4.5), and you can choose for each service. If you do, verify the proof as RFC 9449 describes, separately from the Session JWT. For a service that doesn't verify proofs, such as an MCP server built for ordinary MCP clients, have your authorization server issue Bearer tokens for its `resource`. If your authorization server can't issue DPoP-bound tokens, verifying the Session JWT and its `ath` binds the token to the personal agent's key. Endpoints that skip Session verification lose that extra protection. Binding refresh tokens to the same key is your choice too (4.4, Token lifetimes).
   - **Non applicabile.** DPoP fuori ambito; token Bearer emessi, DPoP disattivato (D16).
 - [x] At an MCP server, accept a token issued for its `resource` only at that server (MUST, section 7). Personal agents sign in once, without `resource`, and the user approves scopes, not services. Configure your authorization server to treat that sign-in as covering the server's `resource` and your others, and to issue a token for any of them at refresh (4.5). Accept the Session header there too, if you want its calls tied to sessions. Signed-out calls that use no Session state can work without verification.
-  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
+  - **Non applicabile.** Il server MCP offre solo strumenti senza account (D68): il login non emette token per la sua risorsa. Al server MCP ogni token non emesso per il suo `url` è rifiutato con `invalid_token` (routes/mcp.ts).
 - [x] Pages on the host that serves your `poppy.json` can get the Session header too, from personal agents that fetch them without a browser, and never with an access token (5.2). Verify it before using it, for example to recognize the personal agent or to keep the request in its session. Treat the request as signed out, even when the session's browser is signed in. When the check fails, return `invalid_session` as at any endpoint (5.3), so the personal agent can find the mistake.
   - **Fatto.** Pagine pubbliche non usano claim di Session e restano trattate come signed-out.
 - [x] Serve personal agent conversations only from your conversation endpoint (8.2). If your website chat or other channels can open the same conversations, they may not check the Session header, and anyone with a copied token could read them there.
@@ -426,11 +426,11 @@ A company can offer personal agents less than its other OAuth clients get withou
 - [x] **MUST**: Every listed API MUST accept the Session header (5.2) and, when the Company offers account access, its access tokens (4.5), and enforce their scopes.
   - **Fatto.** app.ts requireSession su ogni API; scopes.ts applica gli scope
 - [x] **MUST**: The `resource` in the server's protected resource metadata MUST equal that `url`.
-  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
+  - **Fatto.** documents.ts buildMcpResourceMetadata: `resource` = `url` elencato in poppy.json (validatore `mcp.metadata`).
 - [x] **MUST**: The Company MUST reject it elsewhere.
-  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
+  - **Fatto.** app.ts requireSession accetta solo token con l'audience di gruppo: un token emesso per il server MCP è `invalid_token` sulle altre API.
 - [x] **MUST**: It names the Company's issuer, not the Personal Agent: an MCP server that offers account access MUST include the Company's issuer in its `authorization_servers`.
-  - **Non applicabile.** Funzione tolta dalla demo, fuori dai quattro percorsi (D63).
+  - **Fatto.** documents.ts: issuer in `authorization_servers` dei metadati MCP (validatore `mcp.authorization-servers`).
 
 ### Specification: [8.1 Conversation protocols](https://personalagentprotocol.org/docs/1.0/spec#conversation-protocols)
 

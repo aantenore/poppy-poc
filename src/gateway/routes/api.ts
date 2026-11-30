@@ -3,8 +3,22 @@
 // Session (5.3).
 import type { FastifyInstance } from "fastify";
 import { API_BASE, OPENAPI_PATH, scopeDescriptions } from "../documents.ts";
-import { contextFrom } from "../services.ts";
+import { contextFrom, type CallContext, type ServicesPort } from "../services.ts";
 import { withImage } from "../images.ts";
+import type { Brand } from "../../shared/config.ts";
+
+// The same functions behind the OpenAPI operations and the MCP tools: same data on both channels.
+export async function searchProducts(services: ServicesPort, brand: Brand, q: string, ctx: CallContext): Promise<{ products: unknown[] }> {
+    const res = await services.call<{ products: { image?: unknown }[] }>("catalog", "GET", `/products?q=${encodeURIComponent(q)}`, ctx);
+    return { products: res.products.map((p) => withImage(brand, p)) };
+}
+
+export async function availability(services: ServicesPort, sku: string, size: string | undefined, ctx: CallContext): Promise<unknown> {
+    // The product must exist in this brand's catalog (404 otherwise).
+    await services.call("catalog", "GET", `/products/${encodeURIComponent(sku)}`, ctx);
+    const qs = size ? `?size=${encodeURIComponent(size)}` : "";
+    return services.call("inventory", "GET", `/availability/${encodeURIComponent(sku)}${qs}`, ctx);
+}
 
 export function apiRoutes(app: FastifyInstance): void {
     const { config, brand, services } = app.gatewayDeps;
@@ -16,9 +30,7 @@ export function apiRoutes(app: FastifyInstance): void {
 
     app.get(`${API_BASE}/products`, async (req) => {
         const poppy = await app.requireSession(req);
-        const q = String((req.query as { q?: string }).q ?? "");
-        const res = await services.call<{ products: { image?: unknown }[] }>("catalog", "GET", `/products?q=${encodeURIComponent(q)}`, contextFrom(brand.id, poppy));
-        return { products: res.products.map((p) => withImage(brand, p)) };
+        return searchProducts(services, brand, String((req.query as { q?: string }).q ?? ""), contextFrom(brand.id, poppy));
     });
 
     app.get(`${API_BASE}/products/:sku`, async (req) => {
@@ -30,12 +42,7 @@ export function apiRoutes(app: FastifyInstance): void {
     app.get(`${API_BASE}/products/:sku/availability`, async (req) => {
         const poppy = await app.requireSession(req);
         const { sku } = req.params as { sku: string };
-        const size = (req.query as { size?: string }).size;
-        const ctx = contextFrom(brand.id, poppy);
-        // The product must exist in this brand's catalog (404 otherwise).
-        await services.call("catalog", "GET", `/products/${encodeURIComponent(sku)}`, ctx);
-        const qs = size ? `?size=${encodeURIComponent(size)}` : "";
-        return services.call("inventory", "GET", `/availability/${encodeURIComponent(sku)}${qs}`, ctx);
+        return availability(services, sku, (req.query as { size?: string }).size, contextFrom(brand.id, poppy));
     });
 
     function openApiDocument() {

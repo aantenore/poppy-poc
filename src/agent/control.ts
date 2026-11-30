@@ -98,6 +98,11 @@ export function buildControl(opts: { config: AppConfig; env: Environment; adminT
 
     // Chat with the Personal Agent (local panel only).
     app.get("/api/chat", async () => chat.info());
+    app.post("/api/chat/settings", async (req, reply) => {
+        const c = ((req.body ?? {}) as { catalogChannel?: unknown }).catalogChannel;
+        if (c !== "openapi" && c !== "mcp") return reply.code(400).send({ error: "catalogChannel: openapi o mcp" });
+        return chat.setCatalogChannel(c);
+    });
     app.post("/api/chat/restart", async (req, reply) => {
         const b = (req.body ?? {}) as { brain?: "anthropic" | "rules" };
         try {

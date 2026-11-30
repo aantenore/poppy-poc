@@ -453,3 +453,18 @@ describe("rows", () => {
     });
 });
 
+
+describe("MCP next to OpenAPI", () => {
+    const mcp = (rpc: Record<string, unknown>, sid = "sid_1") => call({ path: "/mcp", method: "POST", requestBody: { jsonrpc: "2.0", ...rpc }, credentials: session("j", sid) });
+
+    it("each MCP step says it is MCP, names the tool, and carries the same Session pass as OpenAPI", () => {
+        const say = (c: Call) => seq.beatsForCall(c).map((b: Beat) => b.text);
+        expect(say(mcp({ method: "initialize" }))).toEqual(["MCP: apre il canale (initialize)", "Risponde: server MCP pronto"]);
+        expect(say(mcp({ method: "tools/call", params: { name: "search_products", arguments: { query: "giacca" } } }))).toEqual(["MCP: cerca nel catalogo (search_products)", "Restituisce i prodotti via MCP"]);
+        expect(say(mcp({ method: "tools/call", params: { name: "check_availability", arguments: { sku: "X", size: "M" } } }))[0]).toBe("MCP: chiede la taglia M (check_availability)");
+        expect(say(call({ path: "/api/v1/products", credentials: session("k") }))[0]).toBe("Chiede il catalogo");
+        const [viaMcp] = seq.beatsForCall(mcp({ method: "initialize" }));
+        const [viaApi] = seq.beatsForCall(call({ path: "/api/v1/products", credentials: session("k") }));
+        expect(viaMcp.badge).toBe(viaApi.badge);
+    });
+});

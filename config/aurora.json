@@ -10,7 +10,8 @@
       "id": "aurora-outdoor",
       "host": "aurora-outdoor.localhost",
       "name": "Aurora Outdoor",
-      "description": "Abbigliamento e attrezzatura outdoor"
+      "description": "Abbigliamento e attrezzatura outdoor",
+      "interfaces": ["openapi", "mcp"]
     }
   ],
   "scopes": {
@@ -94,6 +95,7 @@
   "chat": {
     "defaultBrain": "anthropic",
     "signInScopes": "all",
+    "catalogChannel": "openapi",
     "model": "claude-sonnet-5-5",
     "apiUrl": "https://api.anthropic.com/v1/messages",
     "apiVersion": "2023-06-01",

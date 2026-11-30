@@ -3,14 +3,17 @@
 // tied to it (a 401, the sign-in it caused, the retry). Reads only what the trace recorded, which
 // is already redacted; no call is made again.
 
-// Field names by origin: Personal Agent Protocol, existing standards (OAuth, HTTP), or chosen
+// Field names by origin: Personal Agent Protocol, existing standards (OAuth, HTTP, MCP), or chosen
 // by Aurora.
 const POPPY = new Set(["poppy-session", "poppy-version", "poppy-extensions", "poppy_dlg", "sid", "agent_id", "protocol_version", "organization", "scope_hints", "changes", "personal_data", "apis", "web", "protected_resources", "description"]);
 const STD = new Set(["authorization", "www-authenticate", "access_token", "refresh_token", "token_type", "expires_in", "scope", "scopes_supported", "iss", "aud", "iat", "exp", "nbf", "jti", "sub", "htm", "htu", "ath", "kid", "alg", "typ", "cnf", "client_id", "client_assertion", "client_assertion_type", "code", "code_verifier", "code_challenge", "code_challenge_method", "state", "redirect_uri", "request_uri", "response_type", "prompt", "resource", "authorization_servers", "issuer", "method", "id", "accept", "content-type", "cache-control", "retry-after", "location", "set-cookie", "cookie", "idempotency-key", "idempotent-replayed", "allow", "openapi", "servers", "paths", "error", "error_description", "grant_type", "token_endpoint", "revocation_endpoint", "authorization_endpoint", "grant_types_supported", "content", "type", "text", "username", "password", "name"]);
 
+// Fields MCP defines (JSON-RPC messages, initialize, tool calls and results).
+const MCP = new Set(["jsonrpc", "params", "arguments", "result", "structuredcontent", "iserror", "protocolversion", "capabilities", "clientinfo", "serverinfo", "mcp-protocol-version", "mcp-session-id", "tools", "inputschema"]);
+
 export function originOf(name) {
     const k = String(name).toLowerCase();
-    return POPPY.has(k) ? "poppy" : STD.has(k) ? "std" : "company";
+    return POPPY.has(k) ? "poppy" : MCP.has(k) ? "mcp" : STD.has(k) ? "std" : "company";
 }
 
 const HIDDEN = /\[oscurato · ([^·\]]+) · (\d+) caratteri\]/;

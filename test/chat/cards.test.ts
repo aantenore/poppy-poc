@@ -110,3 +110,13 @@ describe("return in one step, label as a card", () => {
             expect(labelCard({ return_id: "RET-9", label: { url: bad } }, SHOP)).toBeUndefined();
     });
 });
+
+describe("catalogue channel named in chat", () => {
+    it("'cerca … via MCP' asks the same search through MCP; the text says so", async () => {
+        const a = new ChatAgent({ brain: new RulesBrain(), runtime: new FakeRuntime(), limits: DEFAULT_LIMITS });
+        const r = await a.send("Cerca una giacca via MCP");
+        expect(r.reply).toBe("Ecco 2 prodotti (via MCP).");
+        const calls = (a as unknown as { messages: { role: string; toolCalls?: { name: string; args: Record<string, unknown> }[] }[] }).messages.flatMap((m) => m.toolCalls ?? []);
+        expect(calls[0]).toMatchObject({ name: "cerca_prodotti", args: { testo: "giacca", canale: "mcp" } });
+    });
+});

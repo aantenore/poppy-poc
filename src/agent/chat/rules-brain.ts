@@ -21,6 +21,7 @@ const named = (t: string, re: RegExp) => {
     return m && m.length > 1 ? m : product(t);
 };
 const ADD = /\b(?:aggiung\w*|metti\w*)\s+(.+?)(?:\s+taglia\s+\S+)?(?:\s+(?:al|nel)\s+carrello)?\s*[.!?]*$/i;
+const CHANNEL = /\s*\b(?:via|con|tramite)\s+(mcp|openapi)\b/i;
 const RETURN = /\b(?:rend\w*|restitu\w*)\s+(.+?)\s+(?:dell'|dall'|del\s+|dal\s+)?ordine\b/i;
 // The reason in Marta's words: "… perché …", or after the order number ("… dell'ordine 1042, taglia sbagliata").
 const reason = (t: string) => (t.match(/perch[ée]\s+(.+)$/i)?.[1] ?? t.match(/\bordine\s+#?\d{3,10}\s*[,:;–-]\s*(.+?)\s*[.!]*$/i)?.[1] ?? "Richiesto da Marta in chat").slice(0, 200);
@@ -52,7 +53,12 @@ const INTENTS: Intent[] = [
     {
         name: "catalogo",
         test: (t) => /\btaglie\b|\btaglia\b|cerc\w*|\bavete\b|catalogo|prodott\w*|prezz\w*|quanto costa|disponibil|\bc'è\b/i.test(t) || PRODUCTS.test(t),
-        act: (t) => call("cerca_prodotti", withSize(t, "taglia", { testo: product(t) })),
+        act: (t) => {
+            // "… via MCP" / "… via OpenAPI": the channel Marta names, out of the search text.
+            const ch = t.match(CHANNEL)?.[1]?.toLowerCase();
+            const q = t.replace(CHANNEL, "").trim();
+            return call("cerca_prodotti", withSize(q, "taglia", { testo: product(q), ...(ch ? { canale: ch } : {}) }));
+        },
     },
 ];
 
@@ -90,7 +96,8 @@ function briefFor(r: ToolResult, d: any): string | undefined {
             const a = d?.availability;
             const where = ((a?.locations ?? []) as any[]).filter((l) => l.quantity > 0).map((l) => l.name);
             const stock = a?.size ? ` ${a.name}${a.size === "taglia unica" ? "" : ` in taglia ${a.size}`}: ${where.length ? `disponibile in ${where.join(", ")}` : "al momento non disponibile"}.` : "";
-            return `${list.length === 1 ? `Ecco ${list[0].name}.` : `Ecco ${list.length} prodotti.`}${stock}`;
+            const via = d?.canale ? ` (via ${d.canale})` : "";
+            return `${list.length === 1 ? `Ecco ${list[0].name}${via}.` : `Ecco ${list.length} prodotti${via}.`}${stock}`;
         }
         case "aggiungi_al_carrello":
             return `Aggiunto. Nel carrello ${pieces(d?.items ?? [])}, totale ${eur(d?.total)}.`;

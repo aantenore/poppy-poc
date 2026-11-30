@@ -85,7 +85,7 @@ export class FakeRuntime implements ToolRuntime {
                 const products = this.products.filter((p) => `${p.name} ${p.category}`.toLowerCase().includes(q(args.testo)));
                 const first = products[0];
                 const card = productsCard(products, FAKE_SHOP, sizeText);
-                return { ...ok({ products: products.map((p) => ({ ...p, image: undefined, sizes: p.sizes.map(sizeText) })), availability: first ? { sku: first.sku, name: first.name, size: args.taglia ? sizeText(sizeCode(String(args.taglia))) : null, locations: [{ name: "Magazzino centrale Verona", type: "warehouse", quantity: 12 }] } : undefined }), card } as ToolOutcome;
+                return { ...ok({ ...(args.canale === "mcp" ? { canale: "MCP" } : {}), products: products.map((p) => ({ ...p, image: undefined, sizes: p.sizes.map(sizeText) })), availability: first ? { sku: first.sku, name: first.name, size: args.taglia ? sizeText(sizeCode(String(args.taglia))) : null, locations: [{ name: "Magazzino centrale Verona", type: "warehouse", quantity: 12 }] } : undefined }), card } as ToolOutcome;
             }
             case "aggiungi_al_carrello": {
                 const wanted = String(args.prodotto ?? "").toLowerCase();

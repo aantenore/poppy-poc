@@ -9,7 +9,7 @@ import { discover, type Company } from "../discovery.ts";
 import type { AgentHttp, AgentResponse } from "../http.ts";
 import type { AgentIdentity } from "../identity.ts";
 import { OAuthClient, type Tokens } from "../oauth.ts";
-import { CompanySession } from "../poppy-client.ts";
+import { CompanySession, McpClient } from "../poppy-client.ts";
 import type { BrandProfile } from "./brain.ts";
 import type { ToolOutcome, ToolRuntime } from "./agent.ts";
 import { LABEL_IN_CARD, notReturnable, statusIt, toolByName } from "./tools.ts";
@@ -38,7 +38,9 @@ const companyError = (res: AgentResponse) =>
 const challengeScopes = (res: AgentResponse) => (res.headers["www-authenticate"]?.match(/scope="([^"]+)"/)?.[1] ?? "").split(" ").filter(Boolean);
 const errorOf = (res: AgentResponse) => (res.json as { error?: string } | undefined)?.error;
 
-type CallOptions = { json?: unknown; headers?: Record<string, string>; timeoutMs?: number };
+type CallOptions = { json?: unknown; headers?: Record<string, string>; timeoutMs?: number; withoutToken?: boolean };
+export type CatalogChannel = "openapi" | "mcp";
+type Catalog = { products: any[] } | { error: string };
 
 // What Marta is told when the agent had to open a new Session (5.5): the old one's cart is gone.
 const SESSION_RENEWED = "La sessione col negozio era scaduta: ne ho aperta una nuova.";
@@ -55,9 +57,15 @@ export class PoppyRuntime implements ToolRuntime {
     private tokens: Tokens | undefined;
     private cartUsed = false; // something went into this Session's cart
     private notices: string[] = []; // said with the next tool result, in code's words
+    private mcpUrl: string | undefined;
+    private catalogChannel: () => CatalogChannel;
+    private mcp: McpClient | undefined; // one per Session: initialized once, then tool calls
 
     // `newSession`: a Session with a new, never reused sid (5.2), for when the Company ended the old one.
-    constructor(init: { company: Company; newSession: () => CompanySession; oauth: OAuthClient; apiBase: string; browser: () => MartaBrowser; profile: BrandProfile }) {
+    // `catalogChannel`: where the catalogue search goes unless Marta names a channel.
+    constructor(init: { company: Company; newSession: () => CompanySession; oauth: OAuthClient; apiBase: string; browser: () => MartaBrowser; profile: BrandProfile; catalogChannel?: () => CatalogChannel }) {
+        this.mcpUrl = ((init.company.document.apis ?? []) as { type: string; url: string }[]).find((a) => a.type === "mcp")?.url;
+        this.catalogChannel = init.catalogChannel ?? (() => "openapi");
         this.company = init.company;
         this.newSession = init.newSession;
         this.session = init.newSession();
@@ -69,7 +77,7 @@ export class PoppyRuntime implements ToolRuntime {
 
     // Discovery and trust (spec 3) happen here, in code; a Company that fails them never
     // reaches the engine.
-    static async create(opts: { config: AppConfig; identity: AgentIdentity; brandId: string; http: AgentHttp; browser: () => MartaBrowser }): Promise<PoppyRuntime> {
+    static async create(opts: { config: AppConfig; identity: AgentIdentity; brandId: string; http: AgentHttp; browser: () => MartaBrowser; catalogChannel?: () => CatalogChannel }): Promise<PoppyRuntime> {
         const brand = brandById(opts.config, opts.brandId);
         const company = await discover(opts.http, brand.domain);
         const oauth = new OAuthClient(opts.identity, company, opts.http);
@@ -77,7 +85,7 @@ export class PoppyRuntime implements ToolRuntime {
         const desc = await opts.http.send("GET", openapi.url);
         const apiBase = (desc.json as { servers: { url: string }[] }).servers[0].url;
         const profile: BrandProfile = { name: brand.name, domain: company.domain };
-        return new PoppyRuntime({ company, newSession: () => new CompanySession(opts.identity, company, opts.http), oauth, apiBase, browser: opts.browser, profile });
+        return new PoppyRuntime({ company, newSession: () => new CompanySession(opts.identity, company, opts.http), oauth, apiBase, browser: opts.browser, profile, catalogChannel: opts.catalogChannel });
     }
 
     profile(): BrandProfile {
@@ -136,7 +144,7 @@ export class PoppyRuntime implements ToolRuntime {
     private async run(name: string, args: Record<string, unknown>): Promise<ToolOutcome> {
         switch (name) {
             case "cerca_prodotti":
-                return this.searchProducts(String(args.testo), args.taglia ? String(args.taglia) : undefined);
+                return this.searchProducts(String(args.testo), args.taglia ? String(args.taglia) : undefined, (args.canale as CatalogChannel | undefined) ?? this.catalogChannel());
             case "aggiungi_al_carrello": {
                 const sku = await this.resolveSku(String(args.prodotto));
                 if (sku && "error" in sku) return { kind: "error", message: sku.error };
@@ -235,6 +243,7 @@ export class PoppyRuntime implements ToolRuntime {
     private renewSession(): void {
         const token = this.session.accessToken;
         this.session = this.newSession();
+        this.mcp = undefined;
         this.session.accessToken = token;
         this.notices.push(this.cartUsed ? `${SESSION_RENEWED} ${CART_LOST}` : SESSION_RENEWED);
         this.cartUsed = false;
@@ -283,18 +292,58 @@ export class PoppyRuntime implements ToolRuntime {
     }
 
     // The catalogue answer: products with sizes, and stock for the first one (in a size, if asked).
-    private async searchProducts(text: string, size: string | undefined): Promise<ToolOutcome> {
-        const res = await this.call("GET", `${this.apiBase}/products?q=${encodeURIComponent(text)}`);
-        if (res.status !== 200) return { kind: "error", message: `Non riesco a leggere il catalogo: ${companyError(res)}` };
-        const raw = ((res.json as any)?.products ?? []) as any[];
+    // The same function of the shop through the OpenAPI API or its MCP server: same data, same cards,
+    // same Session; at the MCP server the call is signed out (its tokens would be issued for it, 4.5).
+    private async searchProducts(text: string, size: string | undefined, channel: CatalogChannel): Promise<ToolOutcome> {
+        const found = channel === "mcp" ? await this.mcpProducts(text) : await this.apiProducts(text);
+        if ("error" in found) return { kind: "error", message: found.error };
+        const raw = found.products;
+        const via = channel === "mcp" ? { canale: "MCP" } : {};
         const products = raw.map((p) => ({ name: p.name, sku: p.sku, price: p.price, sizes: (p.sizes ?? []).map(sizeText), category: p.category, description: p.description }));
-        if (!products.length) return { kind: "ok", data: { products }, source: this.source("cerca_prodotti") };
+        if (!products.length) return { kind: "ok", data: { ...via, products }, source: this.source(channel === "mcp" ? "search_products (MCP)" : "cerca_prodotti") };
         const card = productsCard(raw, this.origin, sizeText);
         const first = products[0];
-        const qs = size ? `?size=${encodeURIComponent(sizeCode(size))}` : "";
-        const stock = await this.call("GET", `${this.apiBase}/products/${encodeURIComponent(first.sku)}/availability${qs}`);
-        const locations = stock.status === 200 ? (((stock.json as any)?.locations ?? []) as any[]).map((l) => ({ name: l.name, type: l.type, quantity: l.quantity })) : undefined;
-        return { kind: "ok", data: { products, availability: locations ? { sku: first.sku, name: first.name, size: size ? sizeText(sizeCode(size)) : null, locations } : undefined }, source: this.source("cerca_prodotti"), card };
+        const code = size ? sizeCode(size) : undefined;
+        const stock = channel === "mcp" ? await this.mcpAvailability(first.sku, code) : await this.apiAvailability(first.sku, code);
+        const locations = stock?.map((l: any) => ({ name: l.name, type: l.type, quantity: l.quantity }));
+        return { kind: "ok", data: { ...via, products, availability: locations ? { sku: first.sku, name: first.name, size: size ? sizeText(sizeCode(size)) : null, locations } : undefined }, source: this.source(channel === "mcp" ? "search_products (MCP)" : "cerca_prodotti"), card };
+    }
+
+    private async apiProducts(text: string): Promise<Catalog> {
+        const res = await this.call("GET", `${this.apiBase}/products?q=${encodeURIComponent(text)}`);
+        if (res.status !== 200) return { error: `Non riesco a leggere il catalogo: ${companyError(res)}` };
+        return { products: ((res.json as any)?.products ?? []) as any[] };
+    }
+
+    private async apiAvailability(sku: string, size: string | undefined): Promise<any[] | undefined> {
+        const res = await this.call("GET", `${this.apiBase}/products/${encodeURIComponent(sku)}/availability${size ? `?size=${encodeURIComponent(size)}` : ""}`);
+        return res.status === 200 ? (((res.json as any)?.locations ?? []) as any[]) : undefined;
+    }
+
+    // The MCP client of this Session, initialized on first use.
+    private async mcpClient(): Promise<McpClient | { error: string }> {
+        if (!this.mcpUrl) return { error: "Il negozio non offre il server MCP." };
+        if (this.mcp?.initialized) return this.mcp;
+        const client = new McpClient((m, u, o) => this.call(m, u, { ...o, withoutToken: true }), this.mcpUrl);
+        const res = await client.initialize();
+        if (res.status !== 200) return { error: `Non riesco ad aprire il server MCP: ${companyError(res)}` };
+        this.mcp = client;
+        return client;
+    }
+
+    private async mcpProducts(text: string): Promise<Catalog> {
+        const client = await this.mcpClient();
+        if ("error" in client) return client;
+        const { res, result, failed } = await client.callTool("search_products", { query: text });
+        if (failed) return { error: `Non riesco a leggere il catalogo via MCP: ${res.status === 200 ? "lo strumento ha risposto con un errore." : companyError(res)}` };
+        return { products: ((result as any)?.products ?? []) as any[] };
+    }
+
+    private async mcpAvailability(sku: string, size: string | undefined): Promise<any[] | undefined> {
+        const client = await this.mcpClient();
+        if ("error" in client) return undefined;
+        const { result, failed } = await client.callTool("check_availability", { sku, ...(size ? { size } : {}) });
+        return failed ? undefined : (((result as any)?.locations ?? []) as any[]);
     }
 
     // The checkout summary Marta confirms: written here from the Company's preview, never by the engine.

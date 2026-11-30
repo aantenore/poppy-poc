@@ -25,8 +25,8 @@ export const TOOLS: ToolDef[] = [
     {
         name: "cerca_prodotti",
         description: "Cerca prodotti nel catalogo del negozio. Restituisce nome, codice, prezzo, taglie e, per il primo risultato, la disponibilità (anche per una taglia). Non richiede accesso all'account.",
-        input: obj({ testo: str("Cosa cercare, per esempio 'giacca'"), taglia: str("Taglia di cui vedere la disponibilità, opzionale") }, ["testo"]),
-        schema: z.object({ testo: text(80), taglia: z.string().trim().min(1).max(8).optional() }).strict(),
+        input: obj({ testo: str("Cosa cercare, per esempio 'giacca'"), taglia: str("Taglia di cui vedere la disponibilità, opzionale"), canale: { type: "string", enum: ["openapi", "mcp"], description: "Interfaccia del negozio da usare, solo se Marta la nomina (per esempio 'via MCP')" } }, ["testo"]),
+        schema: z.object({ testo: text(80), taglia: z.string().trim().min(1).max(8).optional(), canale: z.enum(["openapi", "mcp"]).optional() }).strict(),
         scopes: [],
         irreversible: false,
     },

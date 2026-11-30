@@ -16,26 +16,36 @@ const API = `${SHOP}/api/v1`;
 const ISSUER = "https://login.aurora-group.localhost";
 const JACKET = { sku: "OUT-JKT-STORM", name: "Giacca Stormline", price: { amount: 189, currency: "EUR" }, sizes: ["S", "M"], image: `${SHOP}/images/storm.jpg` };
 
-type Sent = { method: string; path: string; sid: string; token?: string; key?: string };
+type Sent = { method: string; path: string; sid: string; token?: string; key?: string; rpc?: { method: string; params?: any } };
 type Reply = { status: number; json?: unknown; headers?: Record<string, string> };
 
 // A fake shop: `answer` decides each response; every request is recorded with its Session id and token.
 function shop(answer: (r: Sent, n: number) => Reply | undefined) {
     const sent: Sent[] = [];
     const http = {
-        async send(method: string, url: string, opts: { headers?: Record<string, string>; form?: Record<string, string> } = {}): Promise<AgentResponse> {
+        async send(method: string, url: string, opts: { headers?: Record<string, string>; form?: Record<string, string>; json?: any } = {}): Promise<AgentResponse> {
             const h = opts.headers ?? {};
             const path = new URL(url).pathname;
-            const r: Sent = { method, path, sid: h["poppy-session"] ? String(decodeJwt(h["poppy-session"]).sid) : "", token: h.authorization?.slice(7), key: h["idempotency-key"] };
+            const r: Sent = { method, path, sid: h["poppy-session"] ? String(decodeJwt(h["poppy-session"]).sid) : "", token: h.authorization?.slice(7), key: h["idempotency-key"], ...(path === "/mcp" ? { rpc: opts.json } : {}) };
             sent.push(r);
             let out: Reply | undefined;
             if (path === "/token") out = answer(r, sent.length) ?? { status: 200, json: { access_token: "fresh", refresh_token: "r2", token_type: "Bearer", expires_in: 60, scope: "orders:read orders:create returns:create" } };
             else out = answer(r, sent.length);
-            out ??= path === "/api/v1/products" ? { status: 200, json: { products: [JACKET] } } : path.endsWith("/availability") ? { status: 200, json: { locations: [] } } : path === "/api/v1/cart" ? { status: 200, json: { items: [], total: { amount: 0, currency: "EUR" } } } : { status: 200, json: {} };
+            out ??= path === "/mcp" ? mcpReply(r) : path === "/api/v1/products" ? { status: 200, json: { products: [JACKET] } } : path.endsWith("/availability") ? { status: 200, json: STOCK } : path === "/api/v1/cart" ? { status: 200, json: { items: [], total: { amount: 0, currency: "EUR" } } } : { status: 200, json: {} };
             return { status: out.status, url, headers: out.headers ?? {}, text: JSON.stringify(out.json ?? {}), json: out.json, call: {} as never } as AgentResponse;
         },
     } as unknown as AgentHttp;
     return { http, sent };
+}
+
+// The shop's MCP server: the same data as the OpenAPI operations, as tool results.
+const STOCK = { locations: [{ name: "Magazzino centrale Verona", type: "warehouse", quantity: 12 }] };
+function mcpReply(r: Sent): Reply {
+    const m = r.rpc!;
+    if (m.method === "initialize") return { status: 200, json: { jsonrpc: "2.0", id: 1, result: { protocolVersion: "2025-06-18", capabilities: {}, serverInfo: { name: "s", version: "1" } } } };
+    if (m.method === "notifications/initialized") return { status: 202 };
+    const content = m.params.name === "search_products" ? { products: [JACKET] } : STOCK;
+    return { status: 200, json: { jsonrpc: "2.0", id: 2, result: { content: [], structuredContent: content } } };
 }
 
 let identity: AgentIdentity;
@@ -43,11 +53,11 @@ beforeAll(async () => {
     identity = await AgentIdentity.create({ id: "demo-agent", name: "Demo Agent", origin: "https://demo-agent.localhost", delegationSeconds: 3600 });
 });
 
-const company: Company = { domain: "aurora-outdoor.localhost", origin: SHOP, identifier: ISSUER, issuer: ISSUER, asMetadata: { token_endpoint: `${ISSUER}/token`, grant_types_supported: ["authorization_code", "refresh_token"] }, document: {} };
+const company: Company = { domain: "aurora-outdoor.localhost", origin: SHOP, identifier: ISSUER, issuer: ISSUER, asMetadata: { token_endpoint: `${ISSUER}/token`, grant_types_supported: ["authorization_code", "refresh_token"] }, document: { apis: [{ type: "openapi", url: `${SHOP}/openapi.json` }, { type: "mcp", url: `${SHOP}/mcp` }] } };
 
 // A runtime signed in with an access token that the shop is about to call expired.
-function runtime(http: AgentHttp, signedIn = true) {
-    const rt = new PoppyRuntime({ company, newSession: () => new CompanySession(identity, company, http), oauth: new OAuthClient(identity, company, http), apiBase: API, browser: () => ({}) as MartaBrowser, profile: { name: "Aurora Outdoor", domain: company.domain } });
+function runtime(http: AgentHttp, signedIn = true, channel: "openapi" | "mcp" = "openapi") {
+    const rt = new PoppyRuntime({ company, newSession: () => new CompanySession(identity, company, http), oauth: new OAuthClient(identity, company, http), apiBase: API, browser: () => ({}) as MartaBrowser, profile: { name: "Aurora Outdoor", domain: company.domain }, catalogChannel: () => channel });
     if (signedIn) Object.assign(rt as unknown as { tokens: unknown }, { tokens: { accessToken: "old", refreshToken: "r1", scopes: ["orders:read", "orders:create", "returns:create"], expiresIn: 60 } });
     if (signedIn) (rt as unknown as { session: CompanySession }).session.accessToken = "old";
     return rt;
@@ -123,5 +133,31 @@ describe("a shop error is not an empty result", () => {
         expect(search).toEqual({ kind: "error", message: "Non riesco a leggere il catalogo: Il negozio ha avuto un problema: riprova più tardi." });
         const add = await rt.execute("aggiungi_al_carrello", { prodotto: "borraccia" });
         expect(add.kind === "error" && add.message).toMatch(/^Non riesco a leggere il catalogo/);
+    });
+});
+
+describe("the catalogue through the MCP server", () => {
+    it("same cards as OpenAPI, same Session, no token at the MCP server even when signed in", async () => {
+        const viaApi = await runtime(shop(() => undefined).http).execute("cerca_prodotti", { testo: "giacca", taglia: "M" });
+        const { http, sent } = shop(() => undefined);
+        const rt = runtime(http, true, "mcp");
+        const viaMcp = await rt.execute("cerca_prodotti", { testo: "giacca", taglia: "M" });
+        expect(viaMcp.kind === "ok" && viaMcp.card).toEqual(viaApi.kind === "ok" && viaApi.card);
+        expect(viaMcp.kind === "ok" && (viaMcp.data as any).availability).toEqual(viaApi.kind === "ok" && (viaApi.data as any).availability);
+        expect(viaMcp.kind === "ok" && (viaMcp.data as any).canale).toBe("MCP");
+        expect(sent.map((s) => s.rpc?.params?.name ?? s.rpc?.method)).toEqual(["initialize", "notifications/initialized", "search_products", "check_availability"]);
+        expect(sent.every((s) => s.path === "/mcp" && !s.token)).toBe(true);
+        expect(new Set(sent.map((s) => s.sid)).size).toBe(1);
+        expect(sent[3].rpc?.params.arguments).toEqual({ sku: "OUT-JKT-STORM", size: "M" });
+        // Opened once per Session: the next search goes straight to the tool.
+        await rt.execute("cerca_prodotti", { testo: "zaino" });
+        expect(sent.slice(4).map((s) => s.rpc?.params?.name)).toEqual(["search_products", "check_availability"]);
+    });
+
+    it("the channel Marta names wins over the setting; a tool error is an error, not 'no products'", async () => {
+        const { http, sent } = shop((r) => (r.rpc?.params?.name === "search_products" ? { status: 200, json: { jsonrpc: "2.0", id: 2, result: { isError: true, content: [{ type: "text", text: "boom" }] } } } : undefined));
+        const out = await runtime(http, false, "openapi").execute("cerca_prodotti", { testo: "giacca", canale: "mcp" });
+        expect(sent[0].path).toBe("/mcp");
+        expect(out).toEqual({ kind: "error", message: "Non riesco a leggere il catalogo via MCP: lo strumento ha risposto con un errore." });
     });
 });

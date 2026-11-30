@@ -207,7 +207,7 @@ dialog#signin::backdrop { background: rgba(28, 25, 23, .32); }
 .refs a:hover { border-color: var(--focus); }
 .say { margin-top: var(--s4); }
 .origins { margin: 0 0 var(--s3); color: var(--muted); }
-.o-poppy { color: var(--agent); } .o-std { color: #1D4ED8; } .o-company { color: var(--person); }
+.o-poppy { color: var(--agent); } .o-std { color: #1D4ED8; } .o-mcp { color: #0F766E; } .o-company { color: var(--person); }
 .url { font-family: var(--mono); font-size: 12px; word-break: break-all; margin: 0 0 var(--s3); }
 .url .method { font-weight: 700; }
 table.kv, table.claims { width: 100%; border-collapse: collapse; }

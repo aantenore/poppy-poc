@@ -35,8 +35,18 @@ describe("explanation", () => {
 
     it("colours fields by origin", () => {
         expect([originOf("poppy-session"), originOf("WWW-Authenticate"), originOf("orderId")]).toEqual(["poppy", "std", "company"]);
+        expect([originOf("jsonrpc"), originOf("structuredContent"), originOf("Mcp-Protocol-Version")]).toEqual(["mcp", "mcp", "mcp"]);
         expect(hiddenValue("[oscurato · access token · 43 caratteri]")).toEqual({ kind: "access token", length: 43 });
         expect(hiddenValue("Bearer x")).toBeNull();
+    });
+});
+
+describe("MCP", () => {
+    it("initialize and each tool have their own explanation", () => {
+        const title = (body: Record<string, unknown>) => explain(content, { kind: "call", data: call({ url: `${GW}/mcp`, method: "POST", requestBody: body }) })?.title;
+        expect(title({ method: "initialize" })).toBe("Apertura del server MCP");
+        expect(title({ method: "tools/call", params: { name: "search_products" } })).toBe("Ricerca nel catalogo via MCP");
+        expect(title({ method: "tools/call", params: { name: "check_availability" } })).toBe("Disponibilità via MCP");
     });
 });
 

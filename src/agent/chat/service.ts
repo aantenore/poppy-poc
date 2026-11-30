@@ -9,11 +9,11 @@ import { Trace, type CallRecord } from "../trace.ts";
 import { ChatAgent, weightedTokens, type TurnResult } from "./agent.ts";
 import { AnthropicBrain } from "./anthropic-brain.ts";
 import type { AgentBrain } from "./brain.ts";
-import { PoppyRuntime } from "./poppy-runtime.ts";
+import { PoppyRuntime, type CatalogChannel } from "./poppy-runtime.ts";
 import { RulesBrain } from "./rules-brain.ts";
 
 export type ChatItem = { kind: "chat"; at: string; turnId: string; type: "user" | "reply" | "consent" | "confirm" | "error" | "stopped"; agent: string; text: string; scopes?: string[]; client?: string };
-export type ChatSettings = { brain: AgentBrain["id"] };
+export type ChatSettings = { brain: AgentBrain["id"]; catalogChannel: CatalogChannel };
 export type ChatReply = TurnResult & { turnId?: string; calls: CallRecord[]; summary: { calls: number; signIn: boolean; scopes: string[]; refusals: number } };
 
 export class ChatService {
@@ -33,12 +33,13 @@ export class ChatService {
         this.emit = opts.emit;
         const c = opts.config.chat;
         this.anthropic = new AnthropicBrain({ apiKey: opts.apiKey, workspaceId: opts.workspaceId, model: c.model, apiUrl: c.apiUrl, apiVersion: c.apiVersion, maxOutputTokens: c.maxOutputTokens });
-        this.settings = { brain: this.anthropic.available ? c.defaultBrain : "rules" };
+        this.settings = { brain: this.anthropic.available ? c.defaultBrain : "rules", catalogChannel: c.catalogChannel };
     }
 
     info() {
         return {
             llmAvailable: this.anthropic.available,
+            mcpAvailable: this.config.brandsResolved[0].interfaces.includes("mcp"),
             model: this.config.chat.model,
             suggestions: this.config.chat.suggestions,
             agent: this.config.agents[0].name,
@@ -59,6 +60,12 @@ export class ChatService {
         await this.env.reset();
         this.agent = undefined;
         this.trace = undefined;
+        return this.info();
+    }
+
+    // The catalogue channel changes without a new chat: the next search uses it in the same Session.
+    setCatalogChannel(channel: CatalogChannel): ReturnType<ChatService["info"]> {
+        this.settings = { ...this.settings, catalogChannel: channel };
         return this.info();
     }
 
@@ -86,6 +93,7 @@ export class ChatService {
             brandId: this.config.brandsResolved[0].id,
             http: this.env.httpFor(trace, identity),
             browser: () => this.env.userBrowser(trace),
+            catalogChannel: () => this.settings.catalogChannel,
         });
         const c = this.config.chat;
         this.trace = trace;

@@ -1,6 +1,6 @@
 # Mappa requisiti → codice e test
 
-Sezioni della spec Poppy 1.0. Il PoC espone la sola API OpenAPI: le altre interfacce sono state tolte dalla demo (D63) e le loro righe non compaiono. "Validatore" = check del kit (`make validate`), id tra parentesi.
+Sezioni della spec Poppy 1.0. Il PoC espone l'API OpenAPI e un server MCP con la sola ricerca nel catalogo senza account (D68): le altre interfacce sono state tolte dalla demo (D63) e le loro righe non compaiono. "Validatore" = check del kit (`make validate`), id tra parentesi.
 
 | Requisito | Sezione | Codice | Test |
 | --- | --- | --- | --- |
@@ -20,7 +20,10 @@ Sezioni della spec Poppy 1.0. Il PoC espone la sola API OpenAPI: le altre interf
 | Token: 401 `invalid_token` in `WWW-Authenticate`, `client_id` del token = `iss`, mai da URL | §5.3, §5.6, §7 | `src/gateway/app.ts`, `src/gateway/tokens.ts` | Validatore (`token.*`) |
 | 429 con `Retry-After` | §5.6 | `src/shared/rate-limit.ts`, `src/gateway/app.ts` | — |
 | Segreti fuori dai log | §10.2 | `src/shared/log.ts` | Controllo manuale dei log (M1) |
-| `apis` con la sola OpenAPI 3.1, `web: {}` senza `browser_session_endpoint` | §3.1, §6, §7 | `src/gateway/documents.ts`, `src/gateway/routes/api.ts` | Validatore (`openapi.*`), `test/e2e/chat.test.ts` |
+| `apis` con OpenAPI 3.1 e MCP, `web: {}` senza `browser_session_endpoint` | §3.1, §6, §7 | `src/gateway/documents.ts`, `src/gateway/routes/api.ts` | Validatore (`openapi.*`), `test/gateway/mcp.test.ts`, `test/e2e/chat.test.ts` |
+| Server MCP Streamable HTTP stateless, stesse funzioni dell'OpenAPI, Session header verificato, chiamate senza account | §7 | `src/gateway/routes/mcp.ts`, `src/gateway/routes/api.ts` | `test/gateway/mcp.test.ts`, validatore (`mcp.no-token`) |
+| MCP: metadati della risorsa con `resource` = `url` e issuer in `authorization_servers`; solo token emessi per il suo `url`, `invalid_token` con `resource_metadata` | §4.5, §7 | `src/gateway/documents.ts`, `src/gateway/routes/mcp.ts`, `src/gateway/app.ts` | `test/gateway/mcp.test.ts`, validatore (`mcp.metadata`, `mcp.authorization-servers`, `mcp.invalid-token`) |
+| PA: client MCP con Session header su ogni messaggio, senza token (il token di gruppo non vale al server MCP) | §5.2, §7 | `src/agent/poppy-client.ts`, `src/agent/chat/poppy-runtime.ts` | `test/chat/poppy-runtime.test.ts` |
 | API accettano Session header, nessun cookie, errori token in `WWW-Authenticate` | §5.6, §7 | `src/gateway/app.ts`, `src/gateway/routes/api.ts` | Validatore, `test/e2e/chat.test.ts` |
 | PA: discovery con redirect HTTPS, path esatto, `organization.domain`, issuer da PRM, `issuer` e `protected_resources` nei metadati | §3, §3.2 | `src/agent/discovery.ts` | `test/e2e/chat.test.ts` |
 | PA: User ID per Company, delega per User ID, `sid` casuale, Session JWT per richiesta | §5.1, §5.2 | `src/agent/identity.ts`, `src/agent/poppy-client.ts`, `src/agent/signer.ts` | `test/e2e/chat.test.ts`, validatore (lato Company) |
