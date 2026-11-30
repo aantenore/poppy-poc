@@ -6,8 +6,10 @@ export type CardSize = { code: string; label: string };
 export type ProductCard = { kind: "products"; products: { sku: string; name: string; price: { amount: number; currency: string }; sizes: CardSize[]; image?: string }[] };
 export type CartCard = { kind: "cart"; items: { name: string; size: string; quantity: number; price: { amount: number; currency: string }; image?: string }[]; total: { amount: number; currency: string } };
 export type OrdersCard = { kind: "orders"; orders: { orderId: string; placedAt: string; status: string; items: { name: string; size: string; image?: string; returnable: boolean }[] }[] };
-export type Card = ProductCard | CartCard | OrdersCard;
+export type LabelCard = { kind: "label"; returnId: string; url: string };
+export type Card = ProductCard | CartCard | OrdersCard | LabelCard;
 
+const LABEL_PATH = /^\/resi\/[A-Za-z0-9_-]{22}$/;
 const IMAGE_PATH = /^\/images\/[a-z0-9-]{1,64}\.(jpg|png|webp)$/;
 
 export function shopImage(url: unknown, shopOrigin: string): string | undefined {
@@ -56,3 +58,19 @@ export function ordersCard(orders: any[], origin: string, sizeText: (s: string) 
         })),
     };
 }
+
+// The return label: only a link to the shop's own label page, never shown as bare text.
+export function labelCard(ret: any, shopOrigin: string): LabelCard | undefined {
+    const url = typeof ret?.label?.url === "string" ? ret.label.url : undefined;
+    if (!url) return undefined;
+    try {
+        const u = new URL(url);
+        if (u.protocol !== "https:" || u.origin !== shopOrigin || !LABEL_PATH.test(u.pathname) || u.search || u.hash) return undefined;
+        return { kind: "label", returnId: text(ret.return_id, 40), url: u.href };
+    } catch {
+        return undefined;
+    }
+}
+
+// Whether the panel draws something for this card (an empty list draws nothing).
+export const cardShown = (c: Card) => (c.kind === "products" ? c.products.length > 0 : c.kind === "orders" ? c.orders.length > 0 : true);

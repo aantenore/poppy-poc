@@ -208,19 +208,50 @@ function ordersCard(orders) {
         for (const i of o.items) {
             const li = el("li");
             li.append(photo(i.image, i.name, "thumb"), el("span", "what", `${i.name} (${i.size})`));
-            if (i.returnable) {
-                const r = el("button", "secondary", "Rendi");
-                r.type = "button";
-                r.setAttribute("aria-label", `Rendi ${i.name} dell'ordine ${o.orderId}`);
-                r.addEventListener("click", ask(`Voglio rendere ${i.name} dell'ordine ${o.orderId}`));
-                li.append(r);
-            }
+            if (i.returnable) li.append(...returnButtons(i, o));
             list.append(li);
         }
         c.append(list);
         box.append(c);
     }
     return box;
+}
+
+// "Rendi" opens the reasons; a reason sends one sentence with item, order and reason, so the
+// assistant goes straight to the return's confirmation.
+const RETURN_REASONS = ["Taglia sbagliata", "Difettoso", "Non mi piace"];
+function returnButtons(i, o) {
+    const r = el("button", "secondary", "Rendi");
+    r.type = "button";
+    r.setAttribute("aria-label", `Rendi ${i.name} dell'ordine ${o.orderId}`);
+    r.setAttribute("aria-expanded", "false");
+    const reasons = el("div", "reasons");
+    reasons.setAttribute("role", "group");
+    reasons.setAttribute("aria-label", `Motivo del reso di ${i.name}`);
+    reasons.hidden = true;
+    for (const why of RETURN_REASONS) {
+        const b = el("button", "secondary", why);
+        b.type = "button";
+        b.addEventListener("click", ask(`Rendi ${i.name} dell'ordine ${o.orderId}, ${why.toLowerCase()}`));
+        reasons.append(b);
+    }
+    r.addEventListener("click", () => {
+        reasons.hidden = !reasons.hidden;
+        r.setAttribute("aria-expanded", String(!reasons.hidden));
+    });
+    return [r, reasons];
+}
+
+// The return label: a link opened in a new tab, never shown as bare text.
+function labelCard(l) {
+    const c = el("article", "shop-card label");
+    c.append(el("h4", "", "Etichetta di reso"), el("p", "muted", `Reso ${l.returnId}: stampala e attaccala al pacco.`));
+    const a = el("a", "button primary", "Apri etichetta");
+    a.href = l.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    c.append(a);
+    return c;
 }
 
 function cards(list) {
@@ -233,6 +264,7 @@ function cards(list) {
             li.append(row);
         } else if (card.kind === "cart") li.append(cartCard(card));
         else if (card.kind === "orders" && card.orders.length) li.append(ordersCard(card.orders));
+        else if (card.kind === "label" && /^https:\/\//.test(card.url)) li.append(labelCard(card));
     }
     if (li.childElementCount) {
         $("#chat-log").append(li);

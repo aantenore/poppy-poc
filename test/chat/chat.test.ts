@@ -73,7 +73,8 @@ describe("one chat shared by every panel", () => {
         // Asked again, the card comes back and the orders show.
         const again = await agent.send("Mostrami i miei ordini");
         const r = await agent.resolve(again.pause!.id, { approve: true, scopes: ["orders:read"] });
-        expect(r.reply).toMatch(/#1042 del 2026-11-02 \(consegnato\)/);
+        expect(r.reply).toBe("Ecco i tuoi 2 ordini.");
+        expect(r.cards?.[0].kind === "orders" && r.cards[0].orders[0]).toMatchObject({ orderId: "1042", placedAt: "2026-11-02", status: "consegnato" });
     });
 
     it("an item already returned is refused before the confirmation, in plain words", async () => {
@@ -119,7 +120,7 @@ describe("one sign-in for the whole demo (signInScopes: all)", () => {
             pauses.push(r.pause.kind === "consent" ? `consent:${r.pause.scopes.join(" ")}` : "confirm");
             r = await agent.resolve(r.pause.id, { approve: true, ...(r.pause.kind === "consent" && scopes ? { scopes } : {}) });
         }
-        return { pauses, reply: r.reply ?? r.error ?? "" };
+        return { pauses, reply: r.reply ?? r.error ?? "", cards: r.cards };
     };
 
     it("the user's sequence: search, cart, checkout, cart, checkout, orders, with one sign-in", async () => {
@@ -132,7 +133,7 @@ describe("one sign-in for the whole demo (signInScopes: all)", () => {
         expect((await answer(agent, "Procedi al checkout")).pauses).toEqual(["confirm"]); // no new sign-in
         const orders = await answer(agent, "Mostrami i miei ordini");
         expect(orders.pauses).toEqual([]);
-        expect(orders.reply).toMatch(/#1043.*#1044/);
+        expect(orders.cards?.[0].kind === "orders" && orders.cards[0].orders.map((o) => o.orderId)).toEqual(expect.arrayContaining(["1043", "1044"]));
         expect(runtime.signIns).toHaveLength(1);
         expect(runtime.purchases).toEqual(["1043", "1044"]);
     });
@@ -158,9 +159,10 @@ describe("words for Marta", () => {
         r = await agent.resolve(r.pause!.id, { approve: true });
         expect(r.reply).toMatch(/^Fatto: reso RET-1 richiesto, in attesa del ritiro; rimborso di/);
         const cart = await new ChatAgent({ brain: new RulesBrain(), runtime: new FakeRuntime(), limits: DEFAULT_LIMITS }).send("Aggiungi lo zaino al carrello");
-        expect(cart.reply).toBe("Aggiunto. Nel carrello: Zaino Trail 30 (taglia unica) × 1. Totale 99 EUR.");
+        expect(cart.reply).toBe("Aggiunto. Nel carrello 1 articolo, totale 99 EUR.");
+        expect(cart.cards?.[0].kind === "cart" && cart.cards[0].items[0]).toMatchObject({ name: "Zaino Trail 30", size: "taglia unica", quantity: 1 });
         const giacca = await new ChatAgent({ brain: new RulesBrain(), runtime: new FakeRuntime(), limits: DEFAULT_LIMITS }).send("Aggiungi la giacca taglia M al carrello");
-        expect(giacca.reply).toMatch(/Giacca Stormline \(M\) × 1/);
+        expect(giacca.cards?.[0].kind === "cart" && giacca.cards[0].items[0]).toMatchObject({ name: "Giacca Stormline", size: "M" });
     });
 });
 

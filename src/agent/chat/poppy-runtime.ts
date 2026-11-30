@@ -12,8 +12,8 @@ import { OAuthClient, type Tokens } from "../oauth.ts";
 import { CompanySession } from "../poppy-client.ts";
 import type { BrandProfile } from "./brain.ts";
 import type { ToolOutcome, ToolRuntime } from "./agent.ts";
-import { notReturnable, statusIt, toolByName } from "./tools.ts";
-import { cartCard, ordersCard, productsCard, type Card } from "./cards.ts";
+import { LABEL_IN_CARD, notReturnable, statusIt, toolByName } from "./tools.ts";
+import { cartCard, labelCard, ordersCard, productsCard, type Card } from "./cards.ts";
 import { sizeCode, sizeText } from "../../shared/sizes.ts";
 
 type Item = { itemId: string; name: string; size?: string; price?: { amount: number; currency: string }; status?: string };
@@ -172,7 +172,10 @@ export class PoppyRuntime implements ToolRuntime {
                     headers: { "idempotency-key": randomUUID() },
                     timeoutMs: 20000,
                 });
-                return this.outcome(name, res, (b: any) => ({ return_id: b.return_id, status: statusIt(b.status), refund: b.refund ? { amount: b.refund.amount, attempts: b.refund.attempts } : undefined, label: b.label ? { url: b.label.url } : undefined }));
+                // The label's link goes only to the card: the reply never carries it as text.
+                const out = this.outcome(name, res, (b: any) => ({ return_id: b.return_id, status: statusIt(b.status), refund: b.refund ? { amount: b.refund.amount, attempts: b.refund.attempts } : undefined }));
+                const label = out.kind === "ok" ? labelCard(res.json, this.origin) : undefined;
+                return label && out.kind === "ok" ? { ...out, data: { ...(out.data as object), etichetta: LABEL_IN_CARD }, card: label } : out;
             }
             default:
                 return { kind: "error", message: `Strumento non previsto: ${name}.` };

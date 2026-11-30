@@ -11,7 +11,7 @@
 import { randomBytes } from "node:crypto";
 import { type AgentBrain, type BrandProfile, type ChatMessage, type ToolCall, type ToolResult, type Usage, BrainError } from "./brain.ts";
 import { asCompanyData } from "./redact.ts";
-import type { Card } from "./cards.ts";
+import { cardShown, type Card } from "./cards.ts";
 import { TOOLS, profileBlock, systemPrompt, toolByName, toolSpecs } from "./tools.ts";
 
 export type ToolOutcome = { kind: "ok"; data: unknown; source: string; card?: Card } | { kind: "error"; message: string } | { kind: "consent"; scopes: string[]; reason: string };
@@ -344,8 +344,9 @@ export class ChatAgent {
         }
         this.consecutiveErrors = 0;
         this.steps.push({ tool: call.name, outcome: "ok" });
+        const shown = outcome.card ? cardShown(outcome.card) : false;
         if (outcome.card) this.cards.push(outcome.card);
-        return { id: call.id, name: call.name, content: asCompanyData(outcome.source, outcome.data, this.limits.maxResultChars) };
+        return { id: call.id, name: call.name, content: asCompanyData(outcome.source, outcome.data, this.limits.maxResultChars, shown) };
     }
 
     // The consent card: the scopes the action needs, plus (signInScopes "all") the other account

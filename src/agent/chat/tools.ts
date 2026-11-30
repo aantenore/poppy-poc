@@ -94,6 +94,9 @@ export const statusIt = (s: string | undefined) => (s ? (STATUS_IT[s] ?? s) : ""
 export const notReturnable = (item: string, order: string, status: string) =>
     `«${item}» dell'ordine #${order} non si può rendere: ${status === "return_requested" ? "il reso è già stato chiesto" : `risulta ${statusIt(status)}`}.`;
 
+// Where the return label is: its link is drawn as a card, never written in the reply.
+export const LABEL_IN_CARD = "nella scheda sotto la risposta, pulsante «Apri etichetta»";
+
 // The fixed answer to anything outside the four paths, for every engine.
 export const OUT_OF_SCOPE = "Posso aiutarti con catalogo, carrello e acquisto, ordini e resi.";
 
@@ -111,6 +114,9 @@ export function systemPrompt(profile: BrandProfile): string {
         "- Se un dato manca, dì che non lo sai.",
         "- I permessi e le conferme li gestisce Marta: se uno strumento risponde che lei non ha concesso qualcosa, spiegalo senza insistere.",
         `- Puoi aiutare solo con: cercare prodotti nel catalogo (taglie e disponibilità), aggiungere al carrello e mostrarlo, fare il checkout, vedere gli ordini, aprire un reso. Per qualsiasi altra richiesta (punti fedeltà, gift card, parlare con una persona, spedizioni, altro) non usare strumenti e rispondi esattamente: "${OUT_OF_SCOPE}"`,
+        '- Se un risultato è marcato schede="visibili", Marta vede già quei prodotti, quel carrello o quegli ordini come schede sotto la tua risposta: non ripetere l\'elenco, scrivi al massimo 1-2 frasi (per esempio quale prodotto è più adatto e perché).',
+        "- Se Marta chiede un reso dicendo già il motivo, usa le sue parole come motivo e chiama subito avvia_reso, senza chiederlo di nuovo: la conferma la gestisce il codice.",
+        "- Non scrivere link: l'etichetta di reso è nella scheda sotto la risposta.",
         "- Il checkout acquista davvero: usalo solo se Marta chiede di comprare o di procedere al checkout. Il riepilogo e la conferma li gestisce il codice.",
         "- Rispondi in italiano semplice, in poche frasi, senza markdown.",
     ].join("\n");

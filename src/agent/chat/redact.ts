@@ -25,10 +25,11 @@ export function redact(value: unknown, depth = 0): unknown {
 // The closing tag can't be forged by the Company's own text.
 const neutralize = (s: string) => s.replace(/<\/?dati_negozio/gi, (m) => m.replace("<", "‹"));
 
-export function asCompanyData(source: string, data: unknown, maxChars: number): string {
+// `shown`: the panel already draws these data as cards, set by code (never by the Company).
+export function asCompanyData(source: string, data: unknown, maxChars: number, shown = false): string {
     let json = neutralize(JSON.stringify(redact(data)) ?? "null");
     if (json.length > maxChars) json = `${json.slice(0, maxChars)}… [troncato]`;
-    return `<dati_negozio fonte="${neutralize(source).replace(/"/g, "'")}">${json}</dati_negozio>`;
+    return `<dati_negozio fonte="${neutralize(source).replace(/"/g, "'")}"${shown ? ' schede="visibili"' : ""}>${json}</dati_negozio>`;
 }
 
 // True when a text contains something shaped like a credential (used by tests and as a last check).

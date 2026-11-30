@@ -26,7 +26,8 @@ h2, h3 { font-size: var(--f-sm); font-weight: 600; margin: 0 0 var(--s2); }
 button, select, input { font: inherit; color: inherit; }
 button { cursor: pointer; border-radius: var(--r1); }
 button:disabled { opacity: .45; cursor: default; }
-button.primary { background: var(--ink); color: #fff; border: 1px solid var(--ink); padding: var(--s1) var(--s3); font-weight: 600; }
+button.primary, a.button.primary { background: var(--ink); color: #fff; border: 1px solid var(--ink); padding: var(--s1) var(--s3); font-weight: 600; }
+a.button { display: inline-block; text-decoration: none; border-radius: var(--r1); }
 button.secondary { background: var(--surface); border: 1px solid var(--line); padding: var(--s1) var(--s3); }
 button.secondary:hover:not(:disabled) { border-color: var(--muted); }
 button.icon { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; background: none; }
@@ -262,3 +263,7 @@ td code { word-break: break-all; }
 .shop-card.cart, .shop-card.order { max-width: 640px; }
 .shop-card button.primary, .shop-card > button { align-self: start; justify-self: start; margin-top: var(--s1); }
 
+.shop-card .lines li .reasons { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--s1); }
+.shop-card .lines li .reasons[hidden] { display: none; }
+.shop-card.label { max-width: 640px; }
+.shop-card > a.button { align-self: start; margin-top: var(--s1); }

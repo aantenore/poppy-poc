@@ -3,8 +3,8 @@
 import { readFileSync } from "node:fs";
 import type { BrandProfile } from "./brain.ts";
 import type { ToolOutcome, ToolRuntime } from "./agent.ts";
-import { notReturnable, statusIt, toolByName } from "./tools.ts";
-import { cartCard, ordersCard, productsCard } from "./cards.ts";
+import { LABEL_IN_CARD, notReturnable, statusIt, toolByName } from "./tools.ts";
+import { cartCard, labelCard, ordersCard, productsCard } from "./cards.ts";
 import { sizeCode, sizeText } from "../../shared/sizes.ts";
 
 const seed = (f: string) => JSON.parse(readFileSync(new URL(`../../../data/seed/${f}`, import.meta.url), "utf8"));
@@ -118,7 +118,8 @@ export class FakeRuntime implements ToolRuntime {
                 if (!item) return { kind: "error", message: "Articolo non trovato." };
                 item.status = "return_requested";
                 this.returns.push({ ordine: String(args.ordine), articolo: String(args.articolo) });
-                return ok({ return_id: `RET-${this.returns.length}`, status: statusIt("awaiting_pickup"), refund: { amount: 189 } });
+                const ret = { return_id: `RET-${this.returns.length}`, label: { url: `${FAKE_SHOP}/resi/${"r".repeat(21)}${this.returns.length}` } };
+                return { ...ok({ return_id: ret.return_id, status: statusIt("awaiting_pickup"), refund: { amount: 189 }, etichetta: LABEL_IN_CARD }), card: labelCard(ret, FAKE_SHOP) } as ToolOutcome;
             }
             default:
                 return { kind: "error", message: "Strumento non previsto." };

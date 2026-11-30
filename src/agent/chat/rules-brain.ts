@@ -2,7 +2,7 @@
 // tools and same pauses as the model. Used when no API key is configured, when the model fails,
 // and for repeatable demos and tests. Anything else gets the fixed out-of-scope answer.
 import type { AgentBrain, BrainInput, BrainOutput, ChatMessage, ToolResult } from "./brain.ts";
-import { OUT_OF_SCOPE } from "./tools.ts";
+import { LABEL_IN_CARD, OUT_OF_SCOPE } from "./tools.ts";
 
 const PRODUCTS = /(giacc\w*|scarpon\w*|zain\w*|lampad\w*|plaid|borracc\w*|tend\w*|sacco a pelo)/i;
 const SIZE = /\btaglia\s+([a-z0-9]{1,4})\b|\b(xs|s|m|l|xl|xxl|\d{2})\b(?=\W*$|\s*[?.!,])/i;
@@ -22,6 +22,8 @@ const named = (t: string, re: RegExp) => {
 };
 const ADD = /\b(?:aggiung\w*|metti\w*)\s+(.+?)(?:\s+taglia\s+\S+)?(?:\s+(?:al|nel)\s+carrello)?\s*[.!?]*$/i;
 const RETURN = /\b(?:rend\w*|restitu\w*)\s+(.+?)\s+(?:dell'|dall'|del\s+|dal\s+)?ordine\b/i;
+// The reason in Marta's words: "… perché …", or after the order number ("… dell'ordine 1042, taglia sbagliata").
+const reason = (t: string) => (t.match(/perch[ée]\s+(.+)$/i)?.[1] ?? t.match(/\bordine\s+#?\d{3,10}\s*[,:;–-]\s*(.+?)\s*[.!]*$/i)?.[1] ?? "Richiesto da Marta in chat").slice(0, 200);
 
 const size = (t: string) => {
     const m = t.match(SIZE);
@@ -40,7 +42,7 @@ const INTENTS: Intent[] = [
     {
         name: "reso",
         test: (t) => /\b(rend\w*|reso|resi|restitu\w*)\b/i.test(t) && orderNo(t) !== undefined,
-        act: (t) => call("avvia_reso", { ordine: orderNo(t), articolo: named(t, RETURN), motivo: (t.match(/perch[ée]\s+(.+)$/i)?.[1] ?? "Richiesto da Marta in chat").slice(0, 200) }),
+        act: (t) => call("avvia_reso", { ordine: orderNo(t), articolo: named(t, RETURN), motivo: reason(t) }),
     },
     { name: "checkout", test: (t) => /checkout|procedi|\bacquista\b|completa l'acquisto|\bcompr(a|o|are)\b|conferma l'ordine/i.test(t), act: () => call("checkout", {}) },
     { name: "aggiungi al carrello", test: (t) => /\b(aggiung\w*|metti\w*)\b/i.test(t), act: (t) => call("aggiungi_al_carrello", withSize(t, "taglia", { prodotto: named(t, ADD) })) },
@@ -65,14 +67,44 @@ function data(r: ToolResult): any {
     }
 }
 
+// Set by the chat loop when the panel already draws these data as cards: the answer stays short.
+const shown = (r: ToolResult) => /^<dati_negozio[^>]* schede="visibili"/.test(r.content);
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const pieces = (items: any[]) => count(items.reduce((n, i) => n + Number(i.quantity ?? 1), 0), "articolo", "articoli");
+
 const eur = (p: { amount?: number; currency?: string } | undefined) => (p?.amount !== undefined ? `${p.amount} ${p.currency ?? "EUR"}` : "");
 
 // A notice the code added to the result (a new Session with the shop) comes first, in its words.
 function answer(r: ToolResult): string {
     if (r.isError) return r.content;
     const d = data(r);
-    const body = answerFor(r, d);
+    const body = (shown(r) && briefFor(r, d)) || answerFor(r, d);
     return typeof d?.avviso === "string" ? `${d.avviso} ${body}` : body;
+}
+
+// One or two sentences when the cards show the list; undefined: the full answer.
+function briefFor(r: ToolResult, d: any): string | undefined {
+    switch (r.name) {
+        case "cerca_prodotti": {
+            const list = (d?.products ?? []) as any[];
+            const a = d?.availability;
+            const where = ((a?.locations ?? []) as any[]).filter((l) => l.quantity > 0).map((l) => l.name);
+            const stock = a?.size ? ` ${a.name}${a.size === "taglia unica" ? "" : ` in taglia ${a.size}`}: ${where.length ? `disponibile in ${where.join(", ")}` : "al momento non disponibile"}.` : "";
+            return `${list.length === 1 ? `Ecco ${list[0].name}.` : `Ecco ${list.length} prodotti.`}${stock}`;
+        }
+        case "aggiungi_al_carrello":
+            return `Aggiunto. Nel carrello ${pieces(d?.items ?? [])}, totale ${eur(d?.total)}.`;
+        case "vedi_carrello":
+            return d?.items?.length ? `Nel carrello ${pieces(d.items)}, totale ${eur(d.total)}.` : undefined;
+        case "elenca_ordini":
+            return (d?.orders ?? []).length === 1 ? "Ecco il tuo ordine." : `Ecco i tuoi ${(d?.orders ?? []).length} ordini.`;
+        case "dettaglio_ordine":
+            return d ? `Ecco l'ordine #${d.orderId}, ${d.status}.` : undefined;
+        case "avvia_reso":
+            return d?.return_id ? `Fatto: reso ${d.return_id} ${d.status || "aperto"}${d.refund ? `; rimborso di ${d.refund.amount} EUR in arrivo` : ""}. L'etichetta per il ritiro è ${LABEL_IN_CARD}.` : undefined;
+        default:
+            return undefined;
+    }
 }
 
 function answerFor(r: ToolResult, d: any): string {
@@ -104,7 +136,7 @@ function answerFor(r: ToolResult, d: any): string {
         case "dettaglio_ordine":
             return d ? `Ordine #${d.orderId} del ${d.placedAt}, ${d.status}: ${(d.items ?? []).map((i: any) => `${i.name} (${i.size})`).join(", ")}.` : "Non ho trovato l'ordine.";
         case "avvia_reso":
-            return d?.return_id ? `Fatto: reso ${d.return_id} ${d.status || "aperto"}${d.refund ? `; rimborso di ${d.refund.amount} EUR in arrivo` : ""}${d.label?.url ? `. Etichetta per il ritiro: ${d.label.url}` : ""}.` : "Il reso non risulta aperto.";
+            return d?.return_id ? `Fatto: reso ${d.return_id} ${d.status || "aperto"}${d.refund ? `; rimborso di ${d.refund.amount} EUR in arrivo` : ""}.` : "Il reso non risulta aperto.";
         default:
             return "Fatto.";
     }
