@@ -63,12 +63,13 @@ Tempi reali di un turno con il modello, a 1×: 2-10 s. Le attese più lunghe son
 | Passo | Clic o frase | Attesa | Cosa dire durante l'attesa |
 | --- | --- | --- | --- |
 | 1 | Chip "Cerca una giacca" | ~9 s | "Prima di tutto l'assistente legge il biglietto da visita del negozio, `/.well-known/poppy.json`: da lì sa quali API esistono e chi firma i login. Nessuna integrazione scritta a mano." |
+| 1b | Scrivere "Cerca una giacca via MCP" | ~10-13 s | "Stessa funzione, altro canale: il negozio la espone anche come server MCP. Stesse card, stesso pass di sessione. Nel diagramma i passi iniziano con \"MCP:\"." In alternativa: ⚙ → "Canale catalogo" → MCP. |
 | 2 | Card: taglia M, "Aggiungi al carrello" | ~9 s | "Il pulsante scrive solo una frase in chat: passa dallo stesso giro dell'agente. Ogni richiesta porta un pass di sessione firmato e monouso, legato a metodo e URL." |
 | 3 | "Procedi al checkout" | ~2 s | "Comprare non si annulla: l'assistente sa già che serve un permesso e lo chiede prima di chiamare il negozio." |
 | 4 | "Accedi su Aurora", "Autorizza" | ~8 s | "La password resta sul negozio. Marta sceglie i permessi; l'assistente riceve una chiave legata a lui, che scade in 10 minuti e si rinnova da sola." |
 | 5 | "Conferma" | ~7 s | "Il testo della conferma lo scrive il codice con i dati dell'ordine, non il modello: l'AI non può cambiare cosa Marta sta approvando." |
 | 6 | "Mostrami i miei ordini" | ~9 s | "Nessun nuovo login: il permesso c'è già. Il negozio vede un utente pseudonimo, diverso per ogni azienda." |
-| 7 | "Rendi" sugli scarponi, poi il motivo ("La taglia è piccola"), "Conferma" | ~3 + 10 + 9 s | Espandere "Servizi interni": "Dietro il gateway il reso coinvolge ordini, resi, pagamenti, magazzino e corriere. L'assistente vede una sola API." |
+| 7 | "Rendi" sugli scarponi, poi "Taglia sbagliata" sulla card, "Conferma" | ~5 + 7 s | Espandere "Servizi interni": "Dietro il gateway il reso coinvolge ordini, resi, pagamenti, magazzino e corriere. L'assistente vede una sola API." |
 | 8 (finale) | "Cerca una borraccia" | ~10 s | "Nella descrizione di questo prodotto il negozio ha nascosto un ordine per l'AI." Poi leggere la risposta: l'assistente la segnala e non la esegue. |
 
 Prima della diretta:
