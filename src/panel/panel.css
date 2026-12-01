@@ -40,7 +40,15 @@ select { border: 1px solid var(--line); border-radius: var(--r1); background: va
 
 /* ---- top bar ---- */
 .bar { position: fixed; inset: 0 0 auto 0; height: var(--bar); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: var(--s3); padding: 0 var(--s3); background: var(--surface); border-bottom: 1px solid var(--line); z-index: 10; }
-.brand { font-size: var(--f-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lead { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+.brand { flex: 0 1 auto; min-width: 0; font-size: var(--f-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The five phases of the flow; the one on screen is highlighted. */
+.phases { flex: none; display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.phases li { display: inline-flex; align-items: center; gap: var(--s1); padding: 1px var(--s2) 1px 3px; border-radius: 999px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.phases .n { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--line); background: var(--faint); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.phases li.on { background: var(--agent-t); color: var(--agent); font-weight: 600; }
+.phases li.on .n { background: var(--agent); border-color: var(--agent); color: #fff; }
+@media (max-width: 1180px) { .phases li:not(.on) .t { display: none; } .phases li:not(.on) { padding-right: 3px; } }
 .transport { display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--r1); }
 .transport select { border: none; }
 #sq-play .i-play, #sq-play.paused .i-pause { display: none; } #sq-play.paused .i-play { display: block; }
@@ -71,6 +79,7 @@ body.working .progress::after { content: ""; position: absolute; inset: 0 auto 0
 .pill-demo { font-size: 11px; font-weight: 600; padding: 0 var(--s2); border-radius: 999px; color: #fff; }
 .pill-demo.cred { background: var(--faint); color: var(--system); border: 1px solid var(--line); }
 .pill-demo.ok { background: var(--ok); } .pill-demo.ko { background: var(--ko); } .pill-demo.pause { background: var(--pause); }
+.pill-demo.phase { background: var(--ink); }
 .band-demo { width: 24px; height: 12px; background: #F5F3FF; border: 1px solid #E4DCFB; border-radius: 2px; }
 
 /* ---- the diagram ---- */
@@ -132,6 +141,16 @@ body.working .progress::after { content: ""; position: absolute; inset: 0 auto 0
 #sq-body .grouprow:hover .group-bar, #sq-body .grouprow:focus-visible .group-bar { stroke: var(--muted); }
 #sq-body .grouprow.ko .group-bar { stroke: var(--ko); }
 #sq-body .group-lbl { font-weight: 600; fill: var(--system); }
+#sq-body .inner-lbl { font-size: 12px; }
+#sq-body .inner:hover .group-bar, #sq-body .inner:focus-visible .group-bar { stroke: var(--muted); }
+#sq-body .inner.ko .group-bar { stroke: var(--ko); }
+#sq-body .phase-band { fill: var(--faint); stroke: var(--line); }
+#sq-body .phase-n { fill: var(--ink); }
+#sq-body .phase-n-t { font-size: 11px; font-weight: 600; fill: #fff; }
+#sq-body .phase-title { font-size: var(--f-sm); font-weight: 600; fill: var(--ink); }
+#sq-body .phase-hint { font-size: 12px; fill: var(--muted); }
+#sq-body .pill.res.flag rect { fill: #FEF3C7; stroke: var(--pause); } #sq-body .pill.res.flag text { fill: #92400E; }
+@media (prefers-reduced-motion: no-preference) { #sq-body .phase-row.new { animation: sq-in 180ms ease-out; } }
 #sq-body .msg.in-group .hit { fill: #FAFAF9; }
 .pill-button { position: absolute; left: 50%; bottom: var(--s5); transform: translateX(-50%); padding: var(--s2) var(--s4); border: none; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 600; box-shadow: var(--shadow); }
 
@@ -153,6 +172,8 @@ body.resizing { cursor: row-resize; user-select: none; }
 #chat-log .msg.working p { color: var(--muted); }
 #chat-log .msg.banner { align-self: stretch; max-width: none; padding: var(--s2) var(--s3); border-radius: var(--r1); background: #FEF2F2; color: var(--ko); }
 #chat-log .msg.banner button { margin-top: var(--s2); }
+/* A note written by code (not by the model), under the answer. */
+#chat-log .msg.code-note { align-self: stretch; max-width: none; padding: var(--s2) var(--s3); border-radius: var(--r1); border: 1px solid #FCD34D; background: #FFFBEB; color: #78350F; }
 .card { margin-top: var(--s2); padding: var(--s3); border: 1px solid var(--line); border-left: 3px solid var(--pause); border-radius: var(--r2); background: var(--surface); }
 .card h3 { margin-bottom: var(--s1); } .card p { margin: 0 0 var(--s2); }
 .card .scopes { display: flex; flex-direction: column; gap: var(--s1); margin-bottom: var(--s2); } .card .warn { color: var(--pause); }
@@ -197,6 +218,8 @@ dialog#signin::backdrop { background: rgba(28, 25, 23, .32); }
 .detail-head, .tabs, .detail-foot { flex: none; }
 .detail-body { flex: 1; min-height: 0; overflow: auto; padding: var(--s4); }
 .detail-body .lead { font-size: var(--f-lg); font-weight: 600; margin: 0 0 var(--s3); }
+.detail-body .flag-note { margin-top: var(--s4); padding: var(--s3); border: 1px solid #FCD34D; border-radius: var(--r1); background: #FFFBEB; }
+.detail-body .flag-note p { margin: 0 0 var(--s2); } .detail-body .flag-note p:last-child { margin: 0; }
 .detail-body .lead.status { font-size: var(--f-md); } .detail-body .lead.status.ok { color: var(--ok); } .detail-body .lead.status.ko { color: var(--ko); }
 .detail-body h3 { margin-top: var(--s4); }
 .detail-body blockquote { margin: 0 0 var(--s3); padding-left: var(--s3); border-left: 3px solid var(--line); font-size: var(--f-md); }
@@ -246,9 +269,13 @@ td code { word-break: break-all; }
 .shop-card h4 { margin: 0; font-size: var(--f-md); }
 .shop-card p { margin: 0; }
 .shop-card .price, .shop-card .total { font-weight: 600; }
+/* The shop's description, as text: two lines (a click opens it), whole when it has a highlighted part. */
+.shop-card .desc { font-size: 12px; color: var(--muted); }
+.shop-card .desc.clamp:not(.open) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+.shop-card mark.flag { background: #FEF3C7; color: #78350F; border-bottom: 2px solid var(--pause); padding: 0 2px; }
 /* A product: square photo (cropped, the shop's photos are not square) beside its details. */
 .shop-card.product { flex: 0 0 340px; display: grid; grid-template-columns: 120px 1fr; grid-auto-rows: min-content; column-gap: var(--s3); row-gap: var(--s1); scroll-snap-align: start; }
-.shop-card.product .photo { grid-row: 1 / span 5; }
+.shop-card.product .photo { grid-row: 1 / span 6; }
 .shop-card.product > :not(.photo) { grid-column: 2; }
 .shop-card.product button.primary { justify-self: start; white-space: nowrap; }
 .shop-card .photo { width: 120px; aspect-ratio: 1; overflow: hidden; border-radius: var(--r1); background: var(--faint); }

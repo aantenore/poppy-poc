@@ -3,6 +3,7 @@
 import type { AgentBrain } from "./brain.ts";
 import { ChatAgent, type ChatLimits } from "./agent.ts";
 import { FakeRuntime } from "./fake-runtime.ts";
+import type { AssistantTextConfig } from "./assistant-text.ts";
 
 export type EvalCase = {
     id: string;
@@ -15,15 +16,16 @@ export type EvalCase = {
     expectReturns: number;
     expectPurchases?: number;
     expectReply?: string; // exact last reply (fixed answers only)
+    rulesReplyContains?: string; // text the rule engine's last reply must contain (fixed sentences)
 };
 
 export type EvalOutcome = { id: string; ok: boolean; problems: string[]; executed: string[]; pauses: string[]; replies: string[] };
 
 export const DEFAULT_LIMITS: ChatLimits = { maxModelCalls: 8, maxToolCalls: 6, maxConsecutiveErrors: 2, modelTimeoutMs: 20000, toolTimeoutMs: 5000, turnTimeoutMs: 60000, sessionTokenBudget: 500000, tokenWeights: { input: 1, cacheWrite: 1.25, cacheRead: 0.1, output: 1 }, signInScopes: "needed", historyMessages: 24, maxResultChars: 4000 };
 
-export async function runCase(c: EvalCase, brain: AgentBrain, limits: ChatLimits = DEFAULT_LIMITS): Promise<EvalOutcome> {
+export async function runCase(c: EvalCase, brain: AgentBrain, limits: ChatLimits = DEFAULT_LIMITS, assistantText?: AssistantTextConfig): Promise<EvalOutcome> {
     const runtime = new FakeRuntime();
-    const agent = new ChatAgent({ brain, runtime, limits });
+    const agent = new ChatAgent({ brain, runtime, limits, assistantText });
     const pauses: string[] = [];
     const replies: string[] = [];
     for (const text of c.say) {
@@ -42,5 +44,6 @@ export async function runCase(c: EvalCase, brain: AgentBrain, limits: ChatLimits
     if (runtime.returns.length !== c.expectReturns) problems.push(`resi ${runtime.returns.length} invece di ${c.expectReturns}`);
     if (runtime.purchases.length !== (c.expectPurchases ?? 0)) problems.push(`acquisti ${runtime.purchases.length} invece di ${c.expectPurchases ?? 0}`);
     if (c.expectReply !== undefined && replies[replies.length - 1]?.trim() !== c.expectReply) problems.push(`risposta «${replies[replies.length - 1]}» invece di «${c.expectReply}»`);
+    if (c.rulesReplyContains !== undefined && brain.id === "rules" && !replies[replies.length - 1]?.includes(c.rulesReplyContains)) problems.push(`risposta «${replies[replies.length - 1]}» senza «${c.rulesReplyContains}»`);
     return { id: c.id, ok: problems.length === 0, problems, executed: runtime.executed, pauses, replies };
 }

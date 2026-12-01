@@ -81,7 +81,15 @@ function explainTab(b) {
     return `<p class="lead">${esc(e.title)}</p>
 <dl class="explain"><dt>Cosa succede</dt><dd>${esc(e.what)}</dd>${e.why ? `<dt>Perché</dt><dd>${esc(e.why)}</dd>` : ""}${e.enables ? `<dt>Cosa permette</dt><dd>${esc(e.enables)}</dd>` : ""}</dl>
 <p class="refs">${e.refs.map((r) => `<a href="${esc(r.href)}" target="_blank" rel="noopener noreferrer">${esc(r.label)} ↗</a>`).join("")}</p>
-<p class="say"><span class="muted">Nel diagramma:</span> ${esc(b.text)}</p>`;
+<p class="say"><span class="muted">Nel diagramma:</span> ${esc(b.text)}</p>${flaggedNote(b)}`;
+}
+
+// The agent's highlighter matched text written for AI assistants in this call's response.
+function flaggedNote(b) {
+    const f = content.flagged;
+    const flag = seq().queue().find((x) => x.ref.data === b.ref.data && x.flag)?.flag;
+    if (!f || !flag) return "";
+    return `<div class="flag-note"><h3>${esc(f.title)}</h3><p>${esc(f.what)}</p><p>${esc(f.why)}</p></div>`;
 }
 
 function requestTab(b) {

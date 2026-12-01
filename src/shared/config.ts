@@ -89,6 +89,25 @@ const ConfigFile = z.object({
         historyMessages: z.number().int().positive(),
         maxResultChars: z.number().int().positive(),
         suggestions: z.array(z.string()),
+        // Highlighter for text in the shop's content written for AI assistants: case-insensitive
+        // regular expressions and the words shown. It points the text out; it protects nothing.
+        assistantText: z
+            .object({
+                patterns: z.array(
+                    z.string().refine((p) => {
+                        try {
+                            new RegExp(p, "giu");
+                            return true;
+                        } catch {
+                            return false;
+                        }
+                    }, "espressione regolare non valida"),
+                ),
+                label: z.string(),
+                notes: z.object({ noAction: z.string(), confirm: z.string(), consent: z.string(), other: z.string() }),
+                rulesReply: z.string(),
+            })
+            .optional(),
     }),
 });
 

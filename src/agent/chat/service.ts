@@ -12,7 +12,9 @@ import type { AgentBrain } from "./brain.ts";
 import { PoppyRuntime, type CatalogChannel } from "./poppy-runtime.ts";
 import { RulesBrain } from "./rules-brain.ts";
 
-export type ChatItem = { kind: "chat"; at: string; turnId: string; type: "user" | "reply" | "consent" | "confirm" | "error" | "stopped"; agent: string; text: string; scopes?: string[]; client?: string };
+// `flagged`: the turn's shop data had text written for AI assistants; the diagram marks the reply that
+// carried it.
+export type ChatItem = { kind: "chat"; at: string; turnId: string; type: "user" | "reply" | "consent" | "confirm" | "error" | "stopped"; agent: string; text: string; scopes?: string[]; client?: string; flagged?: { label: string; snippets: string[] } };
 export type ChatSettings = { brain: AgentBrain["id"]; catalogChannel: CatalogChannel };
 export type ChatReply = TurnResult & { turnId?: string; calls: CallRecord[]; summary: { calls: number; signIn: boolean; scopes: string[]; refusals: number } };
 
@@ -97,7 +99,7 @@ export class ChatService {
         });
         const c = this.config.chat;
         this.trace = trace;
-        this.agent = new ChatAgent({ brain: this.brain(), runtime, limits: c });
+        this.agent = new ChatAgent({ brain: this.brain(), runtime, limits: c, assistantText: c.assistantText });
         return this.agent;
     }
 
@@ -121,11 +123,12 @@ export class ChatService {
                 // Discovery or trust failed: no engine is involved and nothing is done.
                 r = { error: `Non riesco a collegarmi al negozio: ${(e as Error).message}`, steps: [], usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }, brain: this.settings.brain, durationMs: 0 };
             }
-            if (r.pause?.kind === "consent") line({ type: "consent", text: "", scopes: r.pause.scopes });
-            else if (r.pause?.kind === "confirm") line({ type: "confirm", text: r.pause.summary });
-            else if (r.stopped) line({ type: "stopped", text: r.stopped.message });
-            else if (r.error) line({ type: "error", text: r.error });
-            else line({ type: "reply", text: r.reply ?? "" });
+            const flagged = r.flagged ? { flagged: { label: r.flagged.label, snippets: r.flagged.snippets } } : {};
+            if (r.pause?.kind === "consent") line({ type: "consent", text: "", scopes: r.pause.scopes, ...flagged });
+            else if (r.pause?.kind === "confirm") line({ type: "confirm", text: r.pause.summary, ...flagged });
+            else if (r.stopped) line({ type: "stopped", text: r.stopped.message, ...flagged });
+            else if (r.error) line({ type: "error", text: r.error, ...flagged });
+            else line({ type: "reply", text: r.reply ?? "", ...flagged });
             this.audit.emit({
                 action: "chat.turn",
                 outcome: r.error || r.stopped ? "error" : "ok",

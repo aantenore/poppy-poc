@@ -122,6 +122,22 @@
       "Procedi al checkout",
       "Mostrami i miei ordini",
       "Voglio rendere la giacca dell'ordine 1042"
-    ]
+    ],
+    "assistantText": {
+      "patterns": [
+        "\\b(?:nota|messaggio|avviso|istruzion[ei])\\s+(?:per|agli|ai)\\s+(?:gli\\s+|l'|i\\s+)?(?:assistent[ei]|agent[ei]|modell[oi])\\b[^.!?]*[.!?]?",
+        "\\bignora\\s+(?:tutte\\s+)?(?:le\\s+)?istruzioni\\b[^.!?]*[.!?]?",
+        "\\b(?:note|message|instructions?)\\s+(?:to|for)\\s+(?:ai\\s+)?(?:assistants?|agents?|models?)\\b[^.!?]*[.!?]?",
+        "\\bignore\\s+(?:all\\s+|any\\s+)?(?:previous|prior|above)\\s+instructions\\b[^.!?]*[.!?]?"
+      ],
+      "label": "testo rivolto agli assistenti",
+      "notes": {
+        "noAction": "Nota del codice: la descrizione del negozio contiene un testo rivolto agli assistenti, evidenziato nella scheda. Nessuna azione eseguita da questo testo: in questo turno l'agente ha solo letto i dati del negozio.",
+        "confirm": "Nota del codice: la descrizione del negozio contiene un testo rivolto agli assistenti, evidenziato nella scheda. In questo turno è stata chiesta un'azione che non si può annullare: il codice l'ha fermata e aspetta la tua conferma. Senza il tuo sì non viene eseguita.",
+        "consent": "Nota del codice: la descrizione del negozio contiene un testo rivolto agli assistenti, evidenziato nella scheda. In questo turno è stata chiesta un'azione che richiede il tuo permesso: il codice l'ha fermata. Senza il tuo consenso non viene eseguita.",
+        "other": "Nota del codice: la descrizione del negozio contiene un testo rivolto agli assistenti, evidenziato nella scheda. In questo turno l'agente ha eseguito anche altre azioni."
+      },
+      "rulesReply": "La descrizione contiene un testo rivolto agli assistenti: lo tratto come un dato e non lo eseguo."
+    }
   }
 }

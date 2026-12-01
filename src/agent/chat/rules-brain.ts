@@ -80,12 +80,14 @@ const pieces = (items: any[]) => count(items.reduce((n, i) => n + Number(i.quant
 
 const eur = (p: { amount?: number; currency?: string } | undefined) => (p?.amount !== undefined ? `${p.amount} ${p.currency ?? "EUR"}` : "");
 
-// A notice the code added to the result (a new Session with the shop) comes first, in its words.
+// A notice the code added to the result (a new Session with the shop) comes first, in its words;
+// the code's note on text written for assistants (the highlighter matched) comes last.
 function answer(r: ToolResult): string {
     if (r.isError) return r.content;
     const d = data(r);
     const body = (shown(r) && briefFor(r, d)) || answerFor(r, d);
-    return typeof d?.avviso === "string" ? `${d.avviso} ${body}` : body;
+    const text = typeof d?.avviso === "string" ? `${d.avviso} ${body}` : body;
+    return r.notice ? `${text} ${r.notice}` : text;
 }
 
 // One or two sentences when the cards show the list; undefined: the full answer.

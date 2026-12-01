@@ -8,7 +8,10 @@
 </head>
 <body>
 <header class="bar">
-  <div class="brand">Aurora · Poppy</div>
+  <div class="lead">
+    <div class="brand">Aurora · Poppy</div>
+    <ol id="sq-phases" class="phases" aria-label="Fasi del flusso"></ol>
+  </div>
   <div class="transport" role="group" aria-label="Riproduzione del diagramma">
     <button type="button" id="sq-rewind" class="icon" aria-label="Riavvolgi" title="Riavvolgi"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4v5h5"/><path d="M4.5 9A6 6 0 1 1 6 14"/></svg></button>
     <button type="button" id="sq-play" class="icon" aria-label="Pausa" aria-pressed="false" title="Pausa"><svg viewBox="0 0 20 20" aria-hidden="true" class="i-pause"><path d="M7 4v12M13 4v12"/></svg><svg viewBox="0 0 20 20" aria-hidden="true" class="i-play"><path d="M6 4l10 6-10 6z"/></svg></button>
@@ -33,6 +36,7 @@
   <h2>Impostazioni</h2>
   <label>Motore <select id="chat-brain"></select></label>
   <label>Canale catalogo <select id="chat-catalog"></select></label>
+  <label>Vista diagramma <select id="sq-view"></select></label>
   <label class="check"><input type="checkbox" id="chat-instant"> Istantaneo: la chat non aspetta il diagramma</label>
 </div>
 

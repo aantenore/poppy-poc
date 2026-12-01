@@ -12,6 +12,7 @@ import { randomBytes } from "node:crypto";
 import { type AgentBrain, type BrandProfile, type ChatMessage, type ToolCall, type ToolResult, type Usage, BrainError } from "./brain.ts";
 import { asCompanyData } from "./redact.ts";
 import { cardShown, type Card } from "./cards.ts";
+import { highlighter, type AssistantTextConfig, type Flagged, type Span } from "./assistant-text.ts";
 import { TOOLS, profileBlock, systemPrompt, toolByName, toolSpecs } from "./tools.ts";
 
 export type ToolOutcome = { kind: "ok"; data: unknown; source: string; card?: Card } | { kind: "error"; message: string } | { kind: "consent"; scopes: string[]; reason: string };
@@ -61,7 +62,8 @@ export type ConfirmPause = { id: string; kind: "confirm"; summary: string; tool:
 export type Pause = ConsentPause | ConfirmPause;
 export type Step = { tool: string; outcome: "ok" | "error" | "consent" | "confirm" | "declined" | "invalid" | "repeated" | "skipped"; detail?: string };
 // `stopped`: a limit ended the turn; `error` (with stopReason model_error): the engine failed.
-export type TurnResult = { reply?: string; pause?: Pause; cards?: Card[]; steps: Step[]; error?: string; stopped?: Stop; stopReason?: StopReason; usage: Usage; brain: AgentBrain["id"]; durationMs: number };
+// `flagged`: the highlighter matched text written for AI assistants in the shop's data of this reply.
+export type TurnResult = { reply?: string; pause?: Pause; cards?: Card[]; flagged?: Flagged; steps: Step[]; error?: string; stopped?: Stop; stopReason?: StopReason; usage: Usage; brain: AgentBrain["id"]; durationMs: number };
 
 type Pending = { pause: Pause; call: ToolCall; done: ToolResult[]; rest: ToolCall[] };
 
@@ -118,6 +120,9 @@ export class ChatAgent {
     // Per call to send/resolve (what the panel shows for this reply)
     private steps: Step[] = [];
     private cards: Card[] = []; // what the panel draws under this reply, from tool results
+    private flags: { tool: string; snippets: string[] }[] = []; // highlighter matches in this reply's data
+    private assistantText: AssistantTextConfig | undefined;
+    private spansOf: ((text: string) => Span[]) | undefined;
     private usage: Usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
     private segmentStart = 0;
     // Per turn: from Marta's message to the final line, across her answers to the cards
@@ -129,10 +134,12 @@ export class ChatAgent {
     private refused = new Set<string>(); // scopes Marta refused, until her next message
     private unticked = new Set<string>(); // extra scopes Marta unticked at a sign-in, for the session
 
-    constructor(opts: { brain: AgentBrain; runtime: ToolRuntime; limits: ChatLimits }) {
+    constructor(opts: { brain: AgentBrain; runtime: ToolRuntime; limits: ChatLimits; assistantText?: AssistantTextConfig }) {
         this.brain = opts.brain;
         this.runtime = opts.runtime;
         this.limits = opts.limits;
+        this.assistantText = opts.assistantText;
+        this.spansOf = opts.assistantText?.patterns.length ? highlighter(opts.assistantText.patterns) : undefined;
     }
 
     get pendingPause(): Pause | undefined {
@@ -345,8 +352,36 @@ export class ChatAgent {
         this.consecutiveErrors = 0;
         this.steps.push({ tool: call.name, outcome: "ok" });
         const shown = outcome.card ? cardShown(outcome.card) : false;
+        const snippets = outcome.card ? this.highlight(outcome.card) : [];
         if (outcome.card) this.cards.push(outcome.card);
-        return { id: call.id, name: call.name, content: asCompanyData(outcome.source, outcome.data, this.limits.maxResultChars, shown) };
+        if (snippets.length) this.flags.push({ tool: call.name, snippets });
+        const notice = snippets.length ? this.assistantText?.rulesReply : undefined;
+        return { id: call.id, name: call.name, content: asCompanyData(outcome.source, outcome.data, this.limits.maxResultChars, shown), ...(notice ? { notice } : {}) };
+    }
+
+    // Marks on the product card the text the highlighter matches; returns the matched text.
+    private highlight(card: Card): string[] {
+        if (!this.spansOf || card.kind !== "products") return [];
+        const out: string[] = [];
+        for (const p of card.products) {
+            const spans = p.description ? this.spansOf(p.description) : [];
+            if (!spans.length) continue;
+            p.flagged = spans;
+            out.push(...spans.map((s) => p.description!.slice(s.start, s.end)));
+        }
+        return out;
+    }
+
+    // The note under the answer, true by construction: it says only what the code saw happen in this
+    // reply (no tool other than the one that read the text, an action stopped for confirmation or
+    // consent, or other actions).
+    private flagged(r: Partial<TurnResult>): Flagged | undefined {
+        const cfg = this.assistantText;
+        if (!cfg || !this.flags.length) return undefined;
+        const readers = new Set(this.flags.map((f) => f.tool));
+        const others = this.steps.some((s) => s.outcome === "ok" && !readers.has(s.tool));
+        const note = r.pause?.kind === "confirm" ? cfg.notes.confirm : r.pause?.kind === "consent" ? cfg.notes.consent : others || r.stopped || r.error ? cfg.notes.other : cfg.notes.noAction;
+        return { label: cfg.label, note, snippets: [...new Set(this.flags.flatMap((f) => f.snippets))] };
     }
 
     // The consent card: the scopes the action needs, plus (signInScopes "all") the other account
@@ -417,6 +452,7 @@ export class ChatAgent {
     private begin(): number {
         this.steps = [];
         this.cards = [];
+        this.flags = [];
         this.usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
         this.segmentStart = Date.now();
         return this.segmentStart;
@@ -425,6 +461,7 @@ export class ChatAgent {
     private finish(started: number, r: Partial<TurnResult>): TurnResult {
         const durationMs = Date.now() - started;
         this.agentMs += durationMs;
-        return { ...r, ...(this.cards.length ? { cards: this.cards } : {}), steps: this.steps, usage: this.usage, brain: this.brain.id, durationMs };
+        const flagged = this.flagged(r);
+        return { ...r, ...(this.cards.length ? { cards: this.cards } : {}), ...(flagged ? { flagged } : {}), steps: this.steps, usage: this.usage, brain: this.brain.id, durationMs };
     }
 }

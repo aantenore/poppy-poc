@@ -6,8 +6,21 @@
   },
   "channels": {"poppy": "protocollo Poppy (attraversa il confine)", "service": "chiamata di servizio interna", "chat": "chat tra Marta e il suo assistente"},
   "legend": {"request": "richiesta", "reply": "risposta"},
-  "groupRows": false,
-  "groups": {"discovery": "Scopre il negozio", "internal": "Coordina i servizi interni"},
+  "views": {"default": "compact", "options": {"compact": "Compatta", "full": "Completa"}},
+  "groups": {
+    "discovery": {"name": "Scopre il negozio", "count": "calls", "one": "Scopre il negozio · 1 chiamata", "many": "Scopre il negozio · {count} chiamate"},
+    "internal": {"name": "Servizi interni", "count": "services", "one": "Il gateway chiama un servizio interno: {names}", "many": "Il gateway chiama {count} servizi interni: {names}"}
+  },
+  "phases": {
+    "list": [
+      {"id": "discover", "title": "Scopre il negozio", "short": "Scopre", "hint": "Legge poppy.json, chi gestisce i login e l'elenco delle API: documenti pubblici"},
+      {"id": "guest", "title": "Sessione ospite", "short": "Ospite", "hint": "Chiamate con il solo pass di sessione: catalogo, disponibilità, carrello, nessun account"},
+      {"id": "access", "title": "Accesso sul negozio", "short": "Accesso", "hint": "L'agente chiede il permesso; Marta apre la pagina del negozio e accede lì, la password resta ad Aurora"},
+      {"id": "consent", "title": "Consenso", "short": "Consenso", "hint": "Marta sceglie i permessi; l'agente riceve una chiave di accesso legata a lui"},
+      {"id": "act", "title": "Agisce con il permesso", "short": "Permesso", "hint": "Chiamate con pass e chiave: acquisto, ordini, resi"}
+    ],
+    "byCredential": {"sessionJwt": "guest", "accessToken": "act"}
+  },
   "pace": {"travelMs": 250, "holdMs": 850, "replyHoldMs": 650, "thoughtMs": 1000, "separatorMs": 500, "minHoldMs": 150, "turnBudgetMs": 6000, "hurryBudgetMs": 2500},
   "columns": [
     {"id": "marta"},
@@ -45,10 +58,10 @@
   "errorReplies": {"invalid_token": "Rifiuta: chiave scaduta o revocata", "session_ended": "Rifiuta: sessione scaduta"},
   "reasons": {"unauthorized": "serve il permesso «{scopeLabel}»", "insufficient_scope": "manca il permesso «{scopeLabel}»", "invalid_token": "chiave scaduta o revocata", "session_ended": "sessione scaduta", "invalid_session": "pass non valido", "invalid_client": "assistente bloccato", "invalid_scope": "permesso mai concesso", "idempotency_key_reused": "stessa chiave, richiesta diversa", "request_id_conflict": "stesso numero, messaggio diverso", "timeout": "nessuna risposta in tempo", "error": "errore", "default": "rifiutato"},
   "calls": [
-    {"when": {"path": "/\\.well-known/poppy\\.json$"}, "say": "Chiede il biglietto da visita", "reply": "Restituisce il biglietto da visita", "group": "discovery"},
-    {"when": {"path": "oauth-protected-resource"}, "say": "Chiede chi gestisce i permessi", "reply": "Risponde: il Login Aurora", "group": "discovery"},
-    {"when": {"path": "oauth-authorization-server"}, "say": "Verifica il Login Aurora", "reply": "Conferma i negozi del gruppo", "group": "discovery"},
-    {"when": {"path": "/openapi\\.json$"}, "say": "Chiede l'elenco delle API", "reply": "Restituisce l'elenco delle API", "group": "discovery"},
+    {"when": {"path": "/\\.well-known/poppy\\.json$"}, "say": "Chiede il biglietto da visita", "reply": "Restituisce il biglietto da visita", "group": "discovery", "phase": "discover"},
+    {"when": {"path": "oauth-protected-resource"}, "say": "Chiede chi gestisce i permessi", "reply": "Risponde: il Login Aurora", "group": "discovery", "phase": "discover"},
+    {"when": {"path": "oauth-authorization-server"}, "say": "Verifica il Login Aurora", "reply": "Conferma i negozi del gruppo", "group": "discovery", "phase": "discover"},
+    {"when": {"path": "/openapi\\.json$"}, "say": "Chiede l'elenco delle API", "reply": "Restituisce l'elenco delle API", "group": "discovery", "phase": "discover"},
     {"when": {"path": "^/mcp$", "fields": {"requestBody.method": "^initialize$"}}, "say": "MCP: apre il canale (initialize)", "reply": "Risponde: server MCP pronto"},
     {"when": {"path": "^/mcp$", "fields": {"requestBody.method": "^notifications/initialized$"}}, "say": "MCP: conferma l'apertura", "reply": "Prende nota"},
     {"when": {"path": "^/mcp$", "fields": {"requestBody.params.name": "^search_products$"}}, "say": "MCP: cerca nel catalogo (search_products)", "reply": "Restituisce i prodotti via MCP"},
@@ -74,17 +87,17 @@
     {"when": {"path": "/returns$"}, "say": "Avvia il reso dell'ordine #{order}", "reply": "Apre il reso: rimborso in arrivo"},
     {"when": {"path": "^/api/v1/products", "error": "^invalid_session$"}, "say": "Chiede il catalogo", "reply": "Rifiuta il pass"},
     {"when": {"path": "^/api/v1/products"}, "say": "Chiede il catalogo", "reply": "Restituisce i prodotti"},
-    {"when": {"path": "^/request$", "error": "^invalid_client$"}, "say": "Chiede l'accesso per Marta", "reply": "Rifiuta: assistente bloccato"},
-    {"when": {"path": "^/request$"}, "say": "Chiede accesso per: {reqScopeLabels}", "reply": "Registra la richiesta di accesso"},
+    {"when": {"path": "^/request$", "error": "^invalid_client$"}, "say": "Chiede l'accesso per Marta", "reply": "Rifiuta: assistente bloccato", "phase": "access"},
+    {"when": {"path": "^/request$"}, "say": "Chiede accesso per: {reqScopeLabels}", "reply": "Registra la richiesta di accesso", "phase": "access"},
     {"when": {"path": "^/token$", "error": "^invalid_scope$"}, "say": "Chiede di estendere a «{scopeLabel}»", "reply": "Rifiuta: permesso mai concesso"},
     {"when": {"path": "^/token$", "fields": {"requestBody.grant_type": "^refresh_token$"}}, "say": "Rinnova la chiave", "reply": "Restituisce una chiave nuova"},
-    {"when": {"path": "^/token$"}, "say": "Chiede la chiave di accesso", "reply": "Restituisce la chiave per: {grantedScopeLabels}"},
-    {"when": {"path": "^/auth$"}, "say": "Apre la pagina di accesso", "reply": "Mostra il login"},
-    {"when": {"path": "^/auth/", "fields": {"responseHeaders.location": "/oauth/callback"}}, "say": "Riprende l'autorizzazione", "reply": "Rimanda all'agente con il codice"},
+    {"when": {"path": "^/token$"}, "say": "Chiede la chiave di accesso", "reply": "Restituisce la chiave per: {grantedScopeLabels}", "phase": "consent"},
+    {"when": {"path": "^/auth$"}, "say": "Apre la pagina di accesso", "reply": "Mostra il login", "phase": "access"},
+    {"when": {"path": "^/auth/", "fields": {"responseHeaders.location": "/oauth/callback"}}, "say": "Riprende l'autorizzazione", "reply": "Rimanda all'agente con il codice", "phase": "consent"},
     {"when": {"path": "^/auth/"}, "skip": true},
     {"when": {"path": "^/interaction/[^/]+$", "method": "GET"}, "skip": true},
-    {"when": {"path": "/login$"}, "badge": "password (solo ad Aurora)", "say": "Accede con la password", "reply": "Conferma l'accesso"},
-    {"when": {"path": "/confirm$"}, "say": "Approva: {confirmScopeLabels}", "reply": "Registra il consenso"}
+    {"when": {"path": "/login$"}, "badge": "password (solo ad Aurora)", "say": "Accede con la password", "reply": "Conferma l'accesso", "phase": "access"},
+    {"when": {"path": "/confirm$"}, "say": "Approva: {confirmScopeLabels}", "reply": "Registra il consenso", "phase": "consent"}
   ],
   "callFallback": {"say": "Chiama {toName}", "reply": "Risponde: fatto"},
   "chatLines": {
@@ -92,11 +105,11 @@
     "reply": {"from": "agent", "to": "marta", "text": "{text}"},
     "error": {"from": "agent", "to": "marta", "text": "Segnala un errore: {text}"},
     "stopped": {"from": "agent", "to": "marta", "text": "Si ferma: {text}"},
-    "consent": {"from": "login", "to": "marta", "text": "Chiede il consenso a Marta: {scopeLabels}"},
+    "consent": {"from": "login", "to": "marta", "text": "Chiede il consenso a Marta: {scopeLabels}", "phase": "access"},
     "confirm": {"from": "agent", "to": "marta", "text": "Chiede conferma: {text}"}
   },
   "audit": [
-    {"when": {"action": "^session\\.started$"}, "self": true, "say": "Apre una nuova sessione"},
+    {"when": {"action": "^session\\.started$"}, "self": true, "say": "Apre una nuova sessione", "group": "internal"},
     {"when": {"action": "^GET /cart$"}, "say": "Chiede il carrello", "reply": "Restituisce il carrello"},
     {"when": {"action": "^POST /cart/items$"}, "say": "Aggiunge al carrello", "reply": "Aggiorna il carrello"},
     {"when": {"action": "^DELETE /cart$"}, "say": "Svuota il carrello", "reply": "Conferma"},

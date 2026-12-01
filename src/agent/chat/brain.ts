@@ -2,7 +2,8 @@
 // permissions, the pauses and the redaction live outside it, so every engine gets the same rules.
 
 export type ToolCall = { id: string; name: string; args: Record<string, unknown> };
-export type ToolResult = { id: string; name: string; content: string; isError?: boolean };
+// `notice`: a sentence the code adds for the rule engine (the highlighter matched); never sent to a model.
+export type ToolResult = { id: string; name: string; content: string; isError?: boolean; notice?: string };
 
 export type ChatMessage =
     | { role: "user"; text: string }

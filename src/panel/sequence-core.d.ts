@@ -15,6 +15,8 @@ export type Beat = {
     chatType?: string;
     channel?: "poppy" | "service" | "chat" | "none";
     group?: string;
+    phase?: string;
+    flag?: string;
     chat?: boolean;
     ref: { kind: "call" | "audit" | "chat"; data: unknown };
 };
@@ -63,5 +65,13 @@ export function turnLength(p: Player, queue: Beat[]): number;
 export function progress(p: Player, queue: Beat[]): { drawn: number; total: number; behind: number; playing: boolean };
 export function skipPlayer(p: Player, queue: Beat[], until?: number): PlayerEvent[];
 export function catchUpTarget(p: Player, queue: Beat[]): number | null;
-export type Row = { type: "beat"; index: number; key?: string } | { type: "group"; group: string; key: string; indexes: number[] };
-export function layoutRows(queue: Beat[], shown: number[], open?: Set<string>): Row[];
+export type Row =
+    | { type: "beat"; index: number; key: string; parent?: string }
+    | { type: "group"; group: string; key: string; indexes: number[]; parent?: undefined }
+    | { type: "call"; index: number; key: string; reply?: number; inner: number[]; parent?: undefined }
+    | { type: "phase"; phase: string; key: string; parent?: undefined };
+export function layoutRows(queue: Beat[], shown: number[], open?: Set<string>, opts?: { grouped?: boolean; merge?: boolean; phases?: boolean }): Row[];
+export function isStepRow(row: Row): boolean;
+export function numberRows(rows: Row[], queue: Beat[]): Map<number, number>;
+export function currentPhase(rows: Row[]): string | undefined;
+export function markFlagged(queue: Beat[], item: unknown): number[];

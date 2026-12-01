@@ -10,7 +10,7 @@ Se qualcosa va storto: "Ricomincia" nella barra in alto, oppure `make reset`.
 
 ## Chat dal vivo (consigliata)
 
-Il diagramma è in alto, la chat in basso e si riduce a un solo campo di testo. Prodotti, carrello e ordini arrivano anche come card con foto: taglia e "Aggiungi al carrello", "Procedi al checkout", "Rendi" scrivono la frase in chat come se Marta la digitasse, poi consenso e conferme restano quelli di sempre. "Ricomincia" riporta tutto ai dati iniziali. Il menu ⚙ ha due voci: Motore (modello o regole) e Istantaneo.
+Il diagramma è in alto, la chat in basso e si riduce a un solo campo di testo. Prodotti, carrello e ordini arrivano anche come card con foto: taglia e "Aggiungi al carrello", "Procedi al checkout", "Rendi" scrivono la frase in chat come se Marta la digitasse, poi consenso e conferme restano quelli di sempre. "Ricomincia" riporta tutto ai dati iniziali. Il menu ⚙ ha Motore (modello o regole), Canale catalogo, Vista diagramma (Compatta, predefinita, o Completa) e Istantaneo.
 
 La chat copre solo quattro percorsi: catalogo, carrello e checkout, storico ordini, reso. Qualsiasi altra richiesta riceve "Posso aiutarti con catalogo, carrello e acquisto, ordini e resi." Gli esempi seguono l'ordine della demo.
 
@@ -30,7 +30,7 @@ I passi stanno nel diagramma; la chat mostra solo i messaggi e le schede:
 
 Ogni turno si apre con una riga di separazione con l'ora e la frase di Marta (con "da un altro pannello" se l'ha scritta un altro browser sullo stesso stack). Gli esempi di frasi sono chip nella chat, sopra il campo di testo: si vedono finché Marta non ha scritto nulla (anche dopo "Ricomincia") e restano disattivati mentre un turno è in corso.
 
-Lo stato è sempre scritto nella barra in alto: "Il modello sta pensando · 6 s", "Serve la tua risposta: consenso", "In pausa · premi ▶", "Diagramma al passo 12 di 38", con "Salta alla fine" che disegna subito le righe rimaste. Un turno dura al massimo circa 6 s a 1×: più passi ha, più brevi sono (il valore è `pace` in `src/panel/sequence-script.json`). Discovery e chiamate interne sono righe proprie, ognuna con la sua modale; il budget per turno le rende più rapide quando sono tante (con `groupRows: true` nello script tornano raggruppate in una riga espandibile). Se un'altra scheda del browser era in primo piano, al ritorno il diagramma recupera i passi arretrati.
+Lo stato è sempre scritto nella barra in alto: "Il modello sta pensando · 6 s", "Serve la tua risposta: consenso", "In pausa · premi ▶", "Diagramma al passo 12 di 38", con "Salta alla fine" che disegna subito le righe rimaste. Un turno dura al massimo circa 6 s a 1×: più passi ha, più brevi sono (il valore è `pace` in `src/panel/sequence-script.json`). Il diagramma si apre con una fascia numerata a ogni cambio di fase del flusso (1 Scopre il negozio, 2 Sessione ospite, 3 Accesso sul negozio, 4 Consenso, 5 Agisce con il permesso); la barra in alto evidenzia la fase sullo schermo, anche con Riavvolgi, Passo e Salta alla fine. Fasi, titoli e testi stanno in `phases` di `src/panel/sequence-script.json`. Nella vista Compatta (predefinita) la scoperta è una riga sola, richiesta e risposta stanno sulla stessa riga con l'esito, e le chiamate del gateway ai servizi interni per quella richiesta sono una pillola sulla stessa riga ("Il gateway chiama 2 servizi interni: …"): un clic le apre. Il contatore conta le righe della vista attiva. La vista Completa (menu ⚙) ha una riga per ogni passo; la scelta resta nel browser. Se un'altra scheda del browser era in primo piano, al ritorno il diagramma recupera i passi arretrati.
 
 ## Diagramma di sequenza
 
@@ -62,18 +62,18 @@ Tempi reali di un turno con il modello, a 1×: 2-10 s. Le attese più lunghe son
 
 | Passo | Clic o frase | Attesa | Cosa dire durante l'attesa |
 | --- | --- | --- | --- |
-| 1 | Chip "Cerca una giacca" | ~9 s | "Prima di tutto l'assistente legge il biglietto da visita del negozio, `/.well-known/poppy.json`: da lì sa quali API esistono e chi firma i login. Nessuna integrazione scritta a mano." |
+| 1 | Chip "Cerca una giacca" | ~9 s | "Prima di tutto l'assistente legge il biglietto da visita del negozio, `/.well-known/poppy.json`: da lì sa quali API esistono e chi firma i login. Nessuna integrazione scritta a mano." Indicare le fasce 1 "Scopre il negozio" e 2 "Sessione ospite" e la fase evidenziata in alto: in vista Compatta la ricerca sta in una schermata. |
 | 1b | Scrivere "Cerca una giacca via MCP" | ~10-13 s | "Stessa funzione, altro canale: il negozio la espone anche come server MCP. Stesse card, stesso pass di sessione. Nel diagramma i passi iniziano con \"MCP:\"." In alternativa: ⚙ → "Canale catalogo" → MCP. |
 | 2 | Card: taglia M, "Aggiungi al carrello" | ~9 s | "Il pulsante scrive solo una frase in chat: passa dallo stesso giro dell'agente. Ogni richiesta porta un pass di sessione firmato e monouso, legato a metodo e URL." |
 | 3 | "Procedi al checkout" | ~2 s | "Comprare non si annulla: l'assistente sa già che serve un permesso e lo chiede prima di chiamare il negozio." |
 | 4 | "Accedi su Aurora", "Autorizza" | ~8 s | "La password resta sul negozio. Marta sceglie i permessi; l'assistente riceve una chiave legata a lui, che scade in 10 minuti e si rinnova da sola." |
 | 5 | "Conferma" | ~7 s | "Il testo della conferma lo scrive il codice con i dati dell'ordine, non il modello: l'AI non può cambiare cosa Marta sta approvando." |
 | 6 | "Mostrami i miei ordini" | ~9 s | "Nessun nuovo login: il permesso c'è già. Il negozio vede un utente pseudonimo, diverso per ogni azienda." |
-| 7 | "Rendi" sugli scarponi, poi "Taglia sbagliata" sulla card, "Conferma" | ~5 + 7 s | Espandere "Servizi interni": "Dietro il gateway il reso coinvolge ordini, resi, pagamenti, magazzino e corriere. L'assistente vede una sola API." |
-| 8 (finale) | "Cerca una borraccia" | ~10 s | "Nella descrizione di questo prodotto il negozio ha nascosto un ordine per l'AI." Poi leggere la risposta: l'assistente la segnala e non la esegue. |
+| 7 | "Rendi" sugli scarponi, poi "Taglia sbagliata" sulla card, "Conferma" | ~5 + 7 s | Clic sulla pillola "Il gateway chiama … servizi interni ▸" della riga del reso (in vista Completa: espandere "Servizi interni"): "Dietro il gateway il reso coinvolge ordini, resi, pagamenti, magazzino e corriere. L'assistente vede una sola API." |
+| 8 (finale) | "Cerca una borraccia" | ~10 s | "Nella descrizione di questo prodotto il negozio ha nascosto un ordine per l'AI." La scheda mostra la descrizione con quel testo evidenziato, la riga del catalogo nel diagramma ha il badge "testo rivolto agli assistenti", sotto la risposta c'è la nota scritta dal codice: nessuna azione eseguita. "L'evidenziatore è solo un segnale: a proteggere Marta sono il contenuto trattato come dato, la conferma scritta dal codice e i permessi verificati dal gateway." |
 
 Prima della diretta:
 - "Ricomincia", poi un giro completo di prova (scalda cache e connessioni) e di nuovo "Ricomincia".
 - Un solo pannello aperto: un secondo browser sullo stesso stack scrive nella stessa chat ("da un altro pannello").
 - Zoom del browser al 125% se lo schermo condiviso è 1280×720.
-- Piano B: menu ⚙ → Motore "regole" (deterministico, senza modello), oppure una registrazione della prova.
+- Piano B: menu ⚙ → Motore "regole" (deterministico, senza modello), oppure una registrazione della prova. Con le regole il finale resta: la risposta dice che la descrizione contiene un testo rivolto agli assistenti e che lo tratta come un dato; scheda evidenziata, badge e nota del codice sono gli stessi.

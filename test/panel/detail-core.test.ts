@@ -28,6 +28,15 @@ describe("explanation", () => {
         }
     });
 
+    it("explains the highlighter as a signal, and names what protects: data, confirmation by code, the gateway", () => {
+        expect(content.flagged.title).toBeTruthy();
+        expect(content.flagged.what).toMatch(/non un controllo di sicurezza/);
+        expect(content.flagged.why.split(/(?<=\.)\s+/)).toHaveLength(2);
+        expect(content.flagged.why).toMatch(/dato/);
+        expect(content.flagged.why).toMatch(/conferma scritta dal codice/);
+        expect(content.flagged.why).toMatch(/gateway/);
+    });
+
     it("says what a status means", () => {
         expect(statusMeaning(content, { status: 401, responseBody: { error: "unauthorized" } })).toBe("401 · manca il login o il permesso (unauthorized)");
         expect(statusMeaning(content, { status: 200 })).toBe("200 · ok");

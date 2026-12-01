@@ -149,9 +149,34 @@ function photo(url, alt, cls) {
 }
 const ask = (text) => () => send(text);
 
-function productCard(p) {
+// The shop's description as text. The parts the agent's highlighter matched (text written for AI
+// assistants) are marked; such a description is shown whole, the others in two lines that a click opens.
+function description(text, spans, flagLabel) {
+    const d = el("p", "desc");
+    let at = 0;
+    for (const s of spans ?? []) {
+        const start = Math.max(at, Math.min(text.length, Number(s.start) || 0));
+        const end = Math.max(start, Math.min(text.length, Number(s.end) || 0));
+        if (start > at) d.append(text.slice(at, start));
+        if (end > start) {
+            const m = el("mark", "flag", text.slice(start, end));
+            if (flagLabel) m.title = flagLabel;
+            d.append(m);
+        }
+        at = end;
+    }
+    if (at < text.length) d.append(text.slice(at));
+    if (!d.querySelector("mark")) {
+        d.classList.add("clamp");
+        d.addEventListener("click", () => d.classList.toggle("open"));
+    }
+    return d;
+}
+
+function productCard(p, flagLabel) {
     const c = el("article", "shop-card product");
     c.append(photo(p.image, p.name, "photo"), el("h4", "", p.name), el("p", "price", money(p.price)));
+    if (typeof p.description === "string" && p.description) c.append(description(p.description, p.flagged, flagLabel));
     const add = el("button", "primary", "Aggiungi al carrello");
     add.type = "button";
     const one = p.sizes.length === 1 && p.sizes[0].code === "U";
@@ -254,13 +279,13 @@ function labelCard(l) {
     return c;
 }
 
-function cards(list) {
+function cards(list, flagLabel) {
     const li = el("li", "msg cards");
     for (const card of list) {
         if (card.kind === "products" && card.products.length) {
             const row = el("div", "shop-cards row");
             row.setAttribute("aria-label", "Prodotti");
-            for (const p of card.products) row.append(productCard(p));
+            for (const p of card.products) row.append(productCard(p, flagLabel));
             li.append(row);
         } else if (card.kind === "cart") li.append(cartCard(card));
         else if (card.kind === "orders" && card.orders.length) li.append(ordersCard(card.orders));
@@ -274,7 +299,14 @@ function cards(list) {
 
 function show(r) {
     if (r.reply) bubble("agent", r.reply);
-    if (r.cards?.length) cards(r.cards);
+    if (r.cards?.length) cards(r.cards, r.flagged?.label);
+    // Written by the agent's code from what this turn did, not by the model.
+    if (r.flagged?.note) {
+        const li = el("li", "msg code-note");
+        li.append(el("p", "", r.flagged.note));
+        $("#chat-log").append(li);
+        scrollLog();
+    }
     if (r.stopped) bubble("banner", `Agente fermato: ${r.stopped.message}`);
     if (r.error) {
         const li = bubble("banner", r.error);

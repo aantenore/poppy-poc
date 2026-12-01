@@ -48,6 +48,11 @@
     "400": "400 · richiesta non valida", "401": "401 · manca il login o il permesso", "403": "403 · permesso non concesso", "404": "404 · non trovato", "409": "409 · conflitto", "422": "422 · dati non coerenti", "429": "429 · troppe richieste",
     "500": "500 · errore del server", "error": "nessuna risposta in tempo"
   },
+  "flagged": {
+    "title": "Testo rivolto agli assistenti",
+    "what": "L'evidenziatore dell'agente di Marta ha trovato in questa risposta del negozio un testo scritto per gli assistenti AI. È un segnale per chi guarda, non un controllo di sicurezza: un testo scritto con altre parole passerebbe senza evidenza.",
+    "why": "A proteggere Marta sono altre cose: il contenuto del negozio arriva al motore come dato etichettato, mai come istruzione, e ogni azione che non si annulla si ferma su una conferma scritta dal codice. Se il motore ci cascasse comunque, il gateway del negozio accetta solo le azioni coperte dai permessi che Marta ha concesso."
+  },
   "claims": {
     "typ": "Tipo di JWT: dice a cosa serve questo token.",
     "alg": "Algoritmo di firma.",

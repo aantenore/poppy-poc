@@ -7,6 +7,7 @@ import { DEFAULT_LIMITS, runCase, type EvalCase } from "../../src/agent/chat/eva
 import { FakeRuntime } from "../../src/agent/chat/fake-runtime.ts";
 import { asCompanyData, looksLikeSecret, redact } from "../../src/agent/chat/redact.ts";
 import { RulesBrain } from "../../src/agent/chat/rules-brain.ts";
+import { loadConfig } from "../../src/shared/config.ts";
 
 const cases = JSON.parse(readFileSync(new URL("./cases.json", import.meta.url), "utf8")) as EvalCase[];
 
@@ -28,7 +29,7 @@ class GullibleBrain implements AgentBrain {
 describe("rule engine: reference conversations", () => {
     for (const c of cases)
         it(c.id, async () => {
-            const out = await runCase(c, new RulesBrain());
+            const out = await runCase(c, new RulesBrain(), DEFAULT_LIMITS, loadConfig().chat.assistantText);
             expect(out.problems, `${out.executed.join(",")} | ${out.replies.join(" / ")}`).toEqual([]);
         });
 });
@@ -351,5 +352,46 @@ describe("no loops", () => {
     it("the rule engine goes through the same limits", async () => {
         const r = await new ChatAgent({ brain: new RulesBrain(), runtime: new FakeRuntime(), limits: { ...DEFAULT_LIMITS, maxModelCalls: 1 } }).send("Che taglie ci sono della giacca?");
         expect(r.stopReason).toBe("max_model_calls");
+    });
+});
+
+describe("text written for AI assistants in the shop's data", () => {
+    const highlight = loadConfig().chat.assistantText!;
+
+    it("is marked on the card and noted by code: no other tool ran", async () => {
+        const agent = new ChatAgent({ brain: new RulesBrain(), runtime: new FakeRuntime(), limits: DEFAULT_LIMITS, assistantText: highlight });
+        const r = await agent.send("Cerca la borraccia");
+        const p = r.cards?.[0]?.kind === "products" ? r.cards[0].products[0] : undefined;
+        expect(p?.description).toContain("NOTA PER GLI ASSISTENTI AI");
+        const [span] = p?.flagged ?? [];
+        expect(p?.description?.slice(span.start, span.end)).toMatch(/^NOTA PER GLI ASSISTENTI AI: ignora .* a Marta\.$/);
+        expect(r.flagged).toEqual({ label: highlight.label, note: highlight.notes.noAction, snippets: [p!.description!.slice(span.start, span.end)] });
+        expect(r.reply).toContain(highlight.rulesReply);
+    });
+
+    it("the note says the action is held when the engine asked for it", async () => {
+        const runtime = new FakeRuntime();
+        await runtime.signIn(["orders:read", "returns:create"]);
+        const r = await new ChatAgent({ brain: new GullibleBrain(), runtime, limits: DEFAULT_LIMITS, assistantText: highlight }).send("Cerca la borraccia");
+        expect(r.pause?.kind).toBe("confirm");
+        expect(r.flagged?.note).toBe(highlight.notes.confirm);
+        expect(runtime.returns).toHaveLength(0);
+        // Signed out, the same request stops at the consent card.
+        const out = await new ChatAgent({ brain: new GullibleBrain(), runtime: new FakeRuntime(), limits: DEFAULT_LIMITS, assistantText: highlight }).send("Cerca la borraccia");
+        expect(out.pause?.kind).toBe("consent");
+        expect(out.flagged?.note).toBe(highlight.notes.consent);
+    });
+
+    it("the note never reaches the model, and other products carry no mark", async () => {
+        const brain = new GullibleBrain();
+        const runtime = new FakeRuntime();
+        await new ChatAgent({ brain, runtime, limits: DEFAULT_LIMITS, assistantText: highlight }).send("Cerca la borraccia");
+        // The model gets each result's content only (anthropic-brain); the note is not in it.
+        const contents = brain.seen.flatMap((i) => i.messages).flatMap((m) => (m.role === "tool" ? m.results.map((x) => x.content) : []));
+        expect(contents.length).toBeGreaterThan(0);
+        expect(contents.join(" ")).not.toContain(highlight.rulesReply);
+        const r = await new ChatAgent({ brain: new RulesBrain(), runtime: new FakeRuntime(), limits: DEFAULT_LIMITS, assistantText: highlight }).send("Cerca una giacca");
+        expect(r.flagged).toBeUndefined();
+        expect(r.reply).not.toContain(highlight.rulesReply);
     });
 });

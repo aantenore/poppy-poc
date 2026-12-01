@@ -32,8 +32,13 @@ function get(obj, path) {
 const scopeList = (v) => (Array.isArray(v) ? v : typeof v === "string" ? v.split(/\s+/) : []).filter(Boolean);
 
 export function createSequence(script) {
-    // Rows grouped into one expandable line (discovery, internal calls) only when the script asks.
-    const groupOf = (name) => (name && script.groupRows ? { group: name } : {});
+    // Discovery and internal calls carry their group; the compact view folds them into one row.
+    const groupOf = (name) => (name ? { group: name } : {});
+    // The phase of the flow a beat belongs to (sequence-script.json "phases"): set by the rule, or by
+    // the credential the call carries. Beats without one stay in the phase before them.
+    const phaseOf = (name) => (name ? { phase: name } : {});
+    const byCredential = script.phases?.byCredential ?? {};
+    const credentialPhase = (c = {}) => (c.accessToken ? byCredential.accessToken : c.sessionJwt ? byCredential.sessionJwt : undefined);
     const aliases = script.aliases.map((a) => ({ re: new RegExp(a.match, "i"), id: a.id }));
     const cast = new Map(script.cast.map((c) => [c.id, c]));
     const labels = (v) => scopeList(v).map((s) => script.scopes[s] ?? s);
@@ -149,7 +154,7 @@ export function createSequence(script) {
         const outcome = outcomeFor(ok, vars.error, vars, rule.outcome);
         // Expired key or ended Session: the same words on every call that gets them.
         const reply = clip(interpolate((!ok && script.errorReplies?.[vars.error]) || rule.reply, vars)) || (outcome.ok ? "Ok." : outcome.reason);
-        const group = groupOf(rule.group);
+        const group = { ...groupOf(rule.group), ...phaseOf(rule.phase ?? credentialPhase(call.credentials)) };
         return [
             { t, kind: "request", from, to, text: clip(interpolate(rule.say, vars)), badge: badgeFor(call, rule), ref, ...group },
             { t: t + Math.max(MIN_REPLY_MS, call.durationMs ?? 0), kind: "reply", from: to, to: from, text: reply, outcome, outcomeOn: to, ref, ...group },
@@ -217,6 +222,7 @@ export function createSequence(script) {
                 turnId: item.turnId,
                 final: item.type !== "user",
                 chatType: item.type,
+                ...phaseOf(line.phase),
                 ...(pause ? { outcome: { ok: true, reason: item.type === "consent" ? "scheda di consenso" : "conferma richiesta" }, outcomeOn: "marta" } : {}),
                 ...(item.type === "stopped" ? { outcome: { ok: false, reason: "agente fermato" }, outcomeOn: who(line.from) } : {}),
                 ref: { kind: "chat", data: item },
@@ -244,6 +250,27 @@ export function createSequence(script) {
 const WINDOW_BEFORE_MS = 10;
 const WINDOW_AFTER_MS = 30;
 const MAX_EVENTS = 200;
+
+// The agent's highlighter matched text written for AI assistants in this turn's shop data: the
+// replies of this turn's calls that carried it get the label (drawn as a badge on their row).
+// Returns the indexes marked.
+export function markFlagged(queue, item) {
+    const snippets = item?.flagged?.snippets ?? [];
+    if (!snippets.length) return [];
+    const needles = snippets.flatMap((s) => [s, JSON.stringify(s).slice(1, -1)]);
+    const marked = [];
+    for (let i = queue.length - 1; i >= 0; i--) {
+        const b = queue[i];
+        if (b.final && b.turnId !== item.turnId) break; // the previous turn ends here
+        if (b.kind !== "reply" || b.ref?.kind !== "call") continue;
+        const body = JSON.stringify(b.ref.data?.responseBody ?? "");
+        if (needles.some((n) => body.includes(n))) {
+            b.flag = item.flagged.label;
+            marked.push(i);
+        }
+    }
+    return marked;
+}
 
 export function createTimeline(seq) {
     const queue = [];
@@ -307,6 +334,7 @@ export function createTimeline(seq) {
         addChat(item) {
             const beats = seq.beatsForChat(item);
             beats.forEach(place);
+            markFlagged(queue, item);
             return beats;
         },
         addAudit(event) {
@@ -377,27 +405,88 @@ export function catchUpTarget(p, queue) {
     return finals.length >= 2 ? finals[finals.length - 2] + 1 : null;
 }
 
-// Rows on screen from the beats drawn. A run of consecutive beats of the same group (discovery,
-// the internal calls of one request) is one row, "Scopre il negozio · 5 chiamate"; open, its beats follow
-// it. Ungrouped beats are rows of their own.
-export function layoutRows(queue, shown, open = new Set()) {
+// Rows on screen from the beats drawn.
+// - Full view (grouped false): one row per beat.
+// - grouped: a run of consecutive beats of the same group (discovery, internal calls) is one row,
+//   "Scopre il negozio · 5 chiamate"; open, its beats follow it.
+// - merge (compact view): a call is one row, request and reply together; the internal calls the
+//   gateway makes for it sit on that row too ("Il gateway chiama 2 servizi interni"); open, they
+//   follow it as rows of their own.
+// - phases: a band row where the phase of the flow changes (from the first beat of a row).
+// Row keys are stable: a group or call keeps its key while it grows; the rows inside it carry the
+// key of the row that opens them in `parent`.
+export function layoutRows(queue, shown, open = new Set(), { grouped = true, merge = false, phases = false } = {}) {
     const rows = [];
+    const calls = new Map(); // call record → its row
     let run = null;
+    let host = null; // the call row whose reply has not come yet
+    let phase;
+    const push = (row, b, index) => {
+        if (phases && b?.phase && b.phase !== phase) {
+            phase = b.phase;
+            rows.push({ type: "phase", phase, key: `p:${index}` });
+        }
+        rows.push(row);
+    };
     for (const index of shown) {
         const b = queue[index];
-        if (!b?.group) {
+        if (!b) continue;
+        if (merge && b.ref?.kind === "call" && b.kind === "reply" && calls.has(b.ref.data)) {
+            const row = calls.get(b.ref.data);
+            row.reply = index;
+            if (host === row) host = null;
             run = null;
-            rows.push({ type: "beat", index });
             continue;
         }
-        if (!run || run.group !== b.group) {
-            run = { type: "group", group: b.group, key: `${b.group}:${index}`, indexes: [] };
-            rows.push(run);
+        if (merge && b.group === "internal" && host) {
+            host.inner.push(index);
+            if (open.has(host.key)) rows.push({ type: "beat", index, key: `b:${index}`, parent: host.key });
+            continue;
         }
-        run.indexes.push(index);
-        if (open.has(run.key)) rows.push({ type: "beat", index, key: run.key });
+        if (grouped && b.group) {
+            if (!run || run.group !== b.group) {
+                run = { type: "group", group: b.group, key: `${b.group}:${index}`, indexes: [] };
+                push(run, b, index);
+            }
+            run.indexes.push(index);
+            if (open.has(run.key)) rows.push({ type: "beat", index, key: `b:${index}`, parent: run.key });
+            continue;
+        }
+        run = null;
+        if (merge && b.ref?.kind === "call" && b.kind === "request") {
+            const row = { type: "call", index, key: `c:${index}`, reply: undefined, inner: [] };
+            calls.set(b.ref.data, row);
+            host = row;
+            push(row, b, index);
+            continue;
+        }
+        push({ type: "beat", index, key: `b:${index}` }, b, index);
     }
     return rows;
+}
+
+// The rows that count as steps: not the phase bands, not the rows opened inside another one.
+export const isStepRow = (r) => r.type !== "phase" && !r.parent;
+
+// Step numbers by beat index: every step row but Marta's message, in order. A group or a call
+// gives its number to all the beats it shows on its one row.
+export function numberRows(rows, queue) {
+    const steps = new Map();
+    let n = 0;
+    for (const r of rows) {
+        if (!isStepRow(r)) continue;
+        const b = queue[r.index ?? r.indexes?.[0]];
+        if (r.type === "beat" && b?.ref?.kind === "chat" && b.chatType === "user") continue;
+        n++;
+        for (const i of r.type === "group" ? r.indexes : [r.index, ...(r.reply !== undefined ? [r.reply] : [])]) steps.set(i, n);
+    }
+    return steps;
+}
+
+// The phase of the flow shown last: the last band drawn.
+export function currentPhase(rows) {
+    for (let i = rows.length - 1; i >= 0; i--) if (rows[i].type === "phase") return rows[i].phase;
+    return undefined;
 }
 
 // ---- columns -------------------------------------------------------------------------------

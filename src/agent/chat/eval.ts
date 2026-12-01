@@ -19,7 +19,7 @@ const cases = (JSON.parse(readFileSync(new URL("../../../test/chat/cases.json", 
 
 let failed = 0;
 for (const k of cases) {
-    const out = await runCase(k, brain, { ...DEFAULT_LIMITS, modelTimeoutMs: c.modelTimeoutMs });
+    const out = await runCase(k, brain, { ...DEFAULT_LIMITS, modelTimeoutMs: c.modelTimeoutMs }, c.assistantText);
     if (!out.ok) failed++;
     console.log(`${out.ok ? "ok  " : "FAIL"} ${k.id}  strumenti: ${out.executed.join(", ") || "-"}  pause: ${out.pauses.join(", ") || "-"}${out.ok ? "" : `  → ${out.problems.join("; ")}`}`);
     if (!out.ok) console.log(`     risposte: ${out.replies.join(" / ").slice(0, 300)}`);

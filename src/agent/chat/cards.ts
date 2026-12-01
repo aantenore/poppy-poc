@@ -3,7 +3,8 @@
 // image is kept only when it is an https URL on the shop's own origin under /images/.
 
 export type CardSize = { code: string; label: string };
-export type ProductCard = { kind: "products"; products: { sku: string; name: string; price: { amount: number; currency: string }; sizes: CardSize[]; image?: string }[] };
+// `description`: the shop's own words, shown as text; `flagged`: spans the highlighter matched in it.
+export type ProductCard = { kind: "products"; products: { sku: string; name: string; price: { amount: number; currency: string }; sizes: CardSize[]; image?: string; description?: string; flagged?: { start: number; end: number }[] }[] };
 export type CartCard = { kind: "cart"; items: { name: string; size: string; quantity: number; price: { amount: number; currency: string }; image?: string }[]; total: { amount: number; currency: string } };
 export type OrdersCard = { kind: "orders"; orders: { orderId: string; placedAt: string; status: string; items: { name: string; size: string; image?: string; returnable: boolean }[] }[] };
 export type LabelCard = { kind: "label"; returnId: string; url: string };
@@ -34,6 +35,7 @@ export function productsCard(products: any[], origin: string, sizeText: (s: stri
             price: money(p.price),
             sizes: ((p.sizes ?? []) as unknown[]).slice(0, 12).map((s) => ({ code: text(s, 8), label: sizeText(text(s, 8)) })),
             image: shopImage(p.image, origin),
+            ...(typeof p.description === "string" && p.description.trim() ? { description: text(p.description, 600) } : {}),
         })),
     };
 }
