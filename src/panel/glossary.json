@@ -75,7 +75,7 @@
       }
     },
     "aud": {
-      "text": "Audience: who the token is for. In Session JWTs and client assertions it is the store's issuer, as a single string.",
+      "text": "Audience: who the token is for. In a client assertion it is the store's issuer; in a Session JWT it is the store's identifier (its issuer, or https://{domain} when it has none). Always a single string.",
       "ref": {
         "label": "RFC 7519 §4.1.3",
         "rfc": "7519#section-4.1.3"
