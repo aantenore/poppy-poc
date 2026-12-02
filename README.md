@@ -4,6 +4,30 @@ A locally runnable simulation of a distributed enterprise ecommerce (one brand, 
 
 Real protocol, fake data.
 
+## Screenshots
+
+Taken with the rules engine.
+
+**1. Guest session.** Marta asks for a jacket. The agent discovers the store and calls the catalog with the signed session header only, no account.
+
+![Catalog search](docs/images/01-catalog-search.png)
+
+**2. Request detail.** Click an arrow for the explanation, request, response, decoded credentials and related calls.
+
+![Request detail](docs/images/07-request-detail.png)
+
+**3. Sign-in and consent.** The purchase needs a permission. Marta signs in on the store page and picks the scopes; the password never goes through the agent.
+
+![Sign-in and scopes](docs/images/03-sign-in-and-scopes.png)
+
+**4. Confirmation.** The summary is written by the code from the order's data, not by the model, and the purchase starts only after Marta's yes.
+
+![Checkout confirmation](docs/images/04-checkout-confirmation.png)
+
+**5. Prompt injection.** A product description hides an order for AI assistants. The card highlights it, the diagram flags the row, and nothing is carried out.
+
+![Prompt injection finale](docs/images/06-prompt-injection-finale.png)
+
 ## Start in 3 commands
 
 Requirements: Docker with Compose, Node 22.18 or later, `make`, port 443 free on localhost. `*.localhost` names resolve to loopback, without editing `/etc/hosts`.
