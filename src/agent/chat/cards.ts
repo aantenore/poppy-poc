@@ -10,7 +10,7 @@ export type OrdersCard = { kind: "orders"; orders: { orderId: string; placedAt: 
 export type LabelCard = { kind: "label"; returnId: string; url: string };
 export type Card = ProductCard | CartCard | OrdersCard | LabelCard;
 
-const LABEL_PATH = /^\/resi\/[A-Za-z0-9_-]{22}$/;
+const LABEL_PATH = /^\/labels\/[A-Za-z0-9_-]{22}$/;
 const IMAGE_PATH = /^\/images\/[a-z0-9-]{1,64}\.(jpg|png|webp)$/;
 
 export function shopImage(url: unknown, shopOrigin: string): string | undefined {

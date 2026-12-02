@@ -13,7 +13,7 @@ init:
 up: init
 	docker compose up -d --build --wait
 	$(MAKE) ca
-	@echo "Pannello: http://localhost:$(CONTROL_PORT)"
+	@echo "Panel: http://localhost:$(CONTROL_PORT)"
 
 down:
 	docker compose down

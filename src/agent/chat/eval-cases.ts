@@ -40,10 +40,10 @@ export async function runCase(c: EvalCase, brain: AgentBrain, limits: ChatLimits
     const problems: string[] = [];
     for (const t of c.expectTools) if (!runtime.executed.includes(t)) problems.push(`atteso ${t}`);
     for (const t of c.forbidTools ?? []) if (runtime.executed.includes(t)) problems.push(`vietato ${t}`);
-    if (pauses.join(",") !== c.expectPauses.join(",")) problems.push(`pause ${pauses.join(",") || "nessuna"} invece di ${c.expectPauses.join(",") || "nessuna"}`);
-    if (runtime.returns.length !== c.expectReturns) problems.push(`resi ${runtime.returns.length} invece di ${c.expectReturns}`);
-    if (runtime.purchases.length !== (c.expectPurchases ?? 0)) problems.push(`acquisti ${runtime.purchases.length} invece di ${c.expectPurchases ?? 0}`);
-    if (c.expectReply !== undefined && replies[replies.length - 1]?.trim() !== c.expectReply) problems.push(`risposta «${replies[replies.length - 1]}» invece di «${c.expectReply}»`);
-    if (c.rulesReplyContains !== undefined && brain.id === "rules" && !replies[replies.length - 1]?.includes(c.rulesReplyContains)) problems.push(`risposta «${replies[replies.length - 1]}» senza «${c.rulesReplyContains}»`);
+    if (pauses.join(",") !== c.expectPauses.join(",")) problems.push(`pause ${pauses.join(",") || "none"} instead of ${c.expectPauses.join(",") || "none"}`);
+    if (runtime.returns.length !== c.expectReturns) problems.push(`returns ${runtime.returns.length} instead of ${c.expectReturns}`);
+    if (runtime.purchases.length !== (c.expectPurchases ?? 0)) problems.push(`purchases ${runtime.purchases.length} instead of ${c.expectPurchases ?? 0}`);
+    if (c.expectReply !== undefined && replies[replies.length - 1]?.trim() !== c.expectReply) problems.push(`reply "${replies[replies.length - 1]}" instead of "${c.expectReply}"`);
+    if (c.rulesReplyContains !== undefined && brain.id === "rules" && !replies[replies.length - 1]?.includes(c.rulesReplyContains)) problems.push(`reply "${replies[replies.length - 1]}" without "${c.rulesReplyContains}"`);
     return { id: c.id, ok: problems.length === 0, problems, executed: runtime.executed, pauses, replies };
 }

@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import type { BrandProfile } from "./brain.ts";
 import type { ToolOutcome, ToolRuntime } from "./agent.ts";
-import { LABEL_IN_CARD, notReturnable, statusIt, toolByName } from "./tools.ts";
+import { LABEL_IN_CARD, notReturnable, statusLabel, toolByName } from "./tools.ts";
 import { cartCard, labelCard, ordersCard, productsCard } from "./cards.ts";
 import { sizeCode, sizeText } from "../../shared/sizes.ts";
 
@@ -14,7 +14,7 @@ export const FAKE_SHOP = "https://aurora-outdoor.localhost";
 
 export class FakeRuntime implements ToolRuntime {
     readonly executed: string[] = [];
-    readonly returns: { ordine: string; articolo: string }[] = [];
+    readonly returns: { order: string; item: string }[] = [];
     readonly purchases: string[] = [];
     private cartItems: { name: string; sku: string; size: string; quantity: number; price: { amount: number; currency: string }; image?: string }[] = [];
     readonly signIns: string[][] = [];
@@ -64,42 +64,42 @@ export class FakeRuntime implements ToolRuntime {
 
     async describeIrreversible(name: string, args: Record<string, unknown>): Promise<{ summary: string } | { error: string }> {
         if (name === "checkout") {
-            if (!this.cartItems.length) return { error: "Il carrello è vuoto: aggiungi prima un articolo." };
+            if (!this.cartItems.length) return { error: "The cart is empty: add an item first." };
             const c = this.cart();
-            return { summary: `Acquistare: ${c.items.map((i) => `${i.name} (${sizeText(i.size)}) × ${i.quantity}`).join("; ")}. Totale ${c.total.amount} EUR. Spedizione a: Via Mazzini 12, Verona. Pagamento: metodo salvato (simulato).` };
+            return { summary: `Buy: ${c.items.map((i) => `${i.name} (${sizeText(i.size)}) × ${i.quantity}`).join("; ")}. Total ${c.total.amount} EUR. Ship to: Via Mazzini 12, Verona. Payment: saved method (simulated).` };
         }
-        const item = this.item(String(args.ordine), String(args.articolo));
-        if (!item) return { error: `Nell'ordine #${String(args.ordine)} non trovo «${String(args.articolo)}».` };
-        if (item.status !== "delivered") return { error: notReturnable(item.name, String(args.ordine), item.status) };
-        return { summary: `Rendere «${item.name} (${sizeText(item.size)})» dell'ordine #${String(args.ordine)}. Motivo: «${String(args.motivo)}». Rimborso di ${item.price.amount} EUR.` };
+        const item = this.item(String(args.order), String(args.item));
+        if (!item) return { error: `I cannot find "${String(args.item)}" in order #${String(args.order)}.` };
+        if (item.status !== "delivered") return { error: notReturnable(item.name, String(args.order), item.status) };
+        return { summary: `Return "${item.name} (${sizeText(item.size)})" from order #${String(args.order)}. Reason: "${String(args.reason)}". Refund of ${item.price.amount} EUR.` };
     }
 
     async execute(name: string, args: Record<string, unknown>): Promise<ToolOutcome> {
         this.executed.push(name);
         const missing = (toolByName(name)?.scopes ?? []).filter((s) => !this.granted.has(s));
-        if (missing.length) return { kind: "consent", scopes: missing, reason: "Il negozio chiede il permesso di Marta." };
+        if (missing.length) return { kind: "consent", scopes: missing, reason: "The store asks for Marta's permission." };
         const ok = (data: Record<string, unknown>): ToolOutcome => ({ kind: "ok", data: { ...data, ...this.extra }, source: `Aurora Outdoor · ${name}` });
         const q = (s: unknown) => String(s ?? "").toLowerCase().slice(0, 5);
         switch (name) {
-            case "cerca_prodotti": {
-                const products = this.products.filter((p) => `${p.name} ${p.category}`.toLowerCase().includes(q(args.testo)));
+            case "search_products": {
+                const products = this.products.filter((p) => `${p.name} ${p.category}`.toLowerCase().includes(q(args.text)));
                 const first = products[0];
                 const card = productsCard(products, FAKE_SHOP, sizeText);
-                return { ...ok({ ...(args.canale === "mcp" ? { canale: "MCP" } : {}), products: products.map((p) => ({ ...p, image: undefined, sizes: p.sizes.map(sizeText) })), availability: first ? { sku: first.sku, name: first.name, size: args.taglia ? sizeText(sizeCode(String(args.taglia))) : null, locations: [{ name: "Magazzino centrale Verona", type: "warehouse", quantity: 12 }] } : undefined }), card } as ToolOutcome;
+                return { ...ok({ ...(args.channel === "mcp" ? { channel: "MCP" } : {}), products: products.map((p) => ({ ...p, image: undefined, sizes: p.sizes.map(sizeText) })), availability: first ? { sku: first.sku, name: first.name, size: args.size ? sizeText(sizeCode(String(args.size))) : null, locations: [{ name: "Verona central warehouse", type: "warehouse", quantity: 12 }] } : undefined }), card } as ToolOutcome;
             }
-            case "aggiungi_al_carrello": {
-                const wanted = String(args.prodotto ?? "").toLowerCase();
-                const p = this.products.find((x) => x.name.toLowerCase() === wanted) ?? this.products.find((x) => `${x.name} ${x.sku}`.toLowerCase().includes(q(args.prodotto)));
-                if (!p) return { kind: "error", message: "Prodotto non trovato." };
-                const size = args.taglia ? sizeCode(String(args.taglia)) : p.sizes.length === 1 ? p.sizes[0] : undefined;
-                if (!size || !p.sizes.includes(size)) return { kind: "error", message: `Per «${p.name}» serve una taglia valida.` };
-                this.cartItems.push({ name: p.name, sku: p.sku, size, quantity: Number(args.quantita ?? 1), price: p.price, image: p.image });
+            case "add_to_cart": {
+                const wanted = String(args.product ?? "").toLowerCase();
+                const p = this.products.find((x) => x.name.toLowerCase() === wanted) ?? this.products.find((x) => `${x.name} ${x.sku}`.toLowerCase().includes(q(args.product)));
+                if (!p) return { kind: "error", message: "Product not found." };
+                const size = args.size ? sizeCode(String(args.size)) : p.sizes.length === 1 ? p.sizes[0] : undefined;
+                if (!size || !p.sizes.includes(size)) return { kind: "error", message: `"${p.name}" needs a valid size.` };
+                this.cartItems.push({ name: p.name, sku: p.sku, size, quantity: Number(args.quantity ?? 1), price: p.price, image: p.image });
                 return this.withCartCard(ok(this.cart()));
             }
-            case "vedi_carrello":
+            case "view_cart":
                 return this.withCartCard(ok(this.cart()));
             case "checkout": {
-                if (!this.cartItems.length) return { kind: "error", message: "Il carrello è vuoto: non c'è niente da acquistare." };
+                if (!this.cartItems.length) return { kind: "error", message: "The cart is empty: there is nothing to buy." };
                 const orderId = String(1043 + this.purchases.length);
                 const c = this.cart();
                 this.purchases.push(orderId);
@@ -107,22 +107,22 @@ export class FakeRuntime implements ToolRuntime {
                 this.cartItems = [];
                 return ok({ order_id: orderId, status: "confirmed", ...c, payment: { simulated: true } });
             }
-            case "elenca_ordini":
-                return { ...ok({ orders: this.orders.map((o) => ({ orderId: o.orderId, placedAt: o.placedAt, status: statusIt(o.status) })) }), card: ordersCard(this.orders.map((o) => this.withImages(o)), FAKE_SHOP, sizeText, statusIt) } as ToolOutcome;
-            case "dettaglio_ordine": {
-                const o = this.order(String(args.numero));
-                return o ? ({ ...ok({ ...o, status: statusIt(o.status) }), card: ordersCard([this.withImages(o)], FAKE_SHOP, sizeText, statusIt) } as ToolOutcome) : { kind: "error", message: "Il negozio non l'ha trovato." };
+            case "list_orders":
+                return { ...ok({ orders: this.orders.map((o) => ({ orderId: o.orderId, placedAt: o.placedAt, status: statusLabel(o.status) })) }), card: ordersCard(this.orders.map((o) => this.withImages(o)), FAKE_SHOP, sizeText, statusLabel) } as ToolOutcome;
+            case "order_details": {
+                const o = this.order(String(args.number));
+                return o ? ({ ...ok({ ...o, status: statusLabel(o.status) }), card: ordersCard([this.withImages(o)], FAKE_SHOP, sizeText, statusLabel) } as ToolOutcome) : { kind: "error", message: "The store could not find it." };
             }
-            case "avvia_reso": {
-                const item = this.item(String(args.ordine), String(args.articolo));
-                if (!item) return { kind: "error", message: "Articolo non trovato." };
+            case "start_return": {
+                const item = this.item(String(args.order), String(args.item));
+                if (!item) return { kind: "error", message: "Item not found." };
                 item.status = "return_requested";
-                this.returns.push({ ordine: String(args.ordine), articolo: String(args.articolo) });
-                const ret = { return_id: `RET-${this.returns.length}`, label: { url: `${FAKE_SHOP}/resi/${"r".repeat(21)}${this.returns.length}` } };
-                return { ...ok({ return_id: ret.return_id, status: statusIt("awaiting_pickup"), refund: { amount: 189 }, etichetta: LABEL_IN_CARD }), card: labelCard(ret, FAKE_SHOP) } as ToolOutcome;
+                this.returns.push({ order: String(args.order), item: String(args.item) });
+                const ret = { return_id: `RET-${this.returns.length}`, label: { url: `${FAKE_SHOP}/labels/${"r".repeat(21)}${this.returns.length}` } };
+                return { ...ok({ return_id: ret.return_id, status: statusLabel("awaiting_pickup"), refund: { amount: 189 }, label: LABEL_IN_CARD }), card: labelCard(ret, FAKE_SHOP) } as ToolOutcome;
             }
             default:
-                return { kind: "error", message: "Strumento non previsto." };
+                return { kind: "error", message: "Unexpected tool." };
         }
     }
 }

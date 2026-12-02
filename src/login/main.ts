@@ -49,7 +49,7 @@ provider.on("grant.error", (ctx: { oidc?: { client?: { clientId: string } } }, e
 );
 provider.on("grant.revoked", (_ctx: unknown, grantId: string) => {
     for (const g of grants) if (g.grantId === grantId && !g.revokedAt) g.revokedAt = new Date().toISOString();
-    audit.emit({ action: "grant.revoked", outcome: "ok", detail: "refresh token revocato dal Personal Agent" });
+    audit.emit({ action: "grant.revoked", outcome: "ok", detail: "refresh token revoked by the Personal Agent" });
 });
 
 // The library always adds "openid" to scopes_supported; Personal Agents don't use OpenID Connect.

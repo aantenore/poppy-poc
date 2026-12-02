@@ -1,11 +1,11 @@
-# Crediti immagini
+# Image credits
 
-Foto da [Unsplash](https://unsplash.com), [Unsplash License](https://unsplash.com/license) (uso gratuito, anche commerciale; attribuzione non obbligatoria ma indicata).
+Photos from [Unsplash](https://unsplash.com), [Unsplash License](https://unsplash.com/license) (free to use, including commercially; attribution not required but given).
 
-| File | Prodotto | Autore | Fonte |
+| File | Product | Author | Source |
 |---|---|---|---|
-| storm.jpg | Giacca Stormline | Alesia Kazantceva | https://unsplash.com/photos/yiJTuGp3L8o |
-| storm-ins.jpg | Giacca Stormline Insulated | CGXL MEDIA | https://unsplash.com/photos/92_tCTr9rtw |
-| boot-ridge.jpg | Scarponi Ridge GTX | Clay Banks | https://unsplash.com/photos/BSL837tTPAw |
-| pack-30.jpg | Zaino Trail 30 | Ali Kazal | https://unsplash.com/photos/9aZ3T1q83CM |
-| bottle-fonte.jpg | Borraccia Fonte | personalgraphic.com | https://unsplash.com/photos/OUjR8lrGccs |
+| storm.jpg | Stormline Jacket | Alesia Kazantceva | https://unsplash.com/photos/yiJTuGp3L8o |
+| storm-ins.jpg | Stormline Insulated Jacket | CGXL MEDIA | https://unsplash.com/photos/92_tCTr9rtw |
+| boot-ridge.jpg | Ridge GTX Boots | Clay Banks | https://unsplash.com/photos/BSL837tTPAw |
+| pack-30.jpg | Trail 30 Backpack | Ali Kazal | https://unsplash.com/photos/9aZ3T1q83CM |
+| bottle-fonte.jpg | Fonte Water Bottle | personalgraphic.com | https://unsplash.com/photos/OUjR8lrGccs |

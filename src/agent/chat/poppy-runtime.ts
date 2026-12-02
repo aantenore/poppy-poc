@@ -12,7 +12,7 @@ import { OAuthClient, type Tokens } from "../oauth.ts";
 import { CompanySession, McpClient } from "../poppy-client.ts";
 import type { BrandProfile } from "./brain.ts";
 import type { ToolOutcome, ToolRuntime } from "./agent.ts";
-import { LABEL_IN_CARD, notReturnable, statusIt, toolByName } from "./tools.ts";
+import { LABEL_IN_CARD, notReturnable, statusLabel, toolByName } from "./tools.ts";
 import { cartCard, labelCard, ordersCard, productsCard, type Card } from "./cards.ts";
 import { sizeCode, sizeText } from "../../shared/sizes.ts";
 
@@ -23,17 +23,17 @@ type Cart = { items: { sku: string; name: string; size: string; quantity: number
 
 // The Company's error codes in Marta's words; the raw code never reaches the chat.
 const COMPANY_ERRORS: Record<string, string> = {
-    item_not_returnable: "Questo articolo non si può rendere: risulta già reso o non ancora consegnato.",
-    cart_empty: "Il carrello è vuoto: non c'è niente da acquistare.",
-    idempotency_key_reused: "La stessa richiesta è arrivata con dati diversi: il negozio l'ha rifiutata.",
-    request_in_progress: "La stessa richiesta è ancora in corso: riprova tra poco.",
-    invalid_request: "Il negozio non ha accettato i dati della richiesta.",
-    rate_limited: "Troppe richieste in poco tempo: riprova tra poco.",
-    session_ended: "La sessione con il negozio è terminata: ricomincia la chat.",
-    invalid_session: "Il negozio non ha accettato la sessione dell'agente.",
+    item_not_returnable: "This item cannot be returned: it has already been returned or has not been delivered yet.",
+    cart_empty: "The cart is empty: there is nothing to buy.",
+    idempotency_key_reused: "The same request arrived with different data: the store refused it.",
+    request_in_progress: "The same request is still in progress: try again shortly.",
+    invalid_request: "The store did not accept the request data.",
+    rate_limited: "Too many requests in a short time: try again shortly.",
+    session_ended: "The session with the store has ended: restart the chat.",
+    invalid_session: "The store did not accept the agent's session.",
 };
 const companyError = (res: AgentResponse) =>
-    COMPANY_ERRORS[errorOf(res) ?? ""] ?? (res.status >= 500 ? "Il negozio ha avuto un problema: riprova più tardi." : "Il negozio ha rifiutato la richiesta.");
+    COMPANY_ERRORS[errorOf(res) ?? ""] ?? (res.status >= 500 ? "The store had a problem: try again later." : "The store refused the request.");
 
 const challengeScopes = (res: AgentResponse) => (res.headers["www-authenticate"]?.match(/scope="([^"]+)"/)?.[1] ?? "").split(" ").filter(Boolean);
 const errorOf = (res: AgentResponse) => (res.json as { error?: string } | undefined)?.error;
@@ -43,8 +43,8 @@ export type CatalogChannel = "openapi" | "mcp";
 type Catalog = { products: any[] } | { error: string };
 
 // What Marta is told when the agent had to open a new Session (5.5): the old one's cart is gone.
-const SESSION_RENEWED = "La sessione col negozio era scaduta: ne ho aperta una nuova.";
-const CART_LOST = "Il carrello di prima non c'è più.";
+const SESSION_RENEWED = "The session with the store had expired: I opened a new one.";
+const CART_LOST = "The previous cart is gone.";
 
 export class PoppyRuntime implements ToolRuntime {
     private company: Company;
@@ -114,15 +114,15 @@ export class PoppyRuntime implements ToolRuntime {
 
     private async describe(name: string, args: Record<string, unknown>): Promise<{ summary: string } | { error: string }> {
         if (name === "checkout") return this.describeCheckout();
-        if (name !== "avvia_reso") return { error: "Azione non prevista." };
-        const found = await this.findItem(String(args.ordine), String(args.articolo));
+        if (name !== "start_return") return { error: "Unexpected action." };
+        const found = await this.findItem(String(args.order), String(args.item));
         if ("error" in found) return found;
         const { order, item } = found;
         // Marta is not asked to confirm what the shop would refuse.
         if (item.status && item.status !== "delivered") return { error: notReturnable(item.name, order.orderId, item.status) };
-        const price = item.price ? `Rimborso di ${item.price.amount} ${item.price.currency} sul metodo di pagamento originale. ` : "";
+        const price = item.price ? `Refund of ${item.price.amount} ${item.price.currency} to the original payment method. ` : "";
         return {
-            summary: `Rendere «${item.name}${item.size ? ` (${sizeText(item.size)})` : ""}» dell'ordine #${order.orderId} del ${order.placedAt}. Motivo: «${String(args.motivo)}». ${price}${this.irreversibleNote("returns:create")}`.trim(),
+            summary: `Return "${item.name}${item.size ? ` (${sizeText(item.size)})` : ""}" from order #${order.orderId} of ${order.placedAt}. Reason: "${String(args.reason)}". ${price}${this.irreversibleNote("returns:create")}`.trim(),
         };
     }
 
@@ -130,7 +130,7 @@ export class PoppyRuntime implements ToolRuntime {
         const out = await this.run(name, args);
         const notice = this.takeNotices();
         if (!notice) return out;
-        if (out.kind === "ok") return { ...out, data: { avviso: notice, ...(out.data as object) } };
+        if (out.kind === "ok") return { ...out, data: { notice, ...(out.data as object) } };
         if (out.kind === "error") return { ...out, message: `${notice} ${out.message}` };
         return { ...out, reason: `${notice} ${out.reason}` };
     }
@@ -143,18 +143,18 @@ export class PoppyRuntime implements ToolRuntime {
 
     private async run(name: string, args: Record<string, unknown>): Promise<ToolOutcome> {
         switch (name) {
-            case "cerca_prodotti":
-                return this.searchProducts(String(args.testo), args.taglia ? String(args.taglia) : undefined, (args.canale as CatalogChannel | undefined) ?? this.catalogChannel());
-            case "aggiungi_al_carrello": {
-                const sku = await this.resolveSku(String(args.prodotto));
+            case "search_products":
+                return this.searchProducts(String(args.text), args.size ? String(args.size) : undefined, (args.channel as CatalogChannel | undefined) ?? this.catalogChannel());
+            case "add_to_cart": {
+                const sku = await this.resolveSku(String(args.product));
                 if (sku && "error" in sku) return { kind: "error", message: sku.error };
-                if (!sku) return { kind: "error", message: `Nessun prodotto trovato per «${String(args.prodotto)}».` };
-                const res = await this.call("POST", `${this.apiBase}/cart/items`, { json: { sku: sku.sku, ...(args.taglia ? { size: sizeCode(String(args.taglia)) } : {}), quantity: Number(args.quantita ?? 1) } });
-                if (res.status === 400 && errorOf(res) === "invalid_request") return { kind: "error", message: `Per «${sku.name}» serve una taglia valida.` };
+                if (!sku) return { kind: "error", message: `No product found for "${String(args.product)}".` };
+                const res = await this.call("POST", `${this.apiBase}/cart/items`, { json: { sku: sku.sku, ...(args.size ? { size: sizeCode(String(args.size)) } : {}), quantity: Number(args.quantity ?? 1) } });
+                if (res.status === 400 && errorOf(res) === "invalid_request") return { kind: "error", message: `"${sku.name}" needs a valid size.` };
                 if (res.status === 201) this.cartUsed = true;
                 return this.outcome(name, res, (b: Cart) => this.cart(b), (b: Cart) => cartCard(b, this.origin, sizeText));
             }
-            case "vedi_carrello": {
+            case "view_cart": {
                 const res = await this.call("GET", `${this.apiBase}/cart`);
                 return this.outcome(name, res, (b: Cart) => this.cart(b), (b: Cart) => cartCard(b, this.origin, sizeText));
             }
@@ -164,29 +164,29 @@ export class PoppyRuntime implements ToolRuntime {
                 if (res.status === 201) this.cartUsed = false;
                 return this.outcome(name, res, (b: any) => ({ order_id: b.order_id, status: b.status, ...this.cart(b), shipping_address: b.shipping_address, payment: { method: b.payment?.method, simulated: b.payment?.simulated } }));
             }
-            case "elenca_ordini": {
+            case "list_orders": {
                 const res = await this.call("GET", `${this.apiBase}/orders`);
-                return this.outcome(name, res, (b: any) => ({ orders: (b.orders ?? []).map((o: Order) => this.order(o)) }), (b: any) => ordersCard(b.orders ?? [], this.origin, sizeText, statusIt));
+                return this.outcome(name, res, (b: any) => ({ orders: (b.orders ?? []).map((o: Order) => this.order(o)) }), (b: any) => ordersCard(b.orders ?? [], this.origin, sizeText, statusLabel));
             }
-            case "dettaglio_ordine": {
-                const res = await this.call("GET", `${this.apiBase}/orders/${encodeURIComponent(String(args.numero))}`);
-                return this.outcome(name, res, (b: Order) => this.order(b), (b: Order) => ordersCard([b], this.origin, sizeText, statusIt));
+            case "order_details": {
+                const res = await this.call("GET", `${this.apiBase}/orders/${encodeURIComponent(String(args.number))}`);
+                return this.outcome(name, res, (b: Order) => this.order(b), (b: Order) => ordersCard([b], this.origin, sizeText, statusLabel));
             }
-            case "avvia_reso": {
-                const found = await this.findItem(String(args.ordine), String(args.articolo));
+            case "start_return": {
+                const found = await this.findItem(String(args.order), String(args.item));
                 if ("error" in found) return { kind: "error", message: found.error };
                 const res = await this.call("POST", `${this.apiBase}/orders/${encodeURIComponent(found.order.orderId)}/returns`, {
-                    json: { item_id: found.item.itemId, reason: String(args.motivo) },
+                    json: { item_id: found.item.itemId, reason: String(args.reason) },
                     headers: { "idempotency-key": randomUUID() },
                     timeoutMs: 20000,
                 });
                 // The label's link goes only to the card: the reply never carries it as text.
-                const out = this.outcome(name, res, (b: any) => ({ return_id: b.return_id, status: statusIt(b.status), refund: b.refund ? { amount: b.refund.amount, attempts: b.refund.attempts } : undefined }));
+                const out = this.outcome(name, res, (b: any) => ({ return_id: b.return_id, status: statusLabel(b.status), refund: b.refund ? { amount: b.refund.amount, attempts: b.refund.attempts } : undefined }));
                 const label = out.kind === "ok" ? labelCard(res.json, this.origin) : undefined;
-                return label && out.kind === "ok" ? { ...out, data: { ...(out.data as object), etichetta: LABEL_IN_CARD }, card: label } : out;
+                return label && out.kind === "ok" ? { ...out, data: { ...(out.data as object), label: LABEL_IN_CARD }, card: label } : out;
             }
             default:
-                return { kind: "error", message: `Strumento non previsto: ${name}.` };
+                return { kind: "error", message: `Unexpected tool: ${name}.` };
         }
     }
 
@@ -202,7 +202,7 @@ export class PoppyRuntime implements ToolRuntime {
     }
 
     private order(o: Order) {
-        return { orderId: o.orderId, placedAt: o.placedAt, status: statusIt(o.status), items: (o.items ?? []).map((i) => ({ name: i.name, size: sizeText(i.size), price: i.price, status: statusIt(i.status) })) };
+        return { orderId: o.orderId, placedAt: o.placedAt, status: statusLabel(o.status), items: (o.items ?? []).map((i) => ({ name: i.name, size: sizeText(i.size), price: i.price, status: statusLabel(i.status) })) };
     }
 
     // A challenge from the Company becomes a consent request; other failures become short errors.
@@ -213,9 +213,9 @@ export class PoppyRuntime implements ToolRuntime {
             const scopes = challengeScopes(res);
             const needed = scopes.length ? scopes : (toolByName(name)?.scopes ?? []);
             const missing = needed.filter((s) => !this.grantedScopes().includes(s));
-            if (errorOf(res) !== "invalid_session" && needed.length) return { kind: "consent", scopes: missing.length ? missing : needed, reason: "Il negozio chiede il permesso di Marta per questa informazione." };
+            if (errorOf(res) !== "invalid_session" && needed.length) return { kind: "consent", scopes: missing.length ? missing : needed, reason: "The store asks for Marta's permission for this information." };
         }
-        if (res.status === 404) return { kind: "error", message: "Il negozio non l'ha trovato." };
+        if (res.status === 404) return { kind: "error", message: "The store could not find it." };
         return { kind: "error", message: companyError(res) };
     }
 
@@ -265,7 +265,7 @@ export class PoppyRuntime implements ToolRuntime {
     // undefined: no such product; an error: the shop could not answer (never taken for "not found").
     private async resolveSku(product: string): Promise<{ sku: string; name: string } | { error: string } | undefined> {
         const res = await this.call("GET", `${this.apiBase}/products?q=${encodeURIComponent(product)}`);
-        if (res.status !== 200) return { error: `Non riesco a leggere il catalogo: ${companyError(res)}` };
+        if (res.status !== 200) return { error: `I cannot read the catalogue: ${companyError(res)}` };
         const list = ((res.json as any)?.products ?? res.json ?? []) as { sku: string; name: string }[];
         if (!Array.isArray(list)) return undefined;
         const wanted = product.trim().toLowerCase();
@@ -274,11 +274,11 @@ export class PoppyRuntime implements ToolRuntime {
 
     private async findItem(orderId: string, article: string): Promise<{ order: Order; item: Item } | { error: string }> {
         const res = await this.call("GET", `${this.apiBase}/orders/${encodeURIComponent(orderId)}`);
-        if (res.status !== 200) return { error: res.status === 404 ? `L'ordine #${orderId} non esiste.` : `Non riesco a leggere l'ordine #${orderId}: ${companyError(res)}` };
+        if (res.status !== 200) return { error: res.status === 404 ? `Order #${orderId} does not exist.` : `I cannot read order #${orderId}: ${companyError(res)}` };
         const order = res.json as Order;
         const words = article.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
         const item = order.items.find((i) => i.itemId === article) ?? order.items.find((i) => words.some((w) => i.name.toLowerCase().includes(w.slice(0, Math.max(4, w.length - 1)))));
-        if (!item) return { error: `Nell'ordine #${orderId} non trovo «${article}». Articoli: ${order.items.map((i) => i.name).join(", ")}.` };
+        if (!item) return { error: `I cannot find "${article}" in order #${orderId}. Items: ${order.items.map((i) => i.name).join(", ")}.` };
         return { order, item };
     }
 
@@ -288,7 +288,7 @@ export class PoppyRuntime implements ToolRuntime {
 
     // The Company's own words on an irreversible scope, from poppy.json.
     private irreversibleNote(scope: string): string {
-        return this.company.document.auth?.scope_hints?.[scope]?.changes === "irreversible" ? "Il negozio indica che non si può annullare." : "";
+        return this.company.document.auth?.scope_hints?.[scope]?.changes === "irreversible" ? "The store states that it cannot be undone." : "";
     }
 
     // The catalogue answer: products with sizes, and stock for the first one (in a size, if asked).
@@ -298,20 +298,20 @@ export class PoppyRuntime implements ToolRuntime {
         const found = channel === "mcp" ? await this.mcpProducts(text) : await this.apiProducts(text);
         if ("error" in found) return { kind: "error", message: found.error };
         const raw = found.products;
-        const via = channel === "mcp" ? { canale: "MCP" } : {};
+        const via = channel === "mcp" ? { channel: "MCP" } : {};
         const products = raw.map((p) => ({ name: p.name, sku: p.sku, price: p.price, sizes: (p.sizes ?? []).map(sizeText), category: p.category, description: p.description }));
-        if (!products.length) return { kind: "ok", data: { ...via, products }, source: this.source(channel === "mcp" ? "search_products (MCP)" : "cerca_prodotti") };
+        if (!products.length) return { kind: "ok", data: { ...via, products }, source: this.source(channel === "mcp" ? "search_products (MCP)" : "search_products") };
         const card = productsCard(raw, this.origin, sizeText);
         const first = products[0];
         const code = size ? sizeCode(size) : undefined;
         const stock = channel === "mcp" ? await this.mcpAvailability(first.sku, code) : await this.apiAvailability(first.sku, code);
         const locations = stock?.map((l: any) => ({ name: l.name, type: l.type, quantity: l.quantity }));
-        return { kind: "ok", data: { ...via, products, availability: locations ? { sku: first.sku, name: first.name, size: size ? sizeText(sizeCode(size)) : null, locations } : undefined }, source: this.source(channel === "mcp" ? "search_products (MCP)" : "cerca_prodotti"), card };
+        return { kind: "ok", data: { ...via, products, availability: locations ? { sku: first.sku, name: first.name, size: size ? sizeText(sizeCode(size)) : null, locations } : undefined }, source: this.source(channel === "mcp" ? "search_products (MCP)" : "search_products"), card };
     }
 
     private async apiProducts(text: string): Promise<Catalog> {
         const res = await this.call("GET", `${this.apiBase}/products?q=${encodeURIComponent(text)}`);
-        if (res.status !== 200) return { error: `Non riesco a leggere il catalogo: ${companyError(res)}` };
+        if (res.status !== 200) return { error: `I cannot read the catalogue: ${companyError(res)}` };
         return { products: ((res.json as any)?.products ?? []) as any[] };
     }
 
@@ -322,11 +322,11 @@ export class PoppyRuntime implements ToolRuntime {
 
     // The MCP client of this Session, initialized on first use.
     private async mcpClient(): Promise<McpClient | { error: string }> {
-        if (!this.mcpUrl) return { error: "Il negozio non offre il server MCP." };
+        if (!this.mcpUrl) return { error: "The store does not offer the MCP server." };
         if (this.mcp?.initialized) return this.mcp;
         const client = new McpClient((m, u, o) => this.call(m, u, { ...o, withoutToken: true }), this.mcpUrl);
         const res = await client.initialize();
-        if (res.status !== 200) return { error: `Non riesco ad aprire il server MCP: ${companyError(res)}` };
+        if (res.status !== 200) return { error: `I cannot open the MCP server: ${companyError(res)}` };
         this.mcp = client;
         return client;
     }
@@ -335,7 +335,7 @@ export class PoppyRuntime implements ToolRuntime {
         const client = await this.mcpClient();
         if ("error" in client) return client;
         const { res, result, failed } = await client.callTool("search_products", { query: text });
-        if (failed) return { error: `Non riesco a leggere il catalogo via MCP: ${res.status === 200 ? "lo strumento ha risposto con un errore." : companyError(res)}` };
+        if (failed) return { error: `I cannot read the catalogue via MCP: ${res.status === 200 ? "the tool replied with an error." : companyError(res)}` };
         return { products: ((result as any)?.products ?? []) as any[] };
     }
 
@@ -349,10 +349,10 @@ export class PoppyRuntime implements ToolRuntime {
     // The checkout summary Marta confirms: written here from the Company's preview, never by the engine.
     private async describeCheckout(): Promise<{ summary: string } | { error: string }> {
         const res = await this.call("GET", `${this.apiBase}/checkout`);
-        if (res.status !== 200) return { error: `Non riesco a preparare il riepilogo dell'acquisto: ${companyError(res)}` };
+        if (res.status !== 200) return { error: `I cannot prepare the purchase summary: ${companyError(res)}` };
         const p = res.json as Cart & { shipping_address: string; payment_method: string };
-        if (!p.items?.length) return { error: "Il carrello è vuoto: aggiungi prima un articolo." };
+        if (!p.items?.length) return { error: "The cart is empty: add an item first." };
         const items = p.items.map((i) => `${i.name} (${sizeText(i.size)}) × ${i.quantity}, ${i.price.amount * i.quantity} ${i.price.currency}`).join("; ");
-        return { summary: `Acquistare: ${items}. Totale ${p.total.amount} ${p.total.currency}. Spedizione a: ${p.shipping_address}. Pagamento: ${p.payment_method}. ${this.irreversibleNote("orders:create")}`.trim() };
+        return { summary: `Buy: ${items}. Total ${p.total.amount} ${p.total.currency}. Ship to: ${p.shipping_address}. Payment: ${p.payment_method}. ${this.irreversibleNote("orders:create")}`.trim() };
     }
 }

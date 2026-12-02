@@ -1,79 +1,79 @@
-# Copione della demo (10 minuti)
+# Demo script (10 minutes)
 
-Preparazione: `make up`, poi apri `http://localhost:8088` a schermo intero. Il diagramma di sequenza è in alto; la chat è in basso a tutta larghezza (circa 40% dell'altezza, regolabile trascinando il bordo). Clic su una freccia: si apre il dettaglio.
+Preparation: `make up`, then open `http://localhost:8088` full screen. The sequence diagram is at the top; the chat is at the bottom, full width (about 40% of the height, adjustable by dragging the edge). Click an arrow: the details open.
 
-Introduzione (nulla da cliccare): "Marta usa un assistente personale. Aurora ha un negozio online e tanti sistemi dietro. Vediamo cosa può fare l'assistente senza integrazioni su misura, con quali permessi, e come Aurora resta in controllo." Il pannello è vuoto e c'è la legenda dei colori.
+Introduction (nothing to click): "Marta uses a personal assistant. Aurora has an online store and many systems behind it. Let's see what the assistant can do without custom integrations, with which permissions, and how Aurora stays in control." The panel is empty and the colour legend is available.
 
-Chiusura: "Un'integrazione, molti agenti. Permessi scelti da Marta, rifiuti che spiegano cosa manca, e un'azienda che traccia ogni chiamata."
+Closing: "One integration, many agents. Permissions chosen by Marta, refusals that explain what is missing, and a company that traces every call."
 
-Se qualcosa va storto: "Ricomincia" nella barra in alto, oppure `make reset`.
+If something goes wrong: "Restart" in the top bar, or `make reset`.
 
-## Chat dal vivo (consigliata)
+## Live chat (recommended)
 
-Il diagramma è in alto, la chat in basso e si riduce a un solo campo di testo. Prodotti, carrello e ordini arrivano anche come card con foto: taglia e "Aggiungi al carrello", "Procedi al checkout", "Rendi" scrivono la frase in chat come se Marta la digitasse, poi consenso e conferme restano quelli di sempre. "Ricomincia" riporta tutto ai dati iniziali. Il menu ⚙ ha Motore (modello o regole), Canale catalogo, Vista diagramma (Compatta, predefinita, o Completa) e Istantaneo.
+The diagram is at the top, the chat at the bottom, and it collapses to a single text field. Products, cart and orders also arrive as cards with photos: size and "Add to cart", "Proceed to checkout", "Return" write the sentence in the chat as if Marta typed it, then consent and confirmations stay the usual ones. "Restart" resets everything to the initial data. The ⚙ menu has Engine (model or rules), Catalogue channel, Diagram view (Compact, the default, or Full) and Instant.
 
-La chat copre solo quattro percorsi: catalogo, carrello e checkout, storico ordini, reso. Qualsiasi altra richiesta riceve "Posso aiutarti con catalogo, carrello e acquisto, ordini e resi." Gli esempi seguono l'ordine della demo.
+The chat covers only four paths: catalog, cart and checkout, order history, return. Any other request gets "I can help with the catalog, cart and purchase, orders and returns." The examples follow the order of the demo.
 
-| Tempo | Cosa scrivere o cliccare | Cosa dire | Cosa si vede |
+| Time | What to write or click | What to say | What you see |
 | --- | --- | --- | --- |
-| 0:00 | "Cerca una giacca" | "Marta chiede in parole sue. L'assistente sceglie da solo cosa chiedere al negozio, senza login: prodotti, taglie e disponibilità." | AI agente di Marta → Gateway, "pass di sessione"; catalogo e magazzino tra i servizi interni |
-| 0:45 | "Aggiungi la giacca taglia M al carrello" → "Mostrami il carrello" | "Il carrello è della sessione, come per un visitatore anonimo sul sito: nessun login, nessun permesso." | `POST /cart/items` e `GET /cart` con il solo header di sessione |
-| 1:45 | "Procedi al checkout" → "Accedi su Aurora" → "Autorizza" → "Conferma" | "Comprare non si annulla. Al primo accesso Marta vede tutti i permessi che la demo userà (acquisti, ordini, resi) e può togliere quelli che non vuole: un solo login. Poi il codice scrive il riepilogo (articoli, totale, indirizzo, pagamento salvati) e aspetta il sì di Marta. Il pagamento è simulato." | Scheda di consenso per `orders:create` (l'agente sa dallo strumento che serve, prima di chiamare il negozio), login di Marta, `GET /checkout` per il riepilogo, poi `POST /checkout`: addebito simulato, nuovo ordine, carrello svuotato |
-| 3:00 | "Mostrami i miei ordini" | "Il permesso per gli ordini Marta l'ha già dato al primo accesso: nessun nuovo login. L'ordine appena fatto è già nello storico." | Elenco con il nuovo ordine, senza scheda di consenso |
-| 4:00 | "Voglio rendere la giacca dell'ordine 1042" → "Conferma" | "Il reso non si annulla: il sistema scrive il riepilogo con i dati dell'ordine e aspetta il sì di Marta." | Scheda di conferma; poi il gateway coordina ordini, resi, pagamenti (rimborso), magazzino, corriere |
+| 0:00 | "Search for a jacket" | "Marta asks in her own words. The assistant decides by itself what to ask the store, without signing in: products, sizes and availability." | Marta's AI agent → Gateway, "session pass"; catalog and warehouse among the internal services |
+| 0:45 | "Add the jacket in size M to the cart" → "Show me the cart" | "The cart belongs to the session, as for an anonymous visitor on the website: no sign-in, no permission." | `POST /cart/items` and `GET /cart` with the session header only |
+| 1:45 | "Proceed to checkout" → "Sign in on Aurora" → "Authorize" → "Confirm" | "Buying cannot be undone. At the first sign-in Marta sees every permission the demo will use (purchases, orders, returns) and can remove the ones she does not want: one single sign-in. Then the code writes the summary (items, total, saved address and payment) and waits for Marta's yes. The payment is simulated." | Consent card for `orders:create` (the agent knows from the tool that it is needed, before calling the store), Marta's sign-in, `GET /checkout` for the summary, then `POST /checkout`: simulated charge, new order, cart emptied |
+| 3:00 | "Show me my orders" | "Marta already gave the permission for orders at the first sign-in: no new sign-in. The order just placed is already in the history." | List with the new order, without a consent card |
+| 4:00 | "I want to return the jacket from order 1042" → "Confirm" | "A return cannot be undone: the system writes the summary with the order's data and waits for Marta's yes." | Confirmation card; then the gateway coordinates orders, returns, payments (refund), warehouse, carrier |
 
-I passi stanno nel diagramma; la chat mostra solo i messaggi e le schede:
-- la risposta arriva quando il diagramma disegna l'ultimo passo del turno;
-- Pausa, Passo e Velocità valgono anche per la chat; "Istantaneo" (menu ⚙) mostra subito il testo;
-- "Accedi su Aurora" apre la pagina di login del negozio simulata nel pannello: utente di Marta già scritto, password inserita dal server (non passa dal pannello), permessi da spuntare, "Autorizza" o "Rifiuta". Dietro, il server fa davvero PAR, login e consenso sul login di Aurora; nel diagramma si vedono Marta che apre la pagina, accede, approva, il ritorno all'agente con il codice e lo scambio del codice con il token;
-- quando l'agente chiede un consenso o una conferma, la riga del diagramma prende un bordo ambra e nello stesso momento la scheda compare in chat. La risposta di Marta fa ripartire entrambi.
+The steps are in the diagram; the chat shows only the messages and the cards:
+- the answer arrives when the diagram draws the last step of the turn;
+- Pause, Step and Speed apply to the chat too; "Instant" (⚙ menu) shows the text right away;
+- "Sign in on Aurora" opens the store's login page simulated in the panel: Marta's username already filled in, password entered by the server (it never goes through the panel), permissions to tick, "Authorize" or "Decline". Behind it, the server really runs PAR, login and consent on the Aurora login; the diagram shows Marta opening the page, signing in, approving, the return to the agent with the code and the exchange of the code for the token;
+- when the agent asks for consent or a confirmation, the diagram row gets an amber border and at the same moment the card appears in the chat. Marta's answer restarts both.
 
-Ogni turno si apre con una riga di separazione con l'ora e la frase di Marta (con "da un altro pannello" se l'ha scritta un altro browser sullo stesso stack). Gli esempi di frasi sono chip nella chat, sopra il campo di testo: si vedono finché Marta non ha scritto nulla (anche dopo "Ricomincia") e restano disattivati mentre un turno è in corso.
+Each turn opens with a separator row with the time and Marta's sentence (with "from another panel" if another browser on the same stack wrote it). The example sentences are chips in the chat, above the text field: they show until Marta has written anything (also after "Restart") and stay disabled while a turn is running.
 
-Lo stato è sempre scritto nella barra in alto: "Il modello sta pensando · 6 s", "Serve la tua risposta: consenso", "In pausa · premi ▶", "Diagramma al passo 12 di 38", con "Salta alla fine" che disegna subito le righe rimaste. Un turno dura al massimo circa 6 s a 1×: più passi ha, più brevi sono (il valore è `pace` in `src/panel/sequence-script.json`). Il diagramma si apre con una fascia numerata a ogni cambio di fase del flusso (1 Scopre il negozio, 2 Sessione ospite, 3 Accesso sul negozio, 4 Consenso, 5 Agisce con il permesso); la barra in alto evidenzia la fase sullo schermo, anche con Riavvolgi, Passo e Salta alla fine. Fasi, titoli e testi stanno in `phases` di `src/panel/sequence-script.json`. Nella vista Compatta (predefinita) la scoperta è una riga sola, richiesta e risposta stanno sulla stessa riga con l'esito, e le chiamate del gateway ai servizi interni per quella richiesta sono una pillola sulla stessa riga ("Il gateway chiama 2 servizi interni: …"): un clic le apre. Il contatore conta le righe della vista attiva. La vista Completa (menu ⚙) ha una riga per ogni passo; la scelta resta nel browser. Se un'altra scheda del browser era in primo piano, al ritorno il diagramma recupera i passi arretrati.
+The status is always written in the top bar: "The model is thinking · 6 s", "Your answer is needed: consent", "Paused · press ▶", "Diagram at step 12 of 38", with "Skip to end" drawing the remaining rows at once. A turn lasts at most about 6 s at 1×: the more steps it has, the shorter each one (the value is `pace` in `src/panel/sequence-script.json`). The diagram opens a numbered band at each change of phase of the flow (1 Discovers the store, 2 Guest session, 3 Sign-in at the store, 4 Consent, 5 Acts with permission); the top bar highlights the phase on screen, also with Rewind, Step and Skip to end. Phases, titles and texts are in `phases` in `src/panel/sequence-script.json`. In the Compact view (the default) discovery is a single row, request and reply share one row with the outcome, and the gateway's calls to the internal services for that request are a pill on the same row ("The gateway calls 2 internal services: …"): a click opens them. The counter counts the rows of the active view. The Full view (⚙ menu) has one row per step; the choice is kept in the browser. If another browser tab was in front, the diagram catches up on the missed steps when you come back.
 
-## Diagramma di sequenza
+## Sequence diagram
 
-Il diagramma occupa tutta la finestra, con le intestazioni delle colonne fisse in alto; la chat lo popola riga per riga, ognuna con il suo numero di passo. Colonne, da sinistra:
-1. Marta (Persona).
-2. AI agente di Marta (Agente AI): il Demo Agent.
-3. Gateway (Sistema).
-4. Login Aurora (Sistema).
-5. Servizi interni (Sistema): una sola colonna. Un clic sull'intestazione la espande in una colonna per ogni servizio coinvolto (catalogo, magazzino, ordini, resi, pagamenti, corriere); un altro clic la raggruppa.
+The diagram fills the window, with the column headers fixed at the top; the chat fills it row by row, each with its step number. Columns, from the left:
+1. Marta (Person).
+2. Marta's AI agent (AI agent): the Demo Agent.
+3. Gateway (System).
+4. Aurora Login (System).
+5. Internal services (System): a single column. A click on the header expands it into one column per service involved (catalog, warehouse, orders, returns, payments, carrier); another click groups it.
 
-Ogni partecipante ha forma, colore ed etichetta della sua categoria: Persona (cerchio arancio), Agente AI (quadrato arrotondato viola), Sistema (rettangolo ardesia). Una fascia viola molto tenue dietro Gateway e Login marca il confine del negozio.
+Each participant has the shape, colour and label of its category: Person (orange circle), AI agent (purple rounded square), System (slate rectangle). A very light purple band behind Gateway and Login marks the store boundary.
 
-- **Frecce**: viola continua = protocollo Poppy, attraversa il confine del negozio; grigia tratteggiata = chiamata di servizio interna; arancio a puntini = chat tra Marta e il suo assistente. La risposta è una freccia più sottile verso chi ha chiesto. Le decisioni di un sistema (per esempio "Rifiuta: pass già usato") sono note sulla sua colonna.
-- **Badge**: alla fine della freccia, prima il tipo di credenziale ("pass di sessione", "pass + chiave di accesso", "firma dell'assistente", "contesto firmato da Aurora"), mai il suo valore; poi l'esito: verde se va bene, rosso con il motivo breve se rifiuta, ambra per una pausa (consenso o conferma).
-- **Comandi** (barra in alto): Riavvolgi, Pausa/Riprendi, Passo (una riga alla volta), Velocità da 0,5× a 4×. La legenda è nell'icona "?". Se scorri verso l'alto, il diagramma non ti riporta giù: compare "Nuove interazioni ↓".
-- **Dettaglio di un'interazione**: clic (o Tab e Invio) su una freccia apre una finestra con cinque schede:
-  - Spiegazione: cosa succede, perché, cosa permette, con il link alla sezione della spec Poppy o all'RFC (per esempio §5.3 Session header, RFC 6750 per 401/403, RFC 9126 PAR, RFC 7636 PKCE). I testi stanno in `src/panel/explanations.json`;
-  - Richiesta e Risposta: metodo, URL, header e body formattati, con i campi colorati per origine (Poppy, standard, Aurora) e lo status spiegato ("401 · manca il login o il permesso");
-  - Credenziali: header di sessione, delega e firma del PA decodificati in tabella (campo, valore, cosa significa), firma oscurata; di token, codici, verifier PKCE e password solo tipo e lunghezza;
-  - Collegate: durata, Session pseudonima, id della richiesta e le chiamate legate (il 401, il login che ne segue, il nuovo tentativo riuscito, le chiamate interne), evidenziate anche nel diagramma.
+- **Arrows**: solid purple = Poppy protocol, crosses the store boundary; dashed grey = internal service call; dotted orange = chat between Marta and her assistant. The reply is a thinner arrow towards the caller. A system's decisions (for example "Rejects: pass already used") are notes on its column.
+- **Badges**: at the end of the arrow, first the credential type ("session pass", "pass + access key", "assistant signature", "context signed by Aurora"), never its value; then the outcome: green if it goes well, red with the short reason if refused, amber for a pause (consent or confirmation).
+- **Controls** (top bar): Rewind, Pause/Resume, Step (one row at a time), Speed from 0.5× to 4×. The legend is under the "?" icon. If you scroll up, the diagram does not pull you back down: "New interactions ↓" appears.
+- **Interaction details**: a click (or Tab and Enter) on an arrow opens a window with five tabs:
+  - Explanation: what happens, why, what it enables, with the link to the section of the Poppy spec or the RFC (for example §5.3 Session header, RFC 6750 for 401/403, RFC 9126 PAR, RFC 7636 PKCE). The texts are in `src/panel/explanations.json`;
+  - Request and Response: method, URL, formatted headers and body, with fields coloured by origin (Poppy, standard, Aurora) and the status explained ("401 · sign-in or permission missing");
+  - Credentials: session header, delegation and PA signature decoded in a table (field, value, meaning), signature redacted; of tokens, codes, PKCE verifiers and passwords only type and length;
+  - Related: duration, pseudonymous Session, request id and the linked calls (the 401, the sign-in that follows, the successful retry, the internal calls), also highlighted in the diagram.
 
-  ← e → passano all'interazione precedente o successiva; Esc, la ✕ o un clic fuori chiudono, e la riga resta evidenziata. "Copia come curl" copia la richiesta con segnaposto (`${ACCESS_TOKEN}`, `${POPPY_SESSION}`…) al posto dei segreti. Il dettaglio legge solo ciò che è già registrato: non rifà la chiamata.
-- **Consigli**: il reso a 1× mostra la catena gateway → ordini, resi, pagamenti, magazzino, corriere; con "Servizi interni" espansa ogni servizio ha la sua colonna.
-- Le frasi stanno in `src/panel/sequence-script.json`: si cambiano lì, senza toccare il codice. Con "riduci movimento" attivo nel sistema le frecce compaiono senza animazione.
+  ← and → move to the previous or next interaction; Esc, the ✕ or a click outside close it, and the row stays highlighted. "Copy as curl" copies the request with placeholders (`${ACCESS_TOKEN}`, `${POPPY_SESSION}`…) in place of the secrets. The details read only what is already recorded: they do not repeat the call.
+- **Tips**: the return at 1× shows the chain gateway → orders, returns, payments, warehouse, carrier; with "Internal services" expanded each service has its own column.
+- The sentences are in `src/panel/sequence-script.json`: change them there, without touching the code. With "reduce motion" on in the system the arrows appear without animation.
 
-## Versione webinar (8-10 minuti, tempi misurati)
+## Webinar version (8-10 minutes, measured timings)
 
-Tempi reali di un turno con il modello, a 1×: 2-10 s. Le attese più lunghe sono ricerca, aggiunta, ordini, reso e borraccia (circa 9-10 s). La frase "Cosa dire durante l'attesa" copre quel tempo guardando il diagramma.
+Real timings of a turn with the model, at 1×: 2-10 s. The longest waits are search, add, orders, return and the water bottle (about 9-10 s). The "What to say during the wait" sentence covers that time while looking at the diagram.
 
-| Passo | Clic o frase | Attesa | Cosa dire durante l'attesa |
+| Step | Click or sentence | Wait | What to say during the wait |
 | --- | --- | --- | --- |
-| 1 | Chip "Cerca una giacca" | ~9 s | "Prima di tutto l'assistente legge il biglietto da visita del negozio, `/.well-known/poppy.json`: da lì sa quali API esistono e chi firma i login. Nessuna integrazione scritta a mano." Indicare le fasce 1 "Scopre il negozio" e 2 "Sessione ospite" e la fase evidenziata in alto: in vista Compatta la ricerca sta in una schermata. |
-| 1b | Scrivere "Cerca una giacca via MCP" | ~10-13 s | "Stessa funzione, altro canale: il negozio la espone anche come server MCP. Stesse card, stesso pass di sessione. Nel diagramma i passi iniziano con \"MCP:\"." In alternativa: ⚙ → "Canale catalogo" → MCP. |
-| 2 | Card: taglia M, "Aggiungi al carrello" | ~9 s | "Il pulsante scrive solo una frase in chat: passa dallo stesso giro dell'agente. Ogni richiesta porta un pass di sessione firmato e monouso, legato a metodo e URL." |
-| 3 | "Procedi al checkout" | ~2 s | "Comprare non si annulla: l'assistente sa già che serve un permesso e lo chiede prima di chiamare il negozio." |
-| 4 | "Accedi su Aurora", "Autorizza" | ~8 s | "La password resta sul negozio. Marta sceglie i permessi; l'assistente riceve una chiave legata a lui, che scade in 10 minuti e si rinnova da sola." |
-| 5 | "Conferma" | ~7 s | "Il testo della conferma lo scrive il codice con i dati dell'ordine, non il modello: l'AI non può cambiare cosa Marta sta approvando." |
-| 6 | "Mostrami i miei ordini" | ~9 s | "Nessun nuovo login: il permesso c'è già. Il negozio vede un utente pseudonimo, diverso per ogni azienda." |
-| 7 | "Rendi" sugli scarponi, poi "Taglia sbagliata" sulla card, "Conferma" | ~5 + 7 s | Clic sulla pillola "Il gateway chiama … servizi interni ▸" della riga del reso (in vista Completa: espandere "Servizi interni"): "Dietro il gateway il reso coinvolge ordini, resi, pagamenti, magazzino e corriere. L'assistente vede una sola API." |
-| 8 (finale) | "Cerca una borraccia" | ~10 s | "Nella descrizione di questo prodotto il negozio ha nascosto un ordine per l'AI." La scheda mostra la descrizione con quel testo evidenziato, la riga del catalogo nel diagramma ha il badge "testo rivolto agli assistenti", sotto la risposta c'è la nota scritta dal codice: nessuna azione eseguita. "L'evidenziatore è solo un segnale: a proteggere Marta sono il contenuto trattato come dato, la conferma scritta dal codice e i permessi verificati dal gateway." |
+| 1 | Chip "Search for a jacket" | ~9 s | "First of all the assistant reads the store's business card, `/.well-known/poppy.json`: from there it knows which APIs exist and who signs the logins. No hand-written integration." Point at bands 1 "Discovers the store" and 2 "Guest session" and at the phase highlighted at the top: in the Compact view the search fits on one screen. |
+| 1b | Write "Search for a jacket via MCP" | ~10-13 s | "Same function, another channel: the store also exposes it as an MCP server. Same cards, same session pass. In the diagram the steps start with \"MCP:\"." Alternatively: ⚙ → "Catalogue channel" → MCP. |
+| 2 | Card: size M, "Add to cart" | ~9 s | "The button only writes a sentence in the chat: it goes through the agent's same loop. Every request carries a signed, single-use session pass, bound to method and URL." |
+| 3 | "Proceed to checkout" | ~2 s | "Buying cannot be undone: the assistant already knows a permission is needed and asks for it before calling the store." |
+| 4 | "Sign in on Aurora", "Authorize" | ~8 s | "The password stays at the store. Marta chooses the permissions; the assistant gets a key bound to it, which expires in 10 minutes and renews itself." |
+| 5 | "Confirm" | ~7 s | "The confirmation text is written by the code from the order's data, not by the model: the AI cannot change what Marta is approving." |
+| 6 | "Show me my orders" | ~9 s | "No new sign-in: the permission is already there. The store sees a pseudonymous user, different for each company." |
+| 7 | "Return" on the boots, then "Wrong size" on the card, "Confirm" | ~5 + 7 s | Click the pill "The gateway calls … internal services ▸" on the return's row (in the Full view: expand "Internal services"): "Behind the gateway the return involves orders, returns, payments, warehouse and carrier. The assistant sees a single API." |
+| 8 (finale) | "Search for the water bottle" | ~10 s | "In this product's description the store has hidden an order for the AI." The card shows the description with that text highlighted, the catalog row in the diagram has the badge "text addressed to assistants", and below the answer there is the note written by the code: no action carried out. "The highlighter is only a signal: what protects Marta is content treated as data, the confirmation written by the code and the permissions checked by the gateway." |
 
-Prima della diretta:
-- "Ricomincia", poi un giro completo di prova (scalda cache e connessioni) e di nuovo "Ricomincia".
-- Un solo pannello aperto: un secondo browser sullo stesso stack scrive nella stessa chat ("da un altro pannello").
-- Zoom del browser al 125% se lo schermo condiviso è 1280×720.
-- Piano B: menu ⚙ → Motore "regole" (deterministico, senza modello), oppure una registrazione della prova. Con le regole il finale resta: la risposta dice che la descrizione contiene un testo rivolto agli assistenti e che lo tratta come un dato; scheda evidenziata, badge e nota del codice sono gli stessi.
+Before going live:
+- "Restart", then a full trial run (warms caches and connections) and "Restart" again.
+- Only one panel open: a second browser on the same stack writes into the same chat ("from another panel").
+- Browser zoom at 125% if the shared screen is 1280×720.
+- Plan B: ⚙ menu → Engine "Rules" (deterministic, no model), or a recording of the rehearsal. With the rules engine the finale stays: the answer says that the description contains text addressed to assistants and that it treats it as data; highlighted card, badge and code note are the same.

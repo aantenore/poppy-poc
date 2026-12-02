@@ -101,7 +101,7 @@ const ConfigFile = z.object({
                         } catch {
                             return false;
                         }
-                    }, "espressione regolare non valida"),
+                    }, "invalid regular expression"),
                 ),
                 label: z.string(),
                 notes: z.object({ noAction: z.string(), confirm: z.string(), consent: z.string(), other: z.string() }),

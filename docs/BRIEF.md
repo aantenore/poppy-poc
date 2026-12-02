@@ -1,130 +1,130 @@
-# Brief PoC Poppy: ecommerce enterprise distribuito
+# Poppy PoC brief: distributed enterprise ecommerce
 
-> Brief originale, conservato com'era. Il perimetro attuale della demo (quattro percorsi: catalogo, carrello e checkout, storico ordini, reso) e cosa è stato tolto sono in `docs/DECISIONS.md`, D62 e D63.
+> Original brief, kept as it was. The demo's current scope (four paths: catalog, cart and checkout, order history, return) and what was removed are in `docs/DECISIONS.md`, D62 and D63.
 
-## Decisioni già prese (vincolanti)
+## Decisions already made (binding)
 
-- **Due brand**: `aurora-outdoor.localhost` e `aurora-home.localhost`, server di login condiviso. Il secondo brand è nel perimetro di M6, non opzionale. S9 resta COULD.
-- **Confronto "senza Poppy"**: incluso come modalità opzionale del pannello, etichettata chiaramente come stima, solo numeri misurati nel PoC.
+- **Two brands**: `aurora-outdoor.localhost` and `aurora-home.localhost`, shared login server. The second brand is in scope for M6, not optional. S9 remains COULD.
+- **"Without Poppy" comparison**: included as an optional panel mode, clearly labeled as an estimate, measured PoC numbers only.
 
 ---
 
-### 1. Ruolo e obiettivo
+### 1. Role and goal
 
-Sei l'implementatore di un PoC. Costruisci un sistema eseguibile in locale che dimostra, con una simulazione guidata, il valore del **Personal Agent Protocol (Poppy) 1.0** in un caso d'uso di **ecommerce enterprise distribuito**.
+You are the implementer of a PoC. Build a system that runs locally and demonstrates, with a guided simulation, the value of the **Personal Agent Protocol (Poppy) 1.0** in a **distributed enterprise ecommerce** use case.
 
-Il pubblico sono architetti e responsabili tecnici. Alla fine devono capire in 10 minuti: cosa un assistente AI può fare con un negozio senza integrazioni su misura, con quali permessi, cosa succede quando qualcosa va storto, e perché per l'azienda è controllabile.
+The audience is architects and technical leads. By the end they must understand, in 10 minutes: what an AI assistant can do with a store without custom integrations, with what permissions, what happens when something goes wrong, and why it is controllable for the company.
 
-Non implementare un prodotto. Implementa il minimo vero che regge una dimostrazione credibile: protocollo reale, dati finti.
+Do not implement a product. Implement the real minimum that sustains a credible demonstration: real protocol, fake data.
 
-### 2. Cos'è Poppy (orientamento, non autorevole)
+### 2. What Poppy is (orientation, not authoritative)
 
-Poppy è uno standard aperto (Apache-2.0) che dice come un **Personal Agent (PA)**, l'assistente AI dell'utente, parla con una **Company** (il negozio) per conto dell'utente.
+Poppy is an open standard (Apache-2.0) that says how a **Personal Agent (PA)**, the user's AI assistant, talks to a **Company** (the store) on the user's behalf.
 
-- **Discovery:** la Company pubblica `https://{domain}/.well-known/poppy.json`. `organization.domain` deve coincidere con l'host che lo serve. Il file elenca i canali: API OpenAPI e MCP (`apis`), assistente della Company in chat (`agent.protocols`), sito (`web`), compiti esclusi e guide (`tasks`), scope disponibili (`auth.scopes`, `auth.scope_hints`).
-- **Identità del PA:** ogni chiamata porta l'header `Poppy-Session` (un JWT `poppy-session+jwt`, firmato ES256 con una chiave delegata) e `Poppy-Version`. Il `client_id` del PA è un URL che punta a un client metadata document con `jwks_uri` e `redirect_uris`. La Company lo legge e verifica il JWT. È l'unico caso in cui la Company chiama il PA.
-- **Il Session header non dà accesso all'account.** Da solo identifica un PA per un utente anonimo.
-- **Login:** OAuth. Il server di login si scopre così: `/.well-known/oauth-protected-resource` (RFC 9728) sul dominio, poi `/.well-known/oauth-authorization-server` (RFC 8414) sull'issuer. Preferito il Direct Sign-In (authorization code + PKCE, PAR opzionale, `prompt=consent`); alternativa il Device Sign-In. Il PA si autentica con `private_key_jwt`. Gli scope sono definiti dalla Company; l'unico scope definito dal protocollo è `poppy:browser-sign-in`.
-- **Canali:** OpenAPI, MCP (token emesso per quella risorsa), assistente della Company (POST sull'endpoint, `/messages`, `GET /events`, `/handoff`, `/close`, evento `authorization` con `insufficient_scope`), sito (il browser del PA si unisce alla Session con un codice monouso e un cookie), `tasks.endpoint` (`excluded_tasks`, `skill_index`, `feedback`).
-- **Sicurezza:** il contenuto della Company è dato, mai istruzione né consenso. Token, JWT, chiavi, codici non devono mai finire nel contesto di un modello.
+- **Discovery:** the Company publishes `https://{domain}/.well-known/poppy.json`. `organization.domain` must match the host serving it. The file lists the channels: OpenAPI and MCP APIs (`apis`), the Company's chat assistant (`agent.protocols`), site (`web`), excluded tasks and guides (`tasks`), available scopes (`auth.scopes`, `auth.scope_hints`).
+- **PA identity:** every call carries the `Poppy-Session` header (a `poppy-session+jwt` JWT, signed ES256 with a delegated key) and `Poppy-Version`. The PA's `client_id` is a URL pointing to a client metadata document with `jwks_uri` and `redirect_uris`. The Company reads it and verifies the JWT. It is the only case in which the Company calls the PA.
+- **The Session header does not grant account access.** On its own it identifies a PA for an anonymous user.
+- **Login:** OAuth. The login server is discovered like this: `/.well-known/oauth-protected-resource` (RFC 9728) on the domain, then `/.well-known/oauth-authorization-server` (RFC 8414) on the issuer. Direct Sign-In preferred (authorization code + PKCE, PAR optional, `prompt=consent`); Device Sign-In as the alternative. The PA authenticates with `private_key_jwt`. Scopes are defined by the Company; the only scope defined by the protocol is `poppy:browser-sign-in`.
+- **Channels:** OpenAPI, MCP (token issued for that resource), Company assistant (POST on the endpoint, `/messages`, `GET /events`, `/handoff`, `/close`, `authorization` event with `insufficient_scope`), site (the PA's browser joins the Session with a one-time code and a cookie), `tasks.endpoint` (`excluded_tasks`, `skill_index`, `feedback`).
+- **Security:** Company content is data, never instruction or consent. Tokens, JWTs, keys, codes must never end up in a model's context.
 
-**Regola d'oro:** questa sintesi può contenere imprecisioni. La fonte di verità è la spec: https://personalagentprotocol.org/docs/1.0/spec (più estensioni e guide sotto `/docs/1.0/`). In caso di dubbio vince la spec. Non inventare campi, errori o endpoint. Nel codice cita la sezione della spec che implementi.
+**Golden rule:** this summary may contain inaccuracies. The source of truth is the spec: https://personalagentprotocol.org/docs/1.0/spec (plus extensions and guides under `/docs/1.0/`). When in doubt the spec wins. Do not invent fields, errors or endpoints. In the code, cite the spec section you implement.
 
-### 3. Materiale da usare (obbligatorio, non reinventare)
+### 3. Material to use (mandatory, do not reinvent)
 
-1. Kit Company: https://personalagentprotocol.org/kit/company. Repository: https://github.com/personal-agent-protocol/personal-agent-protocol. Scarica la skill `implement-personal-agent-protocol` (zip sul sito del kit) e **segui il suo workflow e le sue milestone**.
-2. Validatore del kit (Node 22.18+, nessuna dipendenza; comandi `help`, `survey`, `check` con `--milestone` e `--design`, `report`): è il Personal Agent di prova indipendente. Il PoC deve passarlo. Usa anche `checklist.md` del kit per ciò che il validatore non testa.
-3. Prima di scrivere codice: leggi spec e skill, poi produci `docs/PLAN.md` (1 pagina) con: cosa esiste già e riusi, cosa costruisci, scelte tecniche con pro/contro, rischi.
+1. Company kit: https://personalagentprotocol.org/kit/company. Repository: https://github.com/personal-agent-protocol/personal-agent-protocol. Download the `implement-personal-agent-protocol` skill (zip on the kit site) and **follow its workflow and milestones**.
+2. Kit validator (Node 22.18+, no dependencies; commands `help`, `survey`, `check` with `--milestone` and `--design`, `report`): it is the independent test Personal Agent. The PoC must pass it. Also use the kit's `checklist.md` for what the validator does not test.
+3. Before writing code: read the spec and skill, then produce `docs/PLAN.md` (1 page) with: what already exists and you reuse, what you build, technical choices with pros/cons, risks.
 
-### 4. Caso d'uso: Aurora Retail Group (finto)
+### 4. Use case: Aurora Retail Group (fictional)
 
-Gruppo retail enterprise con due brand, ciascuno col proprio dominio, e un'architettura a servizi con team diversi.
+Enterprise retail group with two brands, each with its own domain, and a service architecture with different teams.
 
-- Brand: `aurora-outdoor.localhost` e `aurora-home.localhost` (dominio = host che serve `poppy.json`, quindi **due** `poppy.json`).
-- Un solo server di login per il gruppo. Nei suoi metadati `protected_resources` elenca entrambi i domini (la spec richiede che includa `https://{organization.domain}`).
-- **Poppy Gateway** per brand: unico punto esposto. Serve `poppy.json`, il protected resource metadata, le API OpenAPI, il server MCP, l'endpoint dell'assistente, il `tasks.endpoint`. Verifica Session JWT e access token, applica gli scope, inoltra ai servizi interni.
-- **Servizi interni** (processi separati, ognuno con i propri dati finti):
-  - `catalog`: prodotti e prezzi.
-  - `inventory`: scorte per magazzino centrale e negozi.
-  - `orders` (OMS): ordini e stati.
-  - `returns`: resi e cambi.
-  - `payments`: rimborsi (PSP simulato, con fault injection).
-  - `loyalty`: punti cliente.
-  - `shipping`: etichette di reso (corriere simulato).
-  - `contact-center`: operatori umani simulati per il passaggio a persona.
-- **Collettore di audit:** ogni componente invia eventi strutturati (id Session, client del PA, scope, esito, servizio) a un servizio `audit`. Niente stack di osservabilità pesante.
-- Protocollo tra gateway e servizi interni: HTTP con token di servizio e contesto propagato (`sid`, utente, scope concessi). I servizi interni **rifanno** il controllo dello scope (zero trust), non si fidano del solo gateway.
-- **Attori finti:** utente Marta Rossi; "Demo Agent" (PA completo, con le sue chiavi e il suo client metadata document); un secondo PA "Agente B" con consenso più ristretto.
+- Brands: `aurora-outdoor.localhost` and `aurora-home.localhost` (domain = host serving `poppy.json`, hence **two** `poppy.json`).
+- A single login server for the group. In its metadata `protected_resources` lists both domains (the spec requires it to include `https://{organization.domain}`).
+- **Poppy Gateway** per brand: the only exposed point. Serves `poppy.json`, the protected resource metadata, the OpenAPI APIs, the MCP server, the assistant endpoint, the `tasks.endpoint`. Verifies Session JWTs and access tokens, applies scopes, forwards to internal services.
+- **Internal services** (separate processes, each with its own fake data):
+  - `catalog`: products and prices.
+  - `inventory`: stock for the central warehouse and stores.
+  - `orders` (OMS): orders and statuses.
+  - `returns`: returns and exchanges.
+  - `payments`: refunds (simulated PSP, with fault injection).
+  - `loyalty`: customer points.
+  - `shipping`: return labels (simulated courier).
+  - `contact-center`: simulated human operators for handoff to a person.
+- **Audit collector:** every component sends structured events (Session id, PA client, scope, outcome, service) to an `audit` service. No heavy observability stack.
+- Protocol between gateway and internal services: HTTP with service token and propagated context (`sid`, user, granted scopes). Internal services **redo** the scope check (zero trust), they do not trust the gateway alone.
+- **Fake actors:** user Marta Rossi; "Demo Agent" (full PA, with its own keys and client metadata document); a second PA "Agent B" with narrower consent.
 
-**Scope (esempio, da raffinare con la spec):** `orders:read`, `returns:create`, `addresses:write`, `loyalty:read`, più `poppy:browser-sign-in`. Compila `scope_hints` con i valori ammessi dalla spec.
+**Scopes (example, to refine with the spec):** `orders:read`, `returns:create`, `addresses:write`, `loyalty:read`, plus `poppy:browser-sign-in`. Fill in `scope_hints` with the values the spec allows.
 
-### 5. Scenari della simulazione
+### 5. Simulation scenarios
 
-Ogni scenario è eseguibile da un pulsante, automatizzato da un test, e mostra nel pannello di controllo chi chiama chi, con quale credenziale, cosa risponde, cosa abilita.
+Each scenario can be run from a button, automated by a test, and shows in the control panel who calls whom, with which credential, what it answers, what it enables.
 
-**Priorità MUST**
+**MUST priority**
 
-- **S1 Fiducia e discovery.** Il Demo Agent scopre il brand, controlla dominio e issuer. Variante: un dominio imitatore con stesso `poppy.json` ma issuer non coerente viene rifiutato dal PA. *Mostra: non basta un file per fidarsi.*
-- **S3 Rifiuto guidato.** Chiamata agli ordini senza token: 401 con lo scope richiesto. In chat l'assistente della Company risponde con evento `authorization` / `insufficient_scope`. *Mostra: il negozio dice esattamente cosa manca.*
-- **S4 Consenso minimo e incrementale.** Login con solo `orders:read`: lettura ok, creazione reso 403. Nuovo login richiedendo di nuovo tutti gli scope necessari: ok. *Mostra: privilegio minimo, il consenso lo dà l'utente, non l'agente.*
-- **S5 Reso orchestrato su servizi distribuiti.** "Rendi la giacca dell'ordine #1042." Il gateway coordina `orders`, `returns`, `payments`, `inventory`, `loyalty`, `shipping` con un'unica richiesta del PA. Mostra la traccia completa con `sid` propagato. Usa gli `id` di richiesta del protocollo per l'idempotenza: stesso id e stesso corpo restituisce la stessa risposta, stesso id con corpo diverso dà `request_id_conflict`. Fault injection: `payments` va in timeout, il flusso riprova o compensa senza doppio rimborso. *Mostra: un solo ingresso, dietro la complessità distribuita.*
-- **S8 Abuso e controllo.** Cinque casi, ognuno col proprio esito visibile: (a) revoca del token da parte dell'utente: la chiamata successiva è rifiutata; (b) riuso dello stesso JWT di Session (`jti`) rifiutato; (c) `htm`/`htu`/`aud`/`iat` sbagliati rifiutati; (d) tentativo di usare uno scope non concesso; (e) blocco di un client PA specifico dall'amministrazione senza toccare gli altri. *Mostra: l'azienda resta in controllo.*
+- **S1 Trust and discovery.** The Demo Agent discovers the brand, checks domain and issuer. Variant: a lookalike domain with the same `poppy.json` but an inconsistent issuer is rejected by the PA. *Shows: a file is not enough to trust.*
+- **S3 Guided refusal.** Call to orders without a token: 401 with the required scope. In chat the Company assistant answers with an `authorization` / `insufficient_scope` event. *Shows: the store says exactly what is missing.*
+- **S4 Minimal and incremental consent.** Sign-in with `orders:read` only: read ok, return creation 403. New sign-in requesting all the necessary scopes again: ok. *Shows: least privilege, the user gives consent, not the agent.*
+- **S5 Return orchestrated across distributed services.** "Return the jacket from order #1042." The gateway coordinates `orders`, `returns`, `payments`, `inventory`, `loyalty`, `shipping` with a single PA request. Shows the full trace with propagated `sid`. Uses the protocol's request `id`s for idempotency: same id and same body returns the same response, same id with a different body gives `request_id_conflict`. Fault injection: `payments` times out, the flow retries or compensates with no double refund. *Shows: a single entry point, behind the distributed complexity.*
+- **S8 Abuse and control.** Five cases, each with its own visible outcome: (a) token revocation by the user: the next call is rejected; (b) reuse of the same Session JWT (`jti`) rejected; (c) wrong `htm`/`htu`/`aud`/`iat` rejected; (d) attempt to use an ungranted scope; (e) block of a specific PA client by the administration without touching the others. *Shows: the company stays in control.*
 
-**Priorità SHOULD**
+**SHOULD priority**
 
-- **S2 Anonimo utile.** Disponibilità di una taglia in più magazzini via OpenAPI e via MCP (stesso dato, due canali), senza login. Poi `tasks.endpoint`: "pagare con gift card" è un compito escluso con alternativa, e il PA invia un `feedback`. *Mostra: un'integrazione, molti agenti; il negozio dichiara anche cosa NON fa.*
-- **S6 Da agente a persona.** Chat con l'assistente della Company, richiesta di passaggio a operatore, `responder` passa da `agent` a `human` nella stessa conversazione, con `state` coerente.
-- **S7 Sito.** Join del browser del PA alla Session (codice monouso + cookie). Anonimo vs con `poppy:browser-sign-in`: la pagina "i miei ordini" dà 302 al login oppure l'elenco.
+- **S2 Useful anonymous.** Availability of a size across several warehouses via OpenAPI and via MCP (same data, two channels), without sign-in. Then `tasks.endpoint`: "pay with gift card" is an excluded task with an alternative, and the PA sends a `feedback`. *Shows: one integration, many agents; the store also declares what it does NOT do.*
+- **S6 From agent to person.** Chat with the Company assistant, handoff request to an operator, `responder` goes from `agent` to `human` in the same conversation, with consistent `state`.
+- **S7 Site.** The PA's browser joins the Session (one-time code + cookie). Anonymous vs with `poppy:browser-sign-in`: the "my orders" page gives 302 to login or the list.
 
-**Priorità COULD**
+**COULD priority**
 
-- **S9 Due PA, stesso utente.** Consensi diversi, viste diverse nel pannello admin, identificativi utente come previsto dalla spec per i due client (verifica nella spec cosa è pairwise e rispetto a cosa; non assumere).
+- **S9 Two PAs, same user.** Different consents, different views in the admin panel, user identifiers as the spec provides for the two clients (check in the spec what is pairwise and with respect to what; do not assume).
 
-### 6. Pannello di controllo (la parte "da vedere")
+### 6. Control panel (the "to see" part)
 
-Una sola pagina web statica, servita dal PoC, con aggiornamento live (SSE dal servizio `audit`). Layout:
+A single static web page, served by the PoC, with live updates (SSE from the `audit` service). Layout:
 
-- **Sinistra:** elenco scenari con pulsante "Esegui", stato (da fare, in corso, ok, fallito), reset dell'ambiente.
-- **Centro:** diagramma di sequenza che si disegna in tempo reale (Utente, Demo Agent, Gateway, server di login, servizi interni).
-- **Destra, ispettore della chiamata selezionata:** richiesta e risposta reali; credenziale usata (Session header, access token, assertion); cosa abilita. I nomi dei campi sono colorati per origine: protocollo Poppy, standard esistente (OAuth, HTTP, MCP), scelto dall'azienda. I valori restano dati finti.
-- **Sotto:** audit per servizio, filtrabile per Session.
-- **Confronto "senza Poppy"** (modalità opzionale, chiaramente etichettata come stima): stesso reso fatto con integrazione su misura per ogni agente. Mostra solo numeri misurati nel PoC (chiamate, credenziali dell'utente esposte, granularità del consenso). Non fare affermazioni generali di mercato.
+- **Left:** scenario list with "Run" button, status (to do, running, ok, failed), environment reset.
+- **Center:** sequence diagram drawn in real time (User, Demo Agent, Gateway, login server, internal services).
+- **Right, inspector of the selected call:** real request and response; credential used (Session header, access token, assertion); what it enables. Field names are colored by origin: Poppy protocol, existing standard (OAuth, HTTP, MCP), chosen by the company. Values remain fake data.
+- **Below:** audit per service, filterable by Session.
+- **"Without Poppy" comparison** (optional mode, clearly labeled as an estimate): same return done with a custom integration for each agent. Shows only numbers measured in the PoC (calls, user credentials exposed, consent granularity). Make no general market claims.
 
-In Italia: testi dell'interfaccia in italiano semplice. Il pubblico include chi non conosce OAuth.
+Interface texts in plain English. The audience includes people who do not know OAuth.
 
-### 7. Vincoli tecnici
+### 7. Technical constraints
 
-- **Stack consolidato, nessuna dipendenza senza motivo:** Node 22+ e TypeScript, Fastify, `jose` (JWT/JWK), `oidc-provider` (server di login; verifica che regga il client metadata document come `client_id` e PAR, altrimenti dichiara l'estensione minima necessaria), `@modelcontextprotocol/sdk` per MCP, `zod`, `vitest`, `pino`, docker compose. Se scegli altro, motivalo in `docs/PLAN.md`.
-- **Configurazione esternalizzata:** domini, mappa scope→servizi, URL interni, timeout, fault injection in file di configurazione e variabili d'ambiente. Zero valori hardcoded nel codice.
-- **Componenti a responsabilità singola e agnostici da vendor:** il gateway parla con servizi e server di login tramite interfacce (porte) sostituibili; il PSP, il corriere e il contact center sono adattatori finti.
-- **Chiavi e segreti:** generati all'avvio, mai nel repository, mai nei log. Token e JWT non vanno mai nei log di debug.
-- **Dati:** tutti finti, deterministici (seed fisso) per ripetere la demo.
-- **Avvio:** `docker compose up` e un comando per eseguire gli scenari (`make demo` o equivalente). Un solo comando per il reset.
+- **Consolidated stack, no dependency without reason:** Node 22+ and TypeScript, Fastify, `jose` (JWT/JWK), `oidc-provider` (login server; verify that it supports the client metadata document as `client_id` and PAR, otherwise declare the minimal extension needed), `@modelcontextprotocol/sdk` for MCP, `zod`, `vitest`, `pino`, docker compose. If you choose otherwise, justify it in `docs/PLAN.md`.
+- **Externalized configuration:** domains, scope→services map, internal URLs, timeouts, fault injection in configuration files and environment variables. Zero hardcoded values in the code.
+- **Single-responsibility, vendor-agnostic components:** the gateway talks to services and the login server through replaceable interfaces (ports); the PSP, courier and contact center are fake adapters.
+- **Keys and secrets:** generated at startup, never in the repository, never in logs. Tokens and JWTs never go into debug logs.
+- **Data:** all fake, deterministic (fixed seed) so the demo can be repeated.
+- **Startup:** `docker compose up` and one command to run the scenarios (`make demo` or equivalent). A single command for reset.
 
-### 8. Milestone e definizione di fatto
+### 8. Milestones and definition of done
 
-- **M0** Lettura spec e kit, `docs/PLAN.md`.
-- **M1** Un brand: `poppy.json`, protected resource metadata, server di login con metadati. Validatore: `survey` e `check` della milestone corrispondente.
-- **M2** API anonime OpenAPI e MCP, `tasks.endpoint` (S1, S2).
-- **M3** Login con scope, 401/403 corretti, incrementale (S3, S4).
-- **M4** Assistente della Company, eventi, passaggio a persona (S6).
-- **M5** Servizi distribuiti, audit, orchestrazione e fault injection (S5, S8).
-- **M6** Sito/browser join (S7), secondo brand (S9 se c'è tempo).
-- **M7** Pannello di controllo e copione di demo.
-- **M8** Validatore del kit su tutte le milestone, `report` salvato, `checklist.md` compilata.
+- **M0** Read spec and kit, `docs/PLAN.md`.
+- **M1** One brand: `poppy.json`, protected resource metadata, login server with metadata. Validator: `survey` and `check` of the corresponding milestone.
+- **M2** Anonymous OpenAPI and MCP APIs, `tasks.endpoint` (S1, S2).
+- **M3** Login with scopes, correct 401/403, incremental (S3, S4).
+- **M4** Company assistant, events, handoff to a person (S6).
+- **M5** Distributed services, audit, orchestration and fault injection (S5, S8).
+- **M6** Site/browser join (S7), second brand (S9 if time allows).
+- **M7** Control panel and demo script.
+- **M8** Kit validator on all milestones, `report` saved, `checklist.md` filled in.
 
-**Fatto significa:** ogni scenario MUST e SHOULD ha un test automatico che passa; il validatore non segnala errori bloccanti; la demo gira da zero con i comandi del README; `docs/PROTOCOL-MAP.md` mappa ogni requisito della spec che hai implementato a file e test.
+**Done means:** every MUST and SHOULD scenario has an automated test that passes; the validator reports no blocking errors; the demo runs from scratch with the README commands; `docs/PROTOCOL-MAP.md` maps every spec requirement you implemented to files and tests.
 
-### 9. Come lavorare
+### 9. How to work
 
-- Non chiedere conferme su scelte reversibili: decidi, e annota ogni assunzione in `docs/DECISIONS.md` (decisione, alternative, motivo).
-- Procedi a milestone. A fine di ciascuna esegui i test e il validatore. Mostra solo l'errore rilevante e la conclusione, non i log interi.
-- Se un requisito della spec è ambiguo, implementa l'interpretazione più prudente e segnalala in `DECISIONS.md`.
-- Fuori ambito: estensione Operations (approvazioni), Mediated Sign-In, pagamenti reali, hardening da produzione. Elencali nel README come limiti noti.
-- Non dichiarare che qualcosa funziona senza averlo eseguito.
-- README, commenti e messaggi di commit scritti come da un normale team di ingegneria: nessuna menzione a IA, assistenti di coding o strumenti di generazione. "Personal Agent" resta, perché è il nome del ruolo nel protocollo.
+- Do not ask for confirmation on reversible choices: decide, and record every assumption in `docs/DECISIONS.md` (decision, alternatives, rationale).
+- Proceed by milestone. At the end of each, run the tests and the validator. Show only the relevant error and the conclusion, not whole logs.
+- If a spec requirement is ambiguous, implement the most cautious interpretation and flag it in `DECISIONS.md`.
+- Out of scope: Operations extension (approvals), Mediated Sign-In, real payments, production hardening. List them in the README as known limits.
+- Do not claim that something works without having run it.
+- README, comments and commit messages written as by a regular engineering team, with no mention of the tools used to write them. "Personal Agent" stays, because it is the role name in the protocol.
 
-### 10. Consegna
+### 10. Delivery
 
-- Repository con: `README.md` (avvio in 3 comandi, architettura con diagramma), `docs/PLAN.md`, `docs/DECISIONS.md`, `docs/PROTOCOL-MAP.md`, `docs/DEMO-SCRIPT.md` (copione di 10 minuti: cosa cliccare, cosa dire, cosa deve vedere il pubblico, per scenario), report del validatore.
-- Messaggio finale breve: cosa funziona, cosa no, limiti, come lanciare la demo.
+- Repository with: `README.md` (start in 3 commands, architecture with diagram), `docs/PLAN.md`, `docs/DECISIONS.md`, `docs/PROTOCOL-MAP.md`, `docs/DEMO-SCRIPT.md` (10-minute script: what to click, what to say, what the audience must see, per scenario), validator report.
+- Short final message: what works, what does not, limits, how to launch the demo.

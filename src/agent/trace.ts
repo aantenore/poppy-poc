@@ -37,16 +37,16 @@ const SECRETS: Record<string, string> = {
     refresh_token: "refresh token",
     id_token: "ID token",
     token: "token",
-    code: "codice di autorizzazione",
+    code: "authorization code",
     device_code: "device code",
-    code_verifier: "verifier PKCE",
-    client_assertion: "JWT firmato dal PA",
+    code_verifier: "PKCE verifier",
+    client_assertion: "JWT signed by the PA",
     password: "password",
 };
 
-// The one form a hidden value takes everywhere: "[oscurato · access token · 43 caratteri]".
-export const hidden = (kind: string, value: string) => `[oscurato · ${kind} · ${value.length} caratteri]`;
-const jwtCompact = (jwt: string) => `${jwt.slice(0, 12)}…[firma oscurata]`;
+// The one form a hidden value takes everywhere: "[redacted · access token · 43 characters]".
+export const hidden = (kind: string, value: string) => `[redacted · ${kind} · ${value.length} characters]`;
+const jwtCompact = (jwt: string) => `${jwt.slice(0, 12)}…[signature redacted]`;
 
 export function redactBody(value: unknown, depth = 0): unknown {
     if (depth > 6) return "…";

@@ -24,7 +24,7 @@ for (const a of config.agents) {
 }
 
 const labels = new Map<string, string>();
-labels.set(new URL(config.issuer).host, "Server di login");
+labels.set(new URL(config.issuer).host, "Login server");
 for (const b of config.brandsResolved) labels.set(b.domain, `Gateway ${b.name}`);
 for (const a of Object.values(agents)) labels.set(new URL(a.origin).host, a.name);
 

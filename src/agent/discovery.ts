@@ -47,7 +47,7 @@ export async function discover(http: AgentHttp, domain: string): Promise<Company
     if (typeof doc.organization?.domain !== "string" || doc.organization.domain.toLowerCase() !== servedHost)
         throw new DiscoveryError(
             "domain",
-            `organization.domain "${doc.organization?.domain}" non è l'host che ha servito il documento (${servedHost})`,
+            `organization.domain "${doc.organization?.domain}" is not the host that served the document (${servedHost})`,
         );
     const origin = `https://${servedHost}`;
 
@@ -91,7 +91,7 @@ export async function discover(http: AgentHttp, domain: string): Promise<Company
             }
         };
         if (!listed.map(normalize).includes(origin))
-            throw new DiscoveryError("issuer", `l'issuer ${issuer} non elenca ${origin} in protected_resources: il dominio non può usarlo`);
+            throw new DiscoveryError("issuer", `the issuer ${issuer} does not list ${origin} in protected_resources: the domain cannot use it`);
     }
     return { domain: servedHost, origin, document: doc, identifier: issuer ?? origin, issuer, asMetadata };
 }

@@ -153,7 +153,7 @@ export function buildGateway(deps: GatewayDeps): FastifyInstance {
             token = await deps.introspector.introspect(accessToken);
             const audience = opts.tokenAudience ?? config.group.defaultAudience;
             if (!token || !token.audience.includes(audience)) {
-                audit.emit({ action: "token.rejected", outcome: "denied", sid: verified.sid, clientId: verified.clientId, requestId: verified.jti, detail: "access token non valido, scaduto o revocato" });
+                audit.emit({ action: "token.rejected", outcome: "denied", sid: verified.sid, clientId: verified.clientId, requestId: verified.jti, detail: "access token invalid, expired or revoked" });
                 throw invalidToken(extra);
             }
             // 5.3 step 3: the token was issued to the same client_id as iss.

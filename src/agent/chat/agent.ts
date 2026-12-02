@@ -70,8 +70,8 @@ type Pending = { pause: Pause; call: ToolCall; done: ToolResult[]; rest: ToolCal
 const id = (p: string) => `${p}_${randomBytes(6).toString("base64url")}`;
 
 // A card answered after the chat moved on: a new message (also from another panel on the same
-// stack) or "Ricomincia" closed it. Nothing is done.
-export const STALE_PAUSE = "Questa richiesta non è più attiva: nel frattempo è arrivato un altro messaggio o la chat è stata ricominciata, anche da un altro pannello. Nessuna azione è stata eseguita: ripeti la richiesta.";
+// stack) or "Restart" closed it. Nothing is done.
+export const STALE_PAUSE = "This request is no longer active: another message arrived in the meantime or the chat was restarted, possibly from another panel. No action was carried out: repeat the request.";
 
 class StopSignal extends Error {
     readonly stop: Stop;
@@ -82,18 +82,18 @@ class StopSignal extends Error {
 }
 
 const STOP_TEXT: Record<StopReason, string> = {
-    max_model_calls: "troppi passi di ragionamento per un solo messaggio",
-    max_tool_calls: "troppe azioni per un solo messaggio",
-    consecutive_errors: "troppi errori di fila",
-    repeated_action: "stava ripetendo la stessa azione",
-    turn_timeout: "tempo massimo del messaggio superato",
-    token_budget: "budget di token della sessione esaurito",
-    model_error: "motore non disponibile",
+    max_model_calls: "too many reasoning steps for one message",
+    max_tool_calls: "too many actions for one message",
+    consecutive_errors: "too many errors in a row",
+    repeated_action: "it was repeating the same action",
+    turn_timeout: "message time limit exceeded",
+    token_budget: "session token budget used up",
+    model_error: "engine unavailable",
 };
-// The session budget says what to do next: only "Ricomincia" starts a new budget.
-export const BUDGET_SPENT = "Budget della sessione esaurito: premi Ricomincia per continuare.";
+// The session budget says what to do next: only "Restart" starts a new budget.
+export const BUDGET_SPENT = "Session budget used up: press Restart to continue.";
 const stopOf = (reason: StopReason, extra?: string): Stop =>
-    reason === "token_budget" ? { reason, message: BUDGET_SPENT } : { reason, message: `${STOP_TEXT[reason]}${extra ? ` (${extra})` : ""}. Nessun'altra azione è stata eseguita.` };
+    reason === "token_budget" ? { reason, message: BUDGET_SPENT } : { reason, message: `${STOP_TEXT[reason]}${extra ? ` (${extra})` : ""}. No other action was carried out.` };
 
 // Same tool with the same validated arguments: key order and spacing do not make it new.
 const stable = (v: unknown): string =>
@@ -153,8 +153,8 @@ export class ChatAgent {
             // A new message instead of an answer to the card: the paused action does not happen.
             const p = this.pending;
             this.pending = undefined;
-            this.steps.push({ tool: p.call.name, outcome: "declined", detail: "Marta ha scritto senza rispondere alla richiesta" });
-            this.messages.push({ role: "tool", results: [...p.done, this.declined(p.call, "Marta non ha risposto alla richiesta e ha scritto altro: l'azione non è stata eseguita."), ...p.rest.map((c) => this.declined(c, "Non eseguito."))] });
+            this.steps.push({ tool: p.call.name, outcome: "declined", detail: "Marta wrote without answering the request" });
+            this.messages.push({ role: "tool", results: [...p.done, this.declined(p.call, "Marta did not answer the request and wrote something else: the action was not carried out."), ...p.rest.map((c) => this.declined(c, "Not carried out."))] });
         }
         this.messages.push({ role: "user", text: text.slice(0, 2000) });
         return this.finish(started, await this.guard(() => this.loop()));
@@ -170,20 +170,20 @@ export class ChatAgent {
             if (!decision.approve) {
                 if (p.pause.kind === "consent") p.pause.scopes.forEach((s) => this.refused.add(s));
                 this.steps.push({ tool: p.call.name, outcome: "declined" });
-                result = this.declined(p.call, p.pause.kind === "consent" ? "Marta non ha concesso l'accesso: l'azione non è stata eseguita." : "Marta ha detto no: l'azione non è stata eseguita.");
+                result = this.declined(p.call, p.pause.kind === "consent" ? "Marta did not grant access: the action was not carried out." : "Marta said no: the action was not carried out.");
             } else if (p.pause.kind === "consent") {
                 const asked = p.pause.scopes;
                 const wanted = asked.filter((s) => (decision.scopes ?? asked).includes(s));
-                const { granted } = await deadline(this.runtime.signIn(wanted), this.remainingMs(), "tempo scaduto").catch((e: Error) => {
-                    throw e.name === "TimeoutError" ? new StopSignal(stopOf("turn_timeout", "accesso di Marta")) : e;
+                const { granted } = await deadline(this.runtime.signIn(wanted), this.remainingMs(), "timed out").catch((e: Error) => {
+                    throw e.name === "TimeoutError" ? new StopSignal(stopOf("turn_timeout", "Marta's sign-in")) : e;
                 });
                 // Extra scopes Marta unticked are not offered again; a needed one she unticked stops the action.
                 asked.filter((s) => !granted.includes(s)).forEach((s) => this.unticked.add(s));
                 const missing = p.pause.needed.filter((s) => !granted.includes(s));
                 if (missing.length) {
                     missing.forEach((s) => this.refused.add(s));
-                    this.steps.push({ tool: p.call.name, outcome: "declined", detail: `non concesso: ${missing.join(" ")}` });
-                    result = this.declined(p.call, `Marta non ha concesso: ${missing.join(", ")}. L'azione non è stata eseguita.`);
+                    this.steps.push({ tool: p.call.name, outcome: "declined", detail: `not granted: ${missing.join(" ")}` });
+                    result = this.declined(p.call, `Marta did not grant: ${missing.join(", ")}. The action was not carried out.`);
                 } else result = await this.handle(p.call);
             } else {
                 this.confirmed.add(p.call.id);
@@ -238,19 +238,19 @@ export class ChatAgent {
                 out = await deadline(
                     this.brain.next({ system: `${systemPrompt(profile)}\n\n${profileBlock(profile)}`, profile, tools: toolSpecs(), messages: this.history() }, AbortSignal.timeout(Math.max(1, ms))),
                     ms,
-                    "il modello non ha risposto in tempo",
+                    "the model did not answer in time",
                 );
             } catch (e) {
                 this.check(); // the whole turn ran out while waiting: that is the reason
-                const msg = e instanceof BrainError ? e.message : (e as Error).name === "TimeoutError" ? "il modello non ha risposto in tempo" : (e as Error).message;
-                return { error: `Il motore ${this.brain.id === "anthropic" ? "del modello" : "a regole"} non è disponibile (${msg}). Nessuna azione è stata eseguita: puoi passare alla modalità a regole.`, stopReason: "model_error" };
+                const msg = e instanceof BrainError ? e.message : (e as Error).name === "TimeoutError" ? "the model did not answer in time" : (e as Error).message;
+                return { error: `The ${this.brain.id === "anthropic" ? "model" : "rules"} engine is not available (${msg}). No action was carried out: you can switch to the rules engine.`, stopReason: "model_error" };
             }
             if (out.usage) {
                 for (const k of ["inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens"] as const) this.usage[k] += out.usage[k];
                 this.tokensUsed += weightedTokens(out.usage, this.limits.tokenWeights);
             }
             if (!out.toolCalls.length) {
-                const reply = (out.text ?? "").trim() || "Non ho una risposta.";
+                const reply = (out.text ?? "").trim() || "I have no answer.";
                 this.messages.push({ role: "assistant", text: reply });
                 return { reply };
             }
@@ -261,7 +261,7 @@ export class ChatAgent {
     }
 
     // Runs tool calls in order; stops at the first pause and keeps the rest for later. On a limit
-    // every call still gets a result ("non eseguito") before the turn stops.
+    // every call still gets a result ("not carried out") before the turn stops.
     private async runCalls(calls: ToolCall[], done: ToolResult[]): Promise<Partial<TurnResult> | undefined> {
         for (let i = 0; i < calls.length; i++) {
             let r: ToolResult | { pause: Pause };
@@ -299,7 +299,7 @@ export class ChatAgent {
         const parsed = def.schema.safeParse(call.args ?? {});
         if (!parsed.success) {
             this.steps.push({ tool: call.name, outcome: "invalid" });
-            return this.fail(call, `Parametri non validi: ${parsed.error.issues.map((i) => `${i.path.join(".") || "input"} ${i.message}`).join("; ")}.`);
+            return this.fail(call, `Invalid parameters: ${parsed.error.issues.map((i) => `${i.path.join(".") || "input"} ${i.message}`).join("; ")}.`);
         }
         const args = parsed.data;
         if (!again) {
@@ -311,7 +311,7 @@ export class ChatAgent {
             if (entry.count >= 3) throw new StopSignal(stopOf("repeated_action", call.name));
             if (entry.count === 2) {
                 this.steps.push({ tool: call.name, outcome: "repeated" });
-                return { id: call.id, name: call.name, content: "Già fatto in questo messaggio con gli stessi dati: non rieseguito. Usa il risultato precedente.", isError: true };
+                return { id: call.id, name: call.name, content: "Already done in this message with the same data: not run again. Use the previous result.", isError: true };
             }
         }
         // Scopes Marta refused in this turn: no new card, the action is declined.
@@ -321,10 +321,10 @@ export class ChatAgent {
             const missing = def.scopes.filter((s) => !this.runtime.grantedScopes().includes(s));
             if (missing.length) {
                 this.steps.push({ tool: call.name, outcome: "consent", detail: missing.join(" ") });
-                return { pause: this.consentPause(missing, "Per questa azione serve il permesso di Marta.", call.name) };
+                return { pause: this.consentPause(missing, "This action needs Marta's permission.", call.name) };
             }
             if (!this.confirmed.has(call.id)) {
-                const d = await deadline(this.runtime.describeIrreversible(call.name, args), Math.min(this.limits.toolTimeoutMs, this.remainingMs()), "tempo scaduto").catch((e: Error) => ({ error: `Azione non riuscita: ${e.message}` }));
+                const d = await deadline(this.runtime.describeIrreversible(call.name, args), Math.min(this.limits.toolTimeoutMs, this.remainingMs()), "timed out").catch((e: Error) => ({ error: `Action failed: ${e.message}` }));
                 if ("error" in d) {
                     this.steps.push({ tool: call.name, outcome: "error", detail: d.error });
                     return this.fail(call, d.error);
@@ -335,9 +335,9 @@ export class ChatAgent {
         }
         let outcome: ToolOutcome;
         try {
-            outcome = await deadline(this.runtime.execute(call.name, args), Math.min(this.limits.toolTimeoutMs, this.remainingMs()), "tempo scaduto");
+            outcome = await deadline(this.runtime.execute(call.name, args), Math.min(this.limits.toolTimeoutMs, this.remainingMs()), "timed out");
         } catch (e) {
-            outcome = { kind: "error", message: `Azione non riuscita: ${(e as Error).message}` };
+            outcome = { kind: "error", message: `Action failed: ${(e as Error).message}` };
         }
         if (outcome.kind === "consent") {
             const no = outcome.scopes.filter((s) => this.refused.has(s));
@@ -403,8 +403,8 @@ export class ChatAgent {
     }
 
     private refuse(call: ToolCall, scopes: string[]): ToolResult {
-        this.steps.push({ tool: call.name, outcome: "declined", detail: `già negato da Marta: ${scopes.join(" ")}` });
-        return this.declined(call, `Marta ha già negato ${scopes.join(", ")} in questo messaggio: l'azione non è stata eseguita e non va richiesta di nuovo.`);
+        this.steps.push({ tool: call.name, outcome: "declined", detail: `already denied by Marta: ${scopes.join(" ")}` });
+        return this.declined(call, `Marta already denied ${scopes.join(", ")} in this message: the action was not carried out and must not be requested again.`);
     }
 
     private fail(call: ToolCall, message: string): ToolResult {
@@ -413,7 +413,7 @@ export class ChatAgent {
     }
 
     private skipped(call: ToolCall): ToolResult {
-        return { id: call.id, name: call.name, content: "Non eseguito: l'agente si è fermato.", isError: true };
+        return { id: call.id, name: call.name, content: "Not carried out: the agent stopped.", isError: true };
     }
 
     // Agent time left in this turn; past it the turn stops.

@@ -26,8 +26,8 @@ export function buildPoppyJson(config: AppConfig, brand: Brand): Record<string, 
         organization: { name: brand.name, domain: brand.domain },
         auth: { issuer: config.issuer, scopes, scope_hints: hints },
         apis: [
-            { type: "openapi", url: `${brand.origin}${OPENAPI_PATH}`, description: "Catalogo e disponibilità, carrello e checkout, ordini e resi" },
-            ...(brand.interfaces.includes("mcp") ? [{ type: "mcp", url: mcpUrl(brand), description: "Ricerca prodotti e disponibilità per taglia, senza accesso all'account" }] : []),
+            { type: "openapi", url: `${brand.origin}${OPENAPI_PATH}`, description: "Catalogue and availability, cart and checkout, orders and returns" },
+            ...(brand.interfaces.includes("mcp") ? [{ type: "mcp", url: mcpUrl(brand), description: "Product search and availability by size, without account access" }] : []),
         ],
         web: {},
     };

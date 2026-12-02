@@ -1,47 +1,47 @@
-# Piano PoC Poppy 1.0 — Aurora Retail Group
+# Poppy 1.0 PoC plan — Aurora Retail Group
 
-Fonte di verità: spec 1.0 (`vendor/.../reference/spec.md`, identica al sito). Workflow e milestone del kit Company; dettaglio in `plan/design.md`, assunzioni in `docs/DECISIONS.md`.
+Source of truth: spec 1.0 (`vendor/.../reference/spec.md`, identical to the site). Workflow and milestones from the Company kit; details in `plan/design.md`, assumptions in `docs/DECISIONS.md`.
 
-## Cosa esiste e riuso
+## What exists and what I reuse
 
-| Pezzo | Riuso |
+| Piece | Reuse |
 | --- | --- |
-| Kit Company (skill, `checklist.md`, schemi JSON, validatore) | Validatore = PA di prova indipendente, eseguito per milestone; schemi per i test di forma; checklist a fine milestone |
-| `oidc-provider` 9.15 | Server di login. Ha già: CIMD (`features.clientIdMetadataDocument`, sperimentale), `private_key_jwt` ES256/PS384, PKCE, PAR, RFC 9207 `iss`, revoca, device flow, resource indicators, introspection, `prompt=consent` |
-| `jose` | Session JWT, deleghe, assertion, JWK thumbprint |
-| Caddy (immagine ufficiale) | Edge TLS con CA interna (`tls internal`), routing per host. HTTPS è obbligatorio per ogni URL di protocollo (§3) |
-| Fastify, zod, pino, vitest | Servizi, validazione, log con redazione, test |
+| Company kit (skill, `checklist.md`, JSON schemas, validator) | Validator = independent test PA, run per milestone; schemas for shape tests; checklist at the end of each milestone |
+| `oidc-provider` 9.15 | Login server. Already has: CIMD (`features.clientIdMetadataDocument`, experimental), `private_key_jwt` ES256/PS384, PKCE, PAR, RFC 9207 `iss`, revocation, device flow, resource indicators, introspection, `prompt=consent` |
+| `jose` | Session JWT, delegations, assertion, JWK thumbprint |
+| Caddy (official image) | TLS edge with internal CA (`tls internal`), per-host routing. HTTPS is mandatory for every protocol URL (§3) |
+| Fastify, zod, pino, vitest | Services, validation, logs with redaction, tests |
 
-## Cosa costruisco
+## What I build
 
-- **Login condiviso** `login.aurora-group.localhost`: oidc-provider + pagine login/consenso in italiano, client PA risolti da CIMD, `aud` dell'assertion = issuer esatto (hook), refresh token sempre emesso, scope sconosciuti → `invalid_scope`, blocklist per `client_id` da config. `protected_resources` = il dominio del brand.
-- **Poppy Gateway** (un'immagine, un'istanza da config): `poppy.json` (solo OpenAPI e `web: {}`), PRM, OpenAPI con catalogo e disponibilità, carrello e checkout, ordini e resi. Verifica Session header (§5.3: CIMD senza redirect, delega, `typ`/`aud`/`htm`/`htu`/`iat`/`ath`, replay `jti`), introspezione token, scope, rate limit, `Poppy-Version`. Porte verso servizi e login sostituibili.
-- **Servizi interni** catalog, inventory, orders, returns, payments (PSP finto), shipping (corriere finto), audit (collettore + SSE). Token di servizio firmato dal gateway con `sid`/utente/scope; ogni servizio ricontrolla lo scope.
-- **Demo Agent** (PA): client metadata, JWKS, deleghe, Session JWT, PKCE/PAR, segreti mai nel contesto del modello. La chat con Marta guida i quattro percorsi: catalogo, carrello e checkout, storico ordini, reso (disegno in `docs/CHAT-AGENT-DESIGN.md`).
-- **Pannello** statico (HTML+JS, zero framework) su `http://localhost:8088`: chat, sequenza live (SSE), ispettore, audit, confronto "senza Poppy" etichettato stima.
+- **Shared login** `login.aurora-group.localhost`: oidc-provider + login/consent pages in English, PA clients resolved from CIMD, assertion `aud` = exact issuer (hook), refresh token always issued, unknown scopes → `invalid_scope`, `client_id` blocklist from config. `protected_resources` = the brand's domain.
+- **Poppy Gateway** (one image, one instance from config): `poppy.json` (OpenAPI and `web: {}` only), PRM, OpenAPI with catalog and availability, cart and checkout, orders and returns. Verifies the Session header (§5.3: CIMD without redirects, delegation, `typ`/`aud`/`htm`/`htu`/`iat`/`ath`, `jti` replay), token introspection, scope, rate limit, `Poppy-Version`. Replaceable ports toward services and login.
+- **Internal services** catalog, inventory, orders, returns, payments (fake PSP), shipping (fake courier), audit (collector + SSE). Service token signed by the gateway with `sid`/user/scope; each service re-checks the scope.
+- **Demo Agent** (PA): client metadata, JWKS, delegations, Session JWT, PKCE/PAR, secrets never in the model's context. The chat with Marta drives the four paths: catalog, cart and checkout, order history, return (design in `docs/CHAT-AGENT-DESIGN.md`).
+- **Panel**, static (HTML+JS, zero framework) on `http://localhost:8088`: chat, live sequence (SSE), inspector, audit, "without Poppy" comparison labeled as an estimate.
 
-## Scelte tecniche (pro / contro)
+## Technical choices (pros / cons)
 
-| Scelta | Pro | Contro |
+| Choice | Pros | Cons |
 | --- | --- | --- |
-| Node 24 TS eseguito nativo (type stripping), `tsc --noEmit` solo come check | Nessun build step, avvio veloce | Solo sintassi TS cancellabile (no enum/namespace) |
-| oidc-provider invece di AS custom | Standard già coperti e testati | CIMD sperimentale (API può cambiare), Koa sotto Fastify via `callback()` |
-| Token opachi + introspezione (RFC 7662) | Revoca immediata, `client_id` per il check `ath` | Una chiamata in più (cache breve) |
-| Caddy con CA interna, root esportata e fidata via `NODE_EXTRA_CA_CERTS` | TLS reale senza toccare il trust di sistema | Il browser dell'utente non si fida: il pannello resta in HTTP su localhost |
-| Store in memoria con seed fisso, reset via endpoint | Demo ripetibile, nessun DB | Nessuna persistenza (voluto) |
-| Un'immagine Node per tutti i servizi, entrypoint da env | Build unica, compose semplice | Immagine più grande del minimo |
+| Node 24 TS run natively (type stripping), `tsc --noEmit` only as a check | No build step, fast startup | Erasable TS syntax only (no enum/namespace) |
+| oidc-provider instead of a custom AS | Standards already covered and tested | CIMD experimental (API may change), Koa under Fastify via `callback()` |
+| Opaque tokens + introspection (RFC 7662) | Immediate revocation, `client_id` for the `ath` check | One extra call (short cache) |
+| Caddy with internal CA, root exported and trusted via `NODE_EXTRA_CA_CERTS` | Real TLS without touching system trust | The user's browser does not trust it: the panel stays on HTTP at localhost |
+| In-memory store with fixed seed, reset via endpoint | Repeatable demo, no DB | No persistence (intended) |
+| One Node image for all services, entrypoint from env | Single build, simple compose | Image larger than the minimum |
 
-## Rischi
+## Risks
 
-1. **CIMD sperimentale in oidc-provider**: richiede `ack` di versione draft; da verificare fetch su `*.localhost` (indirizzi privati: abilitati solo da config esplicita, come §3 consente) e lettura di `token_endpoint_auth_method` singolare. Fallback: adapter `Client` che risolve il documento.
-2. **`aud` assertion**: oidc-provider accetta anche token endpoint; serve hook `assertJwtClientAuthClaimsAndHeader` (§4.1). Il validatore `assertion.*` lo prova.
-3. **Scope senza `openid`, un solo audience di default**: resource indicators con `defaultResource` = identificatore della Company.
-4. **Validatore su locale**: serve `--allow-private-addresses`, CA fidata, identità di test servita su `pa-validator.localhost`; i suoi `assertion.*` passano solo perché il login è configurato apposta per fetch privati.
-5. **Porta 443** su host: configurabile; se diversa, `organization.domain` include la porta (§3.1).
-6. Validatore non copre il sign-in: copertura con test vitest (`test/e2e/chat.test.ts`) + `checklist.md`.
+1. **CIMD experimental in oidc-provider**: requires a draft version `ack`; to verify fetch on `*.localhost` (private addresses: enabled only by explicit config, as §3 allows) and reading of singular `token_endpoint_auth_method`. Fallback: a `Client` adapter that resolves the document.
+2. **Assertion `aud`**: oidc-provider also accepts the token endpoint; needs the `assertJwtClientAuthClaimsAndHeader` hook (§4.1). The validator's `assertion.*` proves it.
+3. **Scopes without `openid`, a single default audience**: resource indicators with `defaultResource` = the Company's identifier.
+4. **Validator on local**: needs `--allow-private-addresses`, trusted CA, test identity served on `pa-validator.localhost`; its `assertion.*` pass only because login is configured on purpose for private fetch.
+5. **Port 443** on host: configurable; if different, `organization.domain` includes the port (§3.1).
+6. The validator does not cover sign-in: coverage with vitest tests (`test/e2e/chat.test.ts`) + `checklist.md`.
 
-## Milestone
+## Milestones
 
-M1 foundation (outdoor) → M2 OpenAPI: catalogo, carrello → M3 sign-in: consenso incrementale → M4 servizi + audit: checkout e reso orchestrato → M5 pannello, chat e copione → M6 validatore `--milestone all`, `report`, checklist.
+M1 foundation (outdoor) → M2 OpenAPI: catalog, cart → M3 sign-in: incremental consent → M4 services + audit: checkout and orchestrated return → M5 panel, chat and script → M6 validator `--milestone all`, `report`, checklist.
 
-Perimetro ridotto a quattro percorsi (D63): catalogo, carrello e checkout, storico ordini, reso. Scope: `orders:read`, `orders:create`, `returns:create`.
+Scope reduced to four paths (D63): catalog, cart and checkout, order history, return. Scopes: `orders:read`, `orders:create`, `returns:create`.

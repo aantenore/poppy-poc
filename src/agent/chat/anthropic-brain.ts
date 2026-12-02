@@ -44,7 +44,7 @@ export class AnthropicBrain implements AgentBrain {
     }
 
     async next(input: BrainInput, signal: AbortSignal): Promise<BrainOutput> {
-        if (!this.opts.apiKey) throw new BrainError("unavailable", "chiave ANTHROPIC_API_KEY non configurata");
+        if (!this.opts.apiKey) throw new BrainError("unavailable", "ANTHROPIC_API_KEY not configured");
         let res: Response;
         try {
             res = await (this.opts.fetch ?? fetch)(this.opts.apiUrl, {
@@ -60,13 +60,13 @@ export class AnthropicBrain implements AgentBrain {
                 body: JSON.stringify(buildRequest(input, this.opts.model, this.opts.maxOutputTokens)),
             });
         } catch (e) {
-            if ((e as Error).name === "TimeoutError" || (e as Error).name === "AbortError") throw new BrainError("timeout", "il modello non ha risposto in tempo");
-            throw new BrainError("api", "servizio del modello non raggiungibile");
+            if ((e as Error).name === "TimeoutError" || (e as Error).name === "AbortError") throw new BrainError("timeout", "the model did not answer in time");
+            throw new BrainError("api", "model service unreachable");
         }
         const body = (await res.json().catch(() => undefined)) as Record<string, any> | undefined;
         if (!res.ok) {
             // Only the error type and a short message: never headers or the request.
-            const type = body?.error?.type ?? "errore";
+            const type = body?.error?.type ?? "error";
             const msg = String(body?.error?.message ?? "").slice(0, 160);
             throw new BrainError("api", `HTTP ${res.status} ${type}${msg ? `: ${msg}` : ""}`);
         }

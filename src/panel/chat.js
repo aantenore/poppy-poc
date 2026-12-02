@@ -59,7 +59,7 @@ function card(kind, title, body, primary, scopes) {
             cb.checked = true;
             cb.value = s;
             l.append(cb, ` ${label(s)}`);
-            if (state.scopeHints[s] === "irreversible") l.append(el("span", "warn", " · non si può annullare"));
+            if (state.scopeHints[s] === "irreversible") l.append(el("span", "warn", " · cannot be undone"));
             list.append(l);
         }
         c.append(list);
@@ -74,11 +74,11 @@ function card(kind, title, body, primary, scopes) {
 }
 
 function consentCard(p) {
-    const { c, yes, no } = card("consent", "Il negozio chiede il permesso di Marta", `${p.reason} Marta accede su Aurora e sceglie lì i permessi: la password non passa dall'agente.`, "Accedi su Aurora");
+    const { c, yes, no } = card("consent", "The store asks for Marta's permission", `${p.reason} Marta signs in on Aurora and chooses the permissions there: the password never goes through the agent.`, "Sign in on Aurora");
     const list = el("ul", "scopes");
     for (const s of p.scopes) {
         const li = el("li", "", label(s));
-        if (state.scopeHints[s] === "irreversible") li.append(el("span", "warn", " · non si può annullare"));
+        if (state.scopeHints[s] === "irreversible") li.append(el("span", "warn", " · cannot be undone"));
         list.append(li);
     }
     c.querySelector(".row").before(list);
@@ -88,12 +88,12 @@ function consentCard(p) {
 }
 
 // The shop's login page, simulated in the panel: Marta's username, the permissions to tick, then
-// "Autorizza" or "Rifiuta". On "Autorizza" the server signs in for real (PAR, login and consent on
+// "Authorize" or "Decline". On "Authorize" the server signs in for real (PAR, login and consent on
 // the issuer) with the ticked scopes; the panel never sees the password, a code or a token.
 function openSignIn(c, p, opener) {
     const d = $("#signin");
     $("#signin-host").textContent = state.issuerHost ?? "";
-    $("#signin-agent").textContent = `${state.info?.agent ?? "L'agente"} vuole collegarsi al tuo account Aurora`;
+    $("#signin-agent").textContent = `${state.info?.agent ?? "The agent"} wants to connect to your Aurora account`;
     $("#signin-user").value = state.info?.user ?? "";
     const box = $("#signin-scopes");
     box.innerHTML = "";
@@ -104,8 +104,8 @@ function openSignIn(c, p, opener) {
         cb.checked = true;
         cb.value = s;
         l.append(cb, ` ${label(s)}`);
-        if ((p.needed ?? p.scopes).includes(s)) l.append(el("span", "hint", " · serve ora"));
-        if (state.scopeHints[s] === "irreversible") l.append(el("span", "warn", " · non si può annullare"));
+        if ((p.needed ?? p.scopes).includes(s)) l.append(el("span", "hint", " · needed now"));
+        if (state.scopeHints[s] === "irreversible") l.append(el("span", "warn", " · cannot be undone"));
         box.append(l);
     }
     d.returnValue = "";
@@ -123,8 +123,8 @@ function openSignIn(c, p, opener) {
 }
 
 function confirmCard(p) {
-    const { c, yes, no } = card("confirm", "Confermi?", p.summary, "Conferma");
-    c.append(el("p", "muted", "Testo preparato dal codice con i dati dell'ordine, non dal modello."));
+    const { c, yes, no } = card("confirm", "Confirm?", p.summary, "Confirm");
+    c.append(el("p", "muted", "Text prepared by the code from the order's data, not by the model."));
     yes.addEventListener("click", () => resolve(c, p.id, true));
     no.addEventListener("click", () => resolve(c, p.id, false));
     return c;
@@ -132,7 +132,7 @@ function confirmCard(p) {
 
 // ---- cards from the shop's data --------------------------------------------------------------
 
-const money = (p) => `${Number(p.amount).toLocaleString("it-IT", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${p.currency}`;
+const money = (p) => `${Number(p.amount).toLocaleString("en-GB", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${p.currency}`;
 // Photos come through the agent's server, which accepts only the shop's own image URLs.
 function photo(url, alt, cls) {
     const box = el("div", cls);
@@ -177,15 +177,15 @@ function productCard(p, flagLabel) {
     const c = el("article", "shop-card product");
     c.append(photo(p.image, p.name, "photo"), el("h4", "", p.name), el("p", "price", money(p.price)));
     if (typeof p.description === "string" && p.description) c.append(description(p.description, p.flagged, flagLabel));
-    const add = el("button", "primary", "Aggiungi al carrello");
+    const add = el("button", "primary", "Add to cart");
     add.type = "button";
     const one = p.sizes.length === 1 && p.sizes[0].code === "U";
     let chosen = one ? p.sizes[0] : null;
-    if (one) c.append(el("p", "muted", "Taglia unica"));
+    if (one) c.append(el("p", "muted", "One size"));
     else {
         const sizes = el("div", "sizes");
         sizes.setAttribute("role", "group");
-        sizes.setAttribute("aria-label", `Taglie di ${p.name}`);
+        sizes.setAttribute("aria-label", `Sizes of ${p.name}`);
         for (const s of p.sizes) {
             const b = el("button", "size", s.label);
             b.type = "button";
@@ -200,25 +200,25 @@ function productCard(p, flagLabel) {
         c.append(sizes);
     }
     add.disabled = !chosen;
-    add.addEventListener("click", () => send(one ? `Aggiungi ${p.name} al carrello` : `Aggiungi ${p.name} taglia ${chosen.code} al carrello`));
+    add.addEventListener("click", () => send(one ? `Add ${p.name} to the cart` : `Add ${p.name} in size ${chosen.code} to the cart`));
     c.append(add);
     return c;
 }
 
 function cartCard(cart) {
     const c = el("article", "shop-card cart");
-    c.append(el("h4", "", "Carrello"));
+    c.append(el("h4", "", "Cart"));
     const list = el("ul", "lines");
     for (const i of cart.items) {
         const li = el("li");
         li.append(photo(i.image, i.name, "thumb"), el("span", "what", `${i.name} (${i.size})`), el("span", "qty", `× ${i.quantity}`), el("span", "amount", money({ amount: i.price.amount * i.quantity, currency: i.price.currency })));
         list.append(li);
     }
-    c.append(list, el("p", "total", `Totale ${money(cart.total)}`));
+    c.append(list, el("p", "total", `Total ${money(cart.total)}`));
     if (cart.items.length) {
-        const go = el("button", "primary", "Procedi al checkout");
+        const go = el("button", "primary", "Proceed to checkout");
         go.type = "button";
-        go.addEventListener("click", ask("Procedi al checkout"));
+        go.addEventListener("click", ask("Proceed to checkout"));
         c.append(go);
     }
     return c;
@@ -228,7 +228,7 @@ function ordersCard(orders) {
     const box = el("div", "shop-cards stack");
     for (const o of orders) {
         const c = el("article", "shop-card order");
-        c.append(el("h4", "", `Ordine #${o.orderId}`), el("p", "muted", `${o.placedAt} · ${o.status}`));
+        c.append(el("h4", "", `Order #${o.orderId}`), el("p", "muted", `${o.placedAt} · ${o.status}`));
         const list = el("ul", "lines");
         for (const i of o.items) {
             const li = el("li");
@@ -242,22 +242,22 @@ function ordersCard(orders) {
     return box;
 }
 
-// "Rendi" opens the reasons; a reason sends one sentence with item, order and reason, so the
+// "Return" opens the reasons; a reason sends one sentence with item, order and reason, so the
 // assistant goes straight to the return's confirmation.
-const RETURN_REASONS = ["Taglia sbagliata", "Difettoso", "Non mi piace"];
+const RETURN_REASONS = ["Wrong size", "Faulty", "I don't like it"];
 function returnButtons(i, o) {
-    const r = el("button", "secondary", "Rendi");
+    const r = el("button", "secondary", "Return");
     r.type = "button";
-    r.setAttribute("aria-label", `Rendi ${i.name} dell'ordine ${o.orderId}`);
+    r.setAttribute("aria-label", `Return ${i.name} from order ${o.orderId}`);
     r.setAttribute("aria-expanded", "false");
     const reasons = el("div", "reasons");
     reasons.setAttribute("role", "group");
-    reasons.setAttribute("aria-label", `Motivo del reso di ${i.name}`);
+    reasons.setAttribute("aria-label", `Reason for returning ${i.name}`);
     reasons.hidden = true;
     for (const why of RETURN_REASONS) {
         const b = el("button", "secondary", why);
         b.type = "button";
-        b.addEventListener("click", ask(`Rendi ${i.name} dell'ordine ${o.orderId}, ${why.toLowerCase()}`));
+        b.addEventListener("click", ask(`Return ${i.name} from order ${o.orderId}, ${why.toLowerCase()}`));
         reasons.append(b);
     }
     r.addEventListener("click", () => {
@@ -270,8 +270,8 @@ function returnButtons(i, o) {
 // The return label: a link opened in a new tab, never shown as bare text.
 function labelCard(l) {
     const c = el("article", "shop-card label");
-    c.append(el("h4", "", "Etichetta di reso"), el("p", "muted", `Reso ${l.returnId}: stampala e attaccala al pacco.`));
-    const a = el("a", "button primary", "Apri etichetta");
+    c.append(el("h4", "", "Return label"), el("p", "muted", `Return ${l.returnId}: print it and stick it on the parcel.`));
+    const a = el("a", "button primary", "Open label");
     a.href = l.url;
     a.target = "_blank";
     a.rel = "noopener noreferrer";
@@ -284,7 +284,7 @@ function cards(list, flagLabel) {
     for (const card of list) {
         if (card.kind === "products" && card.products.length) {
             const row = el("div", "shop-cards row");
-            row.setAttribute("aria-label", "Prodotti");
+            row.setAttribute("aria-label", "Products");
             for (const p of card.products) row.append(productCard(p, flagLabel));
             li.append(row);
         } else if (card.kind === "cart") li.append(cartCard(card));
@@ -307,11 +307,11 @@ function show(r) {
         $("#chat-log").append(li);
         scrollLog();
     }
-    if (r.stopped) bubble("banner", `Agente fermato: ${r.stopped.message}`);
+    if (r.stopped) bubble("banner", `Agent stopped: ${r.stopped.message}`);
     if (r.error) {
         const li = bubble("banner", r.error);
         if (state.info?.settings.brain === "anthropic") {
-            const b = el("button", "secondary", "Passa alla modalità a regole");
+            const b = el("button", "secondary", "Switch to the rules engine");
             b.type = "button";
             b.addEventListener("click", () => restart({ brain: "rules" }));
             li.append(b);
@@ -319,7 +319,7 @@ function show(r) {
     }
     if (r.pause) {
         setOpen(true); // Marta must see the card, even with the chat closed
-        const li = bubble("agent", r.pause.kind === "consent" ? "Per continuare serve il tuo permesso." : "Prima di procedere ti chiedo conferma.");
+        const li = bubble("agent", r.pause.kind === "consent" ? "To continue I need your permission." : "Before going ahead I ask for your confirmation.");
         li.append(r.pause.kind === "consent" ? consentCard(r.pause) : confirmCard(r.pause));
         li.querySelector(".card button")?.focus();
     }
@@ -368,7 +368,7 @@ async function busy(fn) {
     } catch (e) {
         state.inflight = null;
         wait.remove();
-        bubble("banner", `Errore: ${e.message}`);
+        bubble("banner", `Error: ${e.message}`);
         // The diagram closes the turn too.
         window.sequence?.addChat({ kind: "chat", at: new Date().toISOString(), turnId: `local_${Date.now()}`, type: "error", agent: state.info?.agent ?? "", text: e.message });
         window.panel?.busy(false);
@@ -394,15 +394,15 @@ function status() {
     let text = "";
     let kind = "";
     if (card) {
-        text = `Serve la tua risposta: ${card.classList.contains("consent") ? "consenso" : "conferma"}`;
+        text = `Your answer is needed: ${card.classList.contains("consent") ? "consent" : "confirmation"}`;
         kind = "answer";
     } else if (state.inflight) {
         const s = Math.floor((Date.now() - state.inflight) / 1000);
-        text = `${state.info?.settings.brain === "anthropic" ? "Il modello sta pensando" : "L'agente lavora"} · ${s} s`;
+        text = `${state.info?.settings.brain === "anthropic" ? "The model is thinking" : "The agent is working"} · ${s} s`;
     } else if (!p.playing && p.behind > 0) {
-        text = "In pausa · premi ▶";
+        text = "Paused · press ▶";
         kind = "paused";
-    } else if (p.behind > 0) text = `Diagramma al passo ${p.drawn} di ${p.total}`;
+    } else if (p.behind > 0) text = `Diagram at step ${p.drawn} of ${p.total}`;
     const el = $("#status-text");
     if (el.textContent !== text) el.textContent = text;
     $("#status").dataset.kind = kind;
@@ -417,7 +417,7 @@ function status() {
 async function resolve(c, pauseId, approve, scopes) {
     if (state.inflight) return;
     c.querySelectorAll("button, input").forEach((b) => (b.disabled = true));
-    c.append(el("p", "decision", approve ? "Marta: sì" : "Marta: no"));
+    c.append(el("p", "decision", approve ? "Marta: yes" : "Marta: no"));
     await busy(() => api("/api/chat/resolve", { pauseId, approve, scopes, client: window.panelClient }));
 }
 
@@ -443,9 +443,9 @@ function renderSettings() {
         sel.innerHTML = "";
         for (const o of list) sel.add(new Option(o.name, o.id, false, o.id === cur));
     };
-    opts($("#chat-brain"), [{ id: "anthropic", name: i.llmAvailable ? `Modello (${i.model})` : "Modello (chiave non configurata)" }, { id: "rules", name: "Regole (demo ripetibile)" }], i.settings.brain);
+    opts($("#chat-brain"), [{ id: "anthropic", name: i.llmAvailable ? `Model (${i.model})` : "Model (key not configured)" }, { id: "rules", name: "Rules (repeatable demo)" }], i.settings.brain);
     $("#chat-brain").options[0].disabled = !i.llmAvailable;
-    opts($("#chat-catalog"), [{ id: "openapi", name: "OpenAPI" }, { id: "mcp", name: i.mcpAvailable ? "MCP" : "MCP (non offerto dal negozio)" }], i.settings.catalogChannel);
+    opts($("#chat-catalog"), [{ id: "openapi", name: "OpenAPI" }, { id: "mcp", name: i.mcpAvailable ? "MCP" : "MCP (not offered by the store)" }], i.settings.catalogChannel);
     $("#chat-catalog").options[1].disabled = !i.mcpAvailable;
     const box = $("#chat-suggest");
     box.innerHTML = "";
@@ -462,7 +462,7 @@ function renderSettings() {
 }
 
 // Example messages sit above the input while the chat has none of Marta's; later the
-// "Esempi" button reopens them. Off during a turn.
+// "Examples" button reopens them. Off during a turn.
 function suggestions() {
     const box = $("#chat-suggest");
     const empty = !$("#chat-log .msg.user");
@@ -482,7 +482,7 @@ async function restart(settings = {}) {
         $("#chat-log").innerHTML = "";
         state.turns.clear();
     } catch (e) {
-        bubble("banner", `Errore: ${e.message}`);
+        bubble("banner", `Error: ${e.message}`);
     } finally {
         state.inflight = null;
         status();
@@ -496,7 +496,7 @@ function setOpen(on) {
     $("#chat-log").hidden = !on;
     const t = $("#chat-toggle");
     t.setAttribute("aria-expanded", String(on));
-    t.setAttribute("aria-label", on ? "Riduci la chat" : "Apri la chat");
+    t.setAttribute("aria-label", on ? "Collapse the chat" : "Open the chat");
     document.body.classList.toggle("chat-open", on);
     applyHeight();
 }

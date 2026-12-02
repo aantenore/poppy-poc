@@ -1,8 +1,8 @@
 {
   "locations": [
-    { "id": "MAG-VR", "name": "Magazzino centrale Verona", "type": "warehouse" },
-    { "id": "NEG-MI", "name": "Negozio Milano Brera", "type": "store" },
-    { "id": "NEG-TO", "name": "Negozio Torino Centro", "type": "store" }
+    { "id": "MAG-VR", "name": "Verona central warehouse", "type": "warehouse" },
+    { "id": "NEG-MI", "name": "Milan Brera store", "type": "store" },
+    { "id": "NEG-TO", "name": "Turin Centro store", "type": "store" }
   ],
   "stock": [
     { "sku": "OUT-JKT-STORM", "size": "M", "location": "MAG-VR", "quantity": 12 },

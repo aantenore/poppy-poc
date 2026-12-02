@@ -1,5 +1,5 @@
-// Line icons on a 24×24 grid, drawn in the colour of the actor's kind (Persona, Agente AI,
-// Sistema). Used by the sequence diagram's column headers.
+// Line icons on a 24×24 grid, drawn in the colour of the actor's kind (Person, AI agent,
+// System). Used by the sequence diagram's column headers.
 export const ICONS = {
     person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
     robot: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M10 16h4"/><circle cx="12" cy="3.5" r="1.2"/><circle cx="9.5" cy="12.5" r="1.2"/><circle cx="14.5" cy="12.5" r="1.2"/>',

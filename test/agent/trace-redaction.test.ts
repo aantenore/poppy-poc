@@ -9,7 +9,7 @@ const SECRETS = {
     refreshToken: "RT-0a1b2c3d4e5f60718293a4b5c6d7e8f9YY",
     code: "CODE-abcdef0123456789XX",
     verifier: "VERIFIER-0123456789abcdefghijklmnopqrstuvWW",
-    password: "Sup3r-Segreta!",
+    password: "Sup3r-Secret!",
     cookie: "sid=COOKIE-77aa88bb99cc",
 };
 
@@ -36,9 +36,9 @@ describe("what the panel receives", () => {
         for (const v of Object.values(SECRETS)) expect(served).not.toContain(v);
         // No JWT signature either: the signature is the last segment.
         for (const t of [session, assertion, dlg]) expect(served).not.toContain(t.split(".")[2]);
-        expect(served).toContain(`[oscurato · access token · ${SECRETS.accessToken.length} caratteri]`);
-        expect(served).toContain(`[oscurato · codice di autorizzazione · ${SECRETS.code.length} caratteri]`);
-        expect(served).toContain(`[oscurato · password · ${SECRETS.password.length} caratteri]`);
+        expect(served).toContain(`[redacted · access token · ${SECRETS.accessToken.length} characters]`);
+        expect(served).toContain(`[redacted · authorization code · ${SECRETS.code.length} characters]`);
+        expect(served).toContain(`[redacted · password · ${SECRETS.password.length} characters]`);
         expect(served).toContain('"code":-32600'); // a number named "code" is not a secret
     });
 
@@ -49,7 +49,7 @@ describe("what the panel receives", () => {
         expect(credentials.sessionJwt?.claims).toMatchObject({ sid: "s1", htm: "GET", jti: "j9" });
         expect(credentials.sessionJwt?.header).toMatchObject({ alg: "ES256", typ: "poppy-session+jwt" });
         expect(credentials.delegation?.claims).toMatchObject({ sub: "usr_1" });
-        expect(requestHeaders["poppy-session"]).toMatch(/^eyJ.{9}…\[firma oscurata\]$/);
-        expect(String(credentials.sessionJwt?.header.poppy_dlg)).toMatch(/…\[firma oscurata\]$/);
+        expect(requestHeaders["poppy-session"]).toMatch(/^eyJ.{9}…\[signature redacted\]$/);
+        expect(String(credentials.sessionJwt?.header.poppy_dlg)).toMatch(/…\[signature redacted\]$/);
     });
 });

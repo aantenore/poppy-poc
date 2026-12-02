@@ -1,12 +1,12 @@
 # Aurora Retail Group · Personal Agent Protocol 1.0
 
-Simulazione eseguibile in locale di un ecommerce enterprise distribuito (un brand, un login, servizi interni separati) che implementa il lato **Company** del [Personal Agent Protocol 1.0](https://personalagentprotocol.org/docs/1.0/spec). Un Personal Agent di prova ("Demo Agent") lavora per l'utente finta Marta Rossi. Un pannello mostra in tempo reale chi chiama chi, con quale credenziale e con quale esito.
+A locally runnable simulation of a distributed enterprise ecommerce (one brand, one login, separate internal services) that implements the **Company** side of the [Personal Agent Protocol 1.0](https://personalagentprotocol.org/docs/1.0/spec). A test Personal Agent ("Demo Agent") works for the fictional user Marta Rossi. A panel shows in real time who calls whom, with which credential and with which outcome.
 
-Protocollo reale, dati finti.
+Real protocol, fake data.
 
-## Avvio in 3 comandi
+## Start in 3 commands
 
-Requisiti: Docker con Compose, Node 22.18 o successivo, `make`, porta 443 libera su localhost. I nomi `*.localhost` risolvono su loopback, senza modificare `/etc/hosts`.
+Requirements: Docker with Compose, Node 22.18 or later, `make`, port 443 free on localhost. `*.localhost` names resolve to loopback, without editing `/etc/hosts`.
 
 ```bash
 make up
@@ -15,51 +15,51 @@ make up
 open http://localhost:8088
 ```
 
-- `make up`: genera i segreti locali in `.local/`, scarica il kit del protocollo in `vendor/` con verifica del checksum, avvia lo stack e pubblica la CA locale.
-- `http://localhost:8088`: il pannello. Il **diagramma di sequenza** occupa tutta la finestra e si riempie riga per riga: chi parla con chi, con quale credenziale e con quale esito. Clic su una freccia per il dettaglio (spiegazione, richiesta, risposta, credenziali decodificate, chiamate collegate, copia come curl). In basso la **chat**, a tutta larghezza (l'altezza si regola trascinando il bordo): scrivi come Marta al suo assistente. Le risposte su prodotti, carrello e ordini hanno card con foto e pulsanti (taglia, "Aggiungi al carrello", "Procedi al checkout", "Rendi"); un pulsante scrive la frase in chat, come se Marta la digitasse. Nel menu ⚙ il motore (modello o regole), la vista del diagramma (Compatta, predefinita, o Completa) e la modalità Istantaneo. Una fascia numerata apre ogni fase del flusso (scoperta, sessione ospite, accesso, consenso, azioni con il permesso) e la barra in alto mostra quella sullo schermo.
+- `make up`: generates the local secrets in `.local/`, downloads the protocol kit into `vendor/` with checksum verification, starts the stack and publishes the local CA.
+- `http://localhost:8088`: the panel. The **sequence diagram** fills the window and grows row by row: who talks to whom, with which credential and with which outcome. Click an arrow for the details (explanation, request, response, decoded credentials, related calls, copy as curl). At the bottom is the **chat**, full width (drag the edge to change its height): write as Marta to her assistant. Replies about products, cart and orders come with cards with photos and buttons (size, "Add to cart", "Proceed to checkout", "Return"); a button writes the sentence in the chat, as if Marta typed it. The ⚙ menu holds the engine (model or rules), the diagram view (Compact, the default, or Full) and Instant mode. A numbered band opens each phase of the flow (discovery, guest session, sign-in, consent, actions with permission) and the top bar shows the one on screen.
 
-Altri comandi:
+Other commands:
 
-| Comando | Cosa fa |
+| Command | What it does |
 | --- | --- |
-| `make reset` | Riporta dati, Session e consensi allo stato iniziale. |
-| `make test` | Test unitari |
-| `make e2e` | Test dei quattro percorsi della chat contro lo stack avviato |
-| `make validate MILESTONE=all` | Validatore del kit su `aurora-outdoor.localhost` |
-| `make eval-chat` | I casi di riferimento della chat con il modello (costa chiamate API). `CHAT_BRAIN=rules make eval-chat` li esegue a regole, senza rete |
-| `make validate-design` | Tutti i controlli, con l'avanzamento rispetto a `plan/design.md` |
-| `make down` | Ferma lo stack |
+| `make reset` | Resets data, Sessions and consents to the initial state. |
+| `make test` | Unit tests |
+| `make e2e` | Tests of the chat's four paths against the running stack |
+| `make validate MILESTONE=all` | Kit validator on `aurora-outdoor.localhost` |
+| `make eval-chat` | The chat's reference cases with the model (costs API calls). `CHAT_BRAIN=rules make eval-chat` runs them with the rules engine, offline |
+| `make validate-design` | All checks, with progress against `plan/design.md` |
+| `make down` | Stops the stack |
 
-## Chat con l'assistente
+## Chat with the assistant
 
-La demo ha quattro percorsi, tutti guidati dalla chat con l'assistente di Marta:
-1. **Catalogo**: cerca prodotti e controlla la disponibilità, senza login.
-2. **Carrello e acquisto**: aggiunge al carrello e lo mostra, senza login (il carrello è della Session). Il checkout (`orders:create`, irreversibile) chiede il consenso di Marta, mostra un riepilogo scritto dal codice e parte solo dopo il suo sì: addebito simulato, nuovo ordine, carrello svuotato.
-3. **Storico ordini**: elenco e dettaglio, con `orders:read`.
-4. **Reso**: `returns:create` e conferma di Marta; il gateway coordina ordini, resi, pagamenti (rimborso, con nuovo tentativo sulla stessa chiave se il pagamento non risponde), magazzino e corriere (etichetta).
+The demo has four paths, all driven by the chat with Marta's assistant:
+1. **Catalog**: searches products and checks availability, without signing in.
+2. **Cart and purchase**: adds to the cart and shows it, without signing in (the cart belongs to the Session). Checkout (`orders:create`, irreversible) asks for Marta's consent, shows a summary written by the code and runs only after her yes: simulated charge, new order, cart emptied.
+3. **Order history**: list and details, with `orders:read`.
+4. **Return**: `returns:create` and Marta's confirmation; the gateway coordinates orders, returns, payments (refund, retried with the same key if payments does not answer), warehouse and carrier (label).
 
-Qualsiasi altra richiesta riceve la risposta fissa "Posso aiutarti con catalogo, carrello e acquisto, ordini e resi."
+Any other request gets the fixed answer "I can help with the catalog, cart and purchase, orders and returns."
 
-La chat usa il modello Anthropic se nel file `.local/secrets.env` (creato da `make up`, mai nel repository) c'è la chiave:
+The chat uses the Anthropic model if the file `.local/secrets.env` (created by `make up`, never in the repository) holds the key:
 
 ```bash
 ANTHROPIC_API_KEY=...
 ```
 
-Se la chiave non è associata a un workspace, aggiungi anche `ANTHROPIC_WORKSPACE_ID=...`. Poi riavvia gli agenti con `docker compose up -d agents`. Il modello si sceglie in `config/aurora.json` (`chat.model`, predefinito `claude-sonnet-5-5`) o con la variabile `CHAT_MODEL`.
+If the key is not tied to a workspace, also add `ANTHROPIC_WORKSPACE_ID=...`. Then restart the agents with `docker compose up -d agents`. The model is set in `config/aurora.json` (`chat.model`, default `claude-sonnet-5-5`) or with the `CHAT_MODEL` variable.
 
-Senza chiave, o scegliendo "Regole" nel menu Motore, la chat usa un motore a regole che capisce le frasi tipiche dei quattro percorsi: risposte ripetibili, nessuna chiamata esterna. Se il modello va in errore, la chat lo dice, non esegue nulla e propone le regole.
+Without a key, or choosing "Rules" in the Engine menu, the chat uses a rules engine that understands the typical sentences of the four paths: repeatable answers, no external calls. If the model fails, the chat says so, carries out nothing and offers the rules engine.
 
-Cosa garantisce il codice, con qualunque motore:
-- discovery, controllo del brand, Session JWT, OAuth e token restano nel codice: il modello vede solo nomi di strumenti, parametri e dati di dominio;
-- il contenuto del negozio arriva al modello come dato delimitato (`<dati_negozio>`), mai come istruzione;
-- un permesso mancante diventa una scheda di consenso: "Accedi su Aurora" apre la pagina di login del negozio simulata nel pannello (utente già scritto, password inserita dal server, permessi da spuntare); con "Autorizza" il server fa PAR, login e consenso veri sul login di Aurora;
-- checkout e reso (irreversibili) partono solo dopo il sì di Marta, su un riepilogo scritto dal codice;
-- limiti per messaggio (azioni, tempo) e per sessione (token), da `config/aurora.json`.
+What the code guarantees, with any engine:
+- discovery, brand checks, Session JWT, OAuth and tokens stay in the code: the model sees only tool names, parameters and domain data;
+- the store's content reaches the model as delimited data (`<store_data>`), never as an instruction;
+- a missing permission becomes a consent card: "Sign in on Aurora" opens the store's login page simulated in the panel (username already filled in, password entered by the server, permissions to tick); with "Authorize" the server runs a real PAR, login and consent on the Aurora login;
+- checkout and returns (irreversible) run only after Marta's yes, on a summary written by the code;
+- limits per message (actions, time) and per session (tokens), from `config/aurora.json`.
 
-Il disegno completo è in [docs/CHAT-AGENT-DESIGN.md](docs/CHAT-AGENT-DESIGN.md).
+The full design is in [docs/CHAT-AGENT-DESIGN.md](docs/CHAT-AGENT-DESIGN.md).
 
-## Architettura
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -71,63 +71,63 @@ flowchart LR
   end
   DA --> E
   E --> GWO[Poppy Gateway<br/>aurora-outdoor]
-  E --> LOGIN[Login Aurora<br/>oidc-provider]
-  GWO -- contesto firmato<br/>sid · utente · scope --> SVC
-  subgraph SVC[Servizi interni]
+  E --> LOGIN[Aurora Login<br/>oidc-provider]
+  GWO -- signed context<br/>sid · user · scope --> SVC
+  subgraph SVC[Internal services]
     CAT[catalog]
     INV[inventory]
     ORD[orders]
     RET[returns]
-    PAY[payments · PSP finto]
-    SHP[shipping · corriere finto]
+    PAY[payments · fake PSP]
+    SHP[shipping · fake carrier]
   end
-  GWO -. introspezione .-> LOGIN
+  GWO -. introspection .-> LOGIN
   GWO & SVC & LOGIN --> AUD[audit]
-  AUD --> PANEL[Pannello :8088]
+  AUD --> PANEL[Panel :8088]
 ```
 
-- **Edge**: termina TLS con la CA interna di Caddy e instrada per host. Ogni URL del protocollo è HTTPS (§3). La CA è fidata solo dai processi Node, non dal sistema.
-- **Login Aurora** (`login.aurora-group.localhost`): l'issuer della Company (§3.2).
-  - Riconosce i Personal Agent dal loro client metadata document, senza registrazione (§4.1).
-  - Direct Sign-In con PKCE, PAR e `prompt=consent` (§4.2).
-  - Gestisce refresh e revoca.
-- **Poppy Gateway**: unico punto esposto. Serve:
-  - `poppy.json` e i metadati della risorsa;
-  - le API (OpenAPI 3.1): catalogo e disponibilità, carrello e checkout, ordini, resi.
+- **Edge**: terminates TLS with Caddy's internal CA and routes by host. Every protocol URL is HTTPS (§3). The CA is trusted only by the Node processes, not by the system.
+- **Aurora Login** (`login.aurora-group.localhost`): the Company's issuer (§3.2).
+  - Recognises Personal Agents from their client metadata document, without registration (§4.1).
+  - Direct Sign-In with PKCE, PAR and `prompt=consent` (§4.2).
+  - Handles refresh and revocation.
+- **Poppy Gateway**: the only exposed entry point. It serves:
+  - `poppy.json` and the resource metadata;
+  - the APIs (OpenAPI 3.1): catalog and availability, cart and checkout, orders, returns.
   
-  Verifica il Session header (§5.3) e i token tramite introspezione, applica gli scope e coordina i servizi interni.
-- **Servizi interni**: processi separati, ciascuno con i propri dati finti. Ognuno ricontrolla firma del contesto e scope (zero trust). Nessun Session JWT o token esce dal gateway.
-- **audit**: raccoglie eventi strutturati da tutti i componenti (sid, PA, scope, esito, servizio) e li trasmette al pannello.
-- **agents**: il Demo Agent e la chat di Marta. L'API di controllo è esposta solo su `127.0.0.1`.
+  It verifies the Session header (§5.3) and the tokens through introspection, applies the scopes and coordinates the internal services.
+- **Internal services**: separate processes, each with its own fake data. Each one rechecks the context signature and the scopes (zero trust). No Session JWT or token leaves the gateway.
+- **audit**: collects structured events from every component (sid, PA, scope, outcome, service) and streams them to the panel.
+- **agents**: the Demo Agent and Marta's chat. The control API is exposed only on `127.0.0.1`.
 
-Tutta la configurazione è in `config/aurora.json` e nelle variabili d'ambiente: domini, scope, URL interni, timeout, durate. I dati iniziali sono in `data/seed/`. Chiavi e segreti sono generati all'avvio e non sono mai nel repository.
+All configuration is in `config/aurora.json` and in environment variables: domains, scopes, internal URLs, timeouts, lifetimes. The initial data is in `data/seed/`. Keys and secrets are generated at startup and are never in the repository.
 
-## Percorsi della demo
+## Demo paths
 
-| | Percorso | Permesso |
+| | Path | Permission |
 | --- | --- | --- |
-| 1 | Catalogo e disponibilità | nessuno (solo Session) |
-| 2 | Carrello (anonimo) e checkout | `orders:create`, con conferma |
-| 3 | Storico ordini | `orders:read` |
-| 4 | Reso orchestrato su sei servizi | `returns:create`, con conferma |
+| 1 | Catalog and availability | none (Session only) |
+| 2 | Cart (anonymous) and checkout | `orders:create`, with confirmation |
+| 3 | Order history | `orders:read` |
+| 4 | Return orchestrated across six services | `returns:create`, with confirmation |
 
-Il copione per la presentazione è in [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md).
+The presentation script is in [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md).
 
-## Documenti
+## Documents
 
-- [docs/PLAN.md](docs/PLAN.md): piano e scelte tecniche.
-- [docs/DECISIONS.md](docs/DECISIONS.md): decisioni, alternative e interpretazioni della spec.
-- [docs/PROTOCOL-MAP.md](docs/PROTOCOL-MAP.md): ogni requisito implementato, con il codice e il test che lo coprono.
-- [docs/VALIDATOR-REPORT.md](docs/VALIDATOR-REPORT.md) e [docs/checklist.md](docs/checklist.md): esito del validatore e checklist del kit.
-- `plan/`: survey, design e feedback nel formato del kit.
+- [docs/PLAN.md](docs/PLAN.md): plan and technical choices.
+- [docs/DECISIONS.md](docs/DECISIONS.md): decisions, alternatives and interpretations of the spec.
+- [docs/PROTOCOL-MAP.md](docs/PROTOCOL-MAP.md): every implemented requirement, with the code and the test that cover it.
+- [docs/VALIDATOR-REPORT.md](docs/VALIDATOR-REPORT.md) and [docs/checklist.md](docs/checklist.md): validator results and the kit checklist.
+- `plan/`: survey, design and feedback in the kit's format.
 
-## Limiti noti
+## Known limits
 
-- Fuori ambito:
-  - estensione Operations (approvazioni), Mediated Sign-In e Device Sign-In;
+- Out of scope:
+  - Operations extension (approvals), Mediated Sign-In and Device Sign-In;
   - DPoP;
-  - firme operatore (Web Bot Auth);
-  - pagamenti reali, hardening da produzione e persistenza: tutti gli stati sono in memoria.
-- La demo si limita ai quattro percorsi: tutto il resto (altri canali, altri brand, funzioni di amministrazione) è stato tolto (D63). `poppy.json` elenca solo l'API OpenAPI e `web: {}`.
-- Gli scope sono tre: `orders:read`, `orders:create`, `returns:create`.
-- I servizi accettano indirizzi privati solo per gli host `*.localhost`, abilitati in configurazione.
+  - operator signatures (Web Bot Auth);
+  - real payments, production hardening and persistence: all state is in memory.
+- The demo is limited to the four paths: everything else (other channels, other brands, admin functions) was removed (D63). `poppy.json` lists only the OpenAPI API and `web: {}`.
+- There are three scopes: `orders:read`, `orders:create`, `returns:create`.
+- The services accept private addresses only for `*.localhost` hosts, enabled in configuration.

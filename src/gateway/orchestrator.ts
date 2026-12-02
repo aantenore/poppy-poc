@@ -65,7 +65,7 @@ export class ReturnOrchestrator {
             // Compensation: the return stays open as refund_pending; a later retry with the same
             // Idempotency-Key resumes it without a second refund.
             await s.call("returns", "PATCH", `/returns/${ret.returnId}`, ctx, { status: "refund_pending" });
-            this.audit.emit({ action: "orchestration.compensate", outcome: "error", sid: ctx.sid, clientId: ctx.clientId, accountId: ctx.accountId, detail: "rimborso non confermato: reso in attesa" });
+            this.audit.emit({ action: "orchestration.compensate", outcome: "error", sid: ctx.sid, clientId: ctx.clientId, accountId: ctx.accountId, detail: "refund not confirmed: return pending" });
             return { return_id: ret.returnId, status: "refund_pending", order_id: req.orderId, item: { item_id: item.itemId, name: item.name, size: item.size }, restocked: false };
         }
 

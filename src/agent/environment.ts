@@ -36,7 +36,7 @@ export class Environment {
 
     // Marta's own browser, for sign-in and consent on the Company's pages.
     userBrowser(trace: Trace): MartaBrowser {
-        return new MartaBrowser(this.httpFor(trace, "Browser di Marta"), this.userName, this.userPassword);
+        return new MartaBrowser(this.httpFor(trace, "Marta's browser"), this.userName, this.userPassword);
     }
 
     agent(id: string): AgentIdentity | undefined {

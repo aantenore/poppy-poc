@@ -16,9 +16,9 @@ export function originOf(name) {
     return POPPY.has(k) ? "poppy" : MCP.has(k) ? "mcp" : STD.has(k) ? "std" : "company";
 }
 
-const HIDDEN = /\[oscurato · ([^·\]]+) · (\d+) caratteri\]/;
+const HIDDEN = /\[redacted · ([^·\]]+) · (\d+) characters\]/;
 
-// "[oscurato · access token · 43 caratteri]" → { kind, length }; anything else → null.
+// "[redacted · access token · 43 characters]" → { kind, length }; anything else → null.
 export function hiddenValue(v) {
     const m = typeof v === "string" ? v.match(new RegExp(`^${HIDDEN.source}$`)) : null;
     return m ? { kind: m[1], length: Number(m[2]) } : null;
@@ -100,7 +100,7 @@ const pathOf = (c) => new URL(c.url).pathname;
 const refused = (c) => c.status === 401 || c.status === 403;
 const ok = (c) => typeof c.status === "number" && c.status < 400;
 
-const signInStep = (c) => SIGN_IN.test(pathOf(c)) || c.actor === "Browser di Marta";
+const signInStep = (c) => SIGN_IN.test(pathOf(c)) || c.actor === "Marta's browser";
 const sameRequest = (a, b) => a.method === b.method && pathOf(a) === pathOf(b);
 
 // The refusal whose story a call belongs to: itself, or an earlier 401/403 followed only by

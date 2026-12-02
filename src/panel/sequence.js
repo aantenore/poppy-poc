@@ -135,10 +135,10 @@ function drawHead() {
         const a = info(col);
         const x = colX(i);
         const group = col.group ? script.columns.find((c) => c.group === col.group) : undefined;
-        const toggle = group ? { tabindex: "0", role: "button", "data-group": col.group, "aria-expanded": String(!col.collapsed), "aria-label": `${group.name}: ${col.collapsed ? "mostra un servizio per colonna" : "raggruppa i servizi"}` } : {};
+        const toggle = group ? { tabindex: "0", role: "button", "data-group": col.group, "aria-expanded": String(!col.collapsed), "aria-label": `${group.name}: ${col.collapsed ? "show one service per column" : "group the services"}` } : {};
         const g = svgEl("g", { class: `col k-${a.kind}${group ? " group" : ""}`, "data-col": col.id, ...toggle });
         const name = col.collapsed ? `${a.title} ▸` : group ? `${a.title} ◂` : a.title;
-        g.innerHTML = `<title>${esc(a.title)}${a.sub ? ` · ${esc(a.sub)}` : ""} · ${esc(a.kindLabel)}${group ? ` · ${col.collapsed ? "clic per espandere" : "clic per raggruppare"}` : ""}</title>${SHAPE[a.kind](x, 18)}
+        g.innerHTML = `<title>${esc(a.title)}${a.sub ? ` · ${esc(a.sub)}` : ""} · ${esc(a.kindLabel)}${group ? ` · ${col.collapsed ? "click to expand" : "click to group"}` : ""}</title>${SHAPE[a.kind](x, 18)}
 <g class="icon" transform="translate(${x - 7} 11) scale(0.58)">${ICONS[a.icon] ?? ICONS.person}</g>
 <text class="name" x="${x}" y="45" text-anchor="middle">${esc(clipTo(name, 22))}</text>
 <text class="kind-tag" x="${x}" y="58" text-anchor="middle">${esc(a.kindLabel)}</text>`;
@@ -204,9 +204,9 @@ function badges(x, y, list, side) {
 
 const outcomeBadge = (o, pause) => (o ? { text: o.ok ? (o.reason || "ok") : o.reason, cls: `res ${pause ? "pause" : o.ok ? "ok" : "ko"}` } : null);
 
-// Plain words for screen readers: "Passo 7: Demo Agent → Gateway Aurora Outdoor: …, esito …".
+// Plain words for screen readers: "Step 7: Demo Agent → Gateway Aurora Outdoor: …, outcome …".
 function ariaOf(b, n) {
-    return `${n ? `Passo ${n}: ` : ""}${label(b)}: ${b.text.replace(/[.…]+$/, "")}${b.badge && b.kind === "request" ? `, con ${b.badge}` : ""}${b.outcome ? `, esito ${b.outcome.reason || "ok"}` : ""}. Invio per i dettagli`;
+    return `${n ? `Step ${n}: ` : ""}${label(b)}: ${b.text.replace(/[.…]+$/, "")}${b.badge && b.kind === "request" ? `, with ${b.badge}` : ""}${b.outcome ? `, outcome ${b.outcome.reason || "ok"}` : ""}. Enter for details`;
 }
 
 // The words of a group row (sequence-script.json "groups"): how many calls or services, and which.
@@ -231,7 +231,7 @@ function groupRow(r, n) {
     const open = openRows.has(r.key);
     const num = steps.get(r.indexes[0]);
     const text = `${name} ${open ? "▾" : "▸"}`;
-    const g = svgEl("g", { class: `msg grouprow${ko ? " ko" : ""}`, "data-row": r.key, "data-covers": r.indexes.join(" "), tabindex: "0", role: "button", "aria-expanded": String(open), "aria-label": `${num ? `Passo ${num}: ` : ""}${name}${ko ? `, ${ko} rifiutate` : ""}. Invio per ${open ? "chiudere" : "vedere i passi"}` });
+    const g = svgEl("g", { class: `msg grouprow${ko ? " ko" : ""}`, "data-row": r.key, "data-covers": r.indexes.join(" "), tabindex: "0", role: "button", "aria-expanded": String(open), "aria-label": `${num ? `Step ${num}: ` : ""}${name}${ko ? `, ${ko} refused` : ""}. Enter to ${open ? "close" : "see the steps"}` });
     const w = Math.max(x2 - x1, text.length * 6.6 + 24);
     const left = Math.min(Math.max(GUTTER + 2, (x1 + x2) / 2 - w / 2), width - 4 - w);
     g.innerHTML = `<rect class="hit" x="0" y="${top}" width="${width}" height="${ROW - 2}"/><text class="num" x="${GUTTER - 6}" y="${top + 26}" text-anchor="end">${num ?? ""}</text><rect class="group-bar" x="${left}" y="${top + 9}" width="${w}" height="26" rx="13"/><text class="lbl group-lbl" x="${left + w / 2}" y="${top + 26}" text-anchor="middle">${esc(text)}</text>${ko ? badges(left + w + 6, top + 22, [{ text: `${ko} rifiuti`, cls: "res ko" }], "after") : ""}`;
@@ -245,7 +245,7 @@ function phaseRow(r, n, animate) {
     const ph = list[at] ?? { title: r.phase, hint: "" };
     const top = tops[n];
     const mid = top + BAND / 2;
-    const g = svgEl("g", { class: `phase-row${animate && !reducedMotion.matches ? " new" : ""}`, role: "heading", "aria-level": "3", "aria-label": `Fase ${at + 1}: ${ph.title}. ${ph.hint ?? ""}` });
+    const g = svgEl("g", { class: `phase-row${animate && !reducedMotion.matches ? " new" : ""}`, role: "heading", "aria-level": "3", "aria-label": `Phase ${at + 1}: ${ph.title}. ${ph.hint ?? ""}` });
     g.innerHTML = `<rect class="phase-band" x="${GUTTER}" y="${top + 3}" width="${width - GUTTER - 8}" height="${BAND - 6}" rx="6"/><circle class="phase-n" cx="${GUTTER + 16}" cy="${mid}" r="9"/><text class="phase-n-t" x="${GUTTER + 16}" y="${mid + 4}" text-anchor="middle">${at + 1}</text><text class="phase-t" x="${GUTTER + 32}" y="${mid + 4}"><tspan class="phase-title">${esc(ph.title)}</tspan><tspan class="phase-hint" dx="10">${esc(ph.hint ?? "")}</tspan></text>`;
     return g;
 }
@@ -264,11 +264,11 @@ function row(index, n, animate, call, parent) {
     const covers = [index, ...(call?.reply !== undefined ? [call.reply] : [])];
     const g = svgEl("g", { class: `msg${animate && !reducedMotion.matches ? " new" : ""}${pause ? " pause" : ""}${parent ? " in-group" : ""}`, "data-beat": String(index), "data-covers": covers.join(" "), tabindex: "0", role: "button" });
     if (isSeparator(b)) {
-        const time = new Date(b.t).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
-        const other = b.ref.data.client && b.ref.data.client !== window.panelClient ? " · da un altro pannello" : "";
+        const time = new Date(b.t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+        const other = b.ref.data.client && b.ref.data.client !== window.panelClient ? " · from another panel" : "";
         g.classList.add("turn");
-        g.setAttribute("aria-label", `Nuovo turno alle ${time}${other}: Marta scrive «${b.text}»`);
-        g.innerHTML = `<rect class="hit" x="0" y="${top}" width="${width}" height="${ROW - 2}"/><line class="turn-line" x1="${GUTTER}" y1="${top + 22}" x2="${width - 8}" y2="${top + 22}"/><text class="turn-text" x="${GUTTER + 8}" y="${top + 26}">${esc(time)} · Marta: «${esc(clipTo(b.text, 70))}»${esc(other)}</text>`;
+        g.setAttribute("aria-label", `New turn at ${time}${other}: Marta writes "${b.text}"`);
+        g.innerHTML = `<rect class="hit" x="0" y="${top}" width="${width}" height="${ROW - 2}"/><line class="turn-line" x1="${GUTTER}" y1="${top + 22}" x2="${width - 8}" y2="${top + 22}"/><text class="turn-text" x="${GUTTER + 8}" y="${top + 26}">${esc(time)} · Marta: “${esc(clipTo(b.text, 70))}”${esc(other)}</text>`;
         return g;
     }
     const num = parent ? undefined : steps.get(index);
@@ -308,7 +308,7 @@ function innerPill(call, gx, y) {
     const ko = beats.some((b) => b.outcome && !b.outcome.ok);
     const w = text.length * 6.2 + 20;
     const left = Math.min(gx + 14, width - 4 - w);
-    return `<g class="inner${ko ? " ko" : ""}" data-row="${esc(call.key)}" tabindex="0" role="button" aria-expanded="${open}" aria-label="${esc(text.slice(0, -2))}. Invio per ${open ? "chiudere" : "vedere i passi"}"><rect class="group-bar" x="${left}" y="${y - 11}" width="${w}" height="22" rx="11"/><text class="group-lbl inner-lbl" x="${left + w / 2}" y="${y + 4}" text-anchor="middle">${esc(text)}</text></g>`;
+    return `<g class="inner${ko ? " ko" : ""}" data-row="${esc(call.key)}" tabindex="0" role="button" aria-expanded="${open}" aria-label="${esc(text.slice(0, -2))}. Enter to ${open ? "close" : "see the steps"}"><rect class="group-bar" x="${left}" y="${y - 11}" width="${w}" height="22" rx="11"/><text class="group-lbl inner-lbl" x="${left + w / 2}" y="${y + 4}" text-anchor="middle">${esc(text)}</text></g>`;
 }
 
 // Current, selected and related rows.
@@ -414,7 +414,7 @@ function tick(now) {
 function renderControls() {
     const btn = $("#sq-play");
     btn.classList.toggle("paused", !player.playing);
-    btn.setAttribute("aria-label", player.playing ? "Pausa" : "Riprendi");
+    btn.setAttribute("aria-label", player.playing ? "Pause" : "Resume");
     btn.title = btn.getAttribute("aria-label");
     btn.setAttribute("aria-pressed", String(!player.playing));
     // Paused, the play button is the way on: it becomes the primary action, with one blink.
@@ -453,7 +453,7 @@ function rewind() {
     renderControls();
 }
 
-// A new chat (or "Ricomincia"): empty diagram, new timeline.
+// A new chat (or "Restart"): empty diagram, new timeline.
 function newAct() {
     timeline = createTimeline(seq);
     player.queue = timeline.queue;
@@ -502,8 +502,8 @@ function legend() {
     const kinds = Object.entries(script.kinds).map(([k, v]) => `<li class="k-${k}"><i class="sh-${k}"></i><span><b>${esc(v.label)}</b> ${esc(v.hint)}</span></li>`);
     const line = (cls, text) => `<li><svg width="34" height="10" aria-hidden="true"><line class="arrow ${cls}" x1="1" y1="5" x2="33" y2="5"/></svg><span>${esc(text)}</span></li>`;
     const arrows = ["poppy", "service", "chat"].map((ch) => line(`request ch-${ch}`, script.channels[ch]));
-    $("#sq-legend").innerHTML = `<ul>${kinds.join("")}</ul><ul>${arrows.join("")}${line("reply ch-poppy", "risposta: più sottile, verso chi ha chiesto")}</ul>
-<ul><li><span class="pill-demo cred">credenziale</span><span class="pill-demo ok">esito ok</span><span class="pill-demo ko">rifiuto</span><span class="pill-demo pause">pausa</span></li><li><span class="band-demo"></span><span>confine del negozio: gateway e login</span></li><li><span class="pill-demo phase">1</span><span>fascia di fase: compare quando il flusso cambia fase</span></li>${script.groups?.discovery ? `<li><span class="pill-demo cred">${esc(interpolate(script.groups.discovery.many, { count: 5 }))} ▸</span><span>vista compatta: passi raggruppati, Invio per aprirli</span></li>` : ""}</ul>`;
+    $("#sq-legend").innerHTML = `<ul>${kinds.join("")}</ul><ul>${arrows.join("")}${line("reply ch-poppy", "reply: thinner, towards the caller")}</ul>
+<ul><li><span class="pill-demo cred">credential</span><span class="pill-demo ok">outcome ok</span><span class="pill-demo ko">refusal</span><span class="pill-demo pause">pause</span></li><li><span class="band-demo"></span><span>store boundary: gateway and login</span></li><li><span class="pill-demo phase">1</span><span>phase band: appears when the flow changes phase</span></li>${script.groups?.discovery ? `<li><span class="pill-demo cred">${esc(interpolate(script.groups.discovery.many, { count: 5 }))} ▸</span><span>compact view: grouped steps, Enter to open them</span></li>` : ""}</ul>`;
 }
 
 async function init() {
@@ -581,7 +581,7 @@ async function init() {
         const behind = progress(player, player.queue).behind;
         if (behind > 0 && player.playing) {
             skipToEnd();
-            toast(`Recuperati ${behind} passi`);
+            toast(`Caught up ${behind} steps`);
         }
         player.last = 0;
     });

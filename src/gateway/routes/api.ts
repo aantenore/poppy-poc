@@ -56,10 +56,10 @@ export function apiRoutes(app: FastifyInstance): void {
             schema: { type: "string" },
         };
         const versionHeader = { name: "Poppy-Version", in: "header", required: true, schema: { type: "string", example: "1.0" } };
-        const err = { description: "Errore", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } };
+        const err = { description: "Error", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } };
         return {
             openapi: "3.1.0",
-            info: { title: `${brand.name} API`, version: "1.0.0", description: "API per Personal Agent" },
+            info: { title: `${brand.name} API`, version: "1.0.0", description: "API for Personal Agents" },
             servers: [{ url: `${brand.origin}${API_BASE}` }],
             components: {
                 securitySchemes: {
@@ -86,13 +86,13 @@ export function apiRoutes(app: FastifyInstance): void {
                             price: { type: "object", properties: { amount: { type: "number" }, currency: { type: "string" } } },
                             sizes: { type: "array", items: { type: "string" } },
                             description: { type: "string" },
-                            image: { type: "string", format: "uri", description: "Foto del prodotto, sul dominio del negozio" },
+                            image: { type: "string", format: "uri", description: "Product photo, on the store's domain" },
                         },
                     },
                     Money: { type: "object", properties: { amount: { type: "number" }, currency: { type: "string" } }, required: ["amount", "currency"] },
                     Cart: {
                         type: "object",
-                        description: "Carrello della Session corrente (anche senza accesso)",
+                        description: "Cart of the current Session (also without sign-in)",
                         properties: {
                             items: {
                                 type: "array",
@@ -129,25 +129,25 @@ export function apiRoutes(app: FastifyInstance): void {
                 "/orders": {
                     get: {
                         operationId: "listOrders",
-                        summary: "I miei ordini",
+                        summary: "My orders",
                         security: [{ aurora: ["orders:read"] }],
                         parameters: [sessionHeader, versionHeader],
-                        responses: { "200": { description: "Ordini" }, "401": err, "403": err },
+                        responses: { "200": { description: "Orders" }, "401": err, "403": err },
                     },
                 },
                 "/orders/{id}": {
                     get: {
                         operationId: "getOrder",
-                        summary: "Dettaglio ordine",
+                        summary: "Order details",
                         security: [{ aurora: ["orders:read"] }],
                         parameters: [sessionHeader, versionHeader, { name: "id", in: "path", required: true, schema: { type: "string" } }],
-                        responses: { "200": { description: "Ordine" }, "401": err, "403": err, "404": err },
+                        responses: { "200": { description: "Order" }, "401": err, "403": err, "404": err },
                     },
                 },
                 "/orders/{id}/returns": {
                     post: {
                         operationId: "returnItem",
-                        summary: "Rendere un articolo: reso, rimborso, rientro in magazzino ed etichetta in un'unica richiesta",
+                        summary: "Return an item: return, refund, restock and label in a single request",
                         security: [{ aurora: ["orders:read", "returns:create"] }],
                         parameters: [
                             sessionHeader,
@@ -159,55 +159,55 @@ export function apiRoutes(app: FastifyInstance): void {
                             required: true,
                             content: { "application/json": { schema: { type: "object", required: ["item_id"], properties: { item_id: { type: "string" }, reason: { type: "string" } } } } },
                         },
-                        responses: { "201": { description: "Reso aperto: rimborso emesso, etichetta pronta, in attesa del ritiro (awaiting_pickup)" }, "202": { description: "Reso aperto, rimborso in attesa" }, "401": err, "403": err, "404": err, "409": err, "422": err },
+                        responses: { "201": { description: "Return opened: refund issued, label ready, awaiting pickup (awaiting_pickup)" }, "202": { description: "Return opened, refund pending" }, "401": err, "403": err, "404": err, "409": err, "422": err },
                     },
                 },
                 "/cart": {
                     get: {
                         operationId: "getCart",
-                        summary: "Il carrello della Session: articoli e totale, anche senza accesso",
+                        summary: "The Session's cart: items and total, also without sign-in",
                         security: optionalAuth,
                         parameters: [sessionHeader, versionHeader],
-                        responses: { "200": { description: "Carrello", content: { "application/json": { schema: { $ref: "#/components/schemas/Cart" } } } }, "400": err },
+                        responses: { "200": { description: "Cart", content: { "application/json": { schema: { $ref: "#/components/schemas/Cart" } } } }, "400": err },
                     },
                 },
                 "/cart/items": {
                     post: {
                         operationId: "addToCart",
-                        summary: "Aggiungere un prodotto al carrello della Session, anche senza accesso",
+                        summary: "Add a product to the Session's cart, also without sign-in",
                         security: optionalAuth,
                         parameters: [sessionHeader, versionHeader],
                         requestBody: {
                             required: true,
                             content: {
                                 "application/json": {
-                                    schema: { type: "object", required: ["sku"], properties: { sku: { type: "string" }, size: { type: "string", description: "Obbligatoria se il prodotto ha più taglie" }, quantity: { type: "integer", minimum: 1, maximum: 10, default: 1 } } },
+                                    schema: { type: "object", required: ["sku"], properties: { sku: { type: "string" }, size: { type: "string", description: "Required if the product has more than one size" }, quantity: { type: "integer", minimum: 1, maximum: 10, default: 1 } } },
                                 },
                             },
                         },
-                        responses: { "201": { description: "Carrello aggiornato", content: { "application/json": { schema: { $ref: "#/components/schemas/Cart" } } } }, "400": err, "404": err },
+                        responses: { "201": { description: "Cart updated", content: { "application/json": { schema: { $ref: "#/components/schemas/Cart" } } } }, "400": err, "404": err },
                     },
                 },
                 "/checkout": {
                     get: {
                         operationId: "previewCheckout",
-                        summary: "Riepilogo dell'acquisto: carrello, totale, indirizzo e metodo di pagamento salvati sull'account",
+                        summary: "Purchase summary: cart, total, address and payment method saved on the account",
                         security: [{ aurora: ["orders:create"] }],
                         parameters: [sessionHeader, versionHeader],
-                        responses: { "200": { description: "Riepilogo" }, "401": err, "403": err },
+                        responses: { "200": { description: "Summary" }, "401": err, "403": err },
                     },
                     post: {
                         operationId: "checkout",
-                        summary: "Acquistare il carrello con indirizzo e metodo di pagamento salvati: crea un ordine (pagamento simulato)",
+                        summary: "Buy the cart with the saved address and payment method: creates an order (simulated payment)",
                         security: [{ aurora: ["orders:create"] }],
                         parameters: [sessionHeader, versionHeader, { name: "Idempotency-Key", in: "header", required: true, schema: { type: "string" } }],
-                        responses: { "201": { description: "Ordine creato" }, "400": err, "401": err, "403": err, "409": err, "422": err },
+                        responses: { "201": { description: "Order created" }, "400": err, "401": err, "403": err, "409": err, "422": err },
                     },
                 },
                 "/session": {
                     get: {
                         operationId: "getSession",
-                        summary: "Stato della Session corrente",
+                        summary: "Status of the current Session",
                         security: optionalAuth,
                         parameters: [sessionHeader, versionHeader],
                         responses: { "200": { description: "Session" }, "400": err },
@@ -216,12 +216,12 @@ export function apiRoutes(app: FastifyInstance): void {
                 "/products": {
                     get: {
                         operationId: "searchProducts",
-                        summary: "Cerca prodotti",
+                        summary: "Search products",
                         security: optionalAuth,
                         parameters: [sessionHeader, versionHeader, { name: "q", in: "query", schema: { type: "string" } }],
                         responses: {
                             "200": {
-                                description: "Prodotti",
+                                description: "Products",
                                 content: { "application/json": { schema: { type: "object", properties: { products: { type: "array", items: { $ref: "#/components/schemas/Product" } } } } } },
                             },
                             "400": err,
@@ -231,16 +231,16 @@ export function apiRoutes(app: FastifyInstance): void {
                 "/products/{sku}": {
                     get: {
                         operationId: "getProduct",
-                        summary: "Dettaglio prodotto",
+                        summary: "Product details",
                         security: optionalAuth,
                         parameters: [sessionHeader, versionHeader, { name: "sku", in: "path", required: true, schema: { type: "string" } }],
-                        responses: { "200": { description: "Prodotto", content: { "application/json": { schema: { $ref: "#/components/schemas/Product" } } } }, "404": err },
+                        responses: { "200": { description: "Product", content: { "application/json": { schema: { $ref: "#/components/schemas/Product" } } } }, "404": err },
                     },
                 },
                 "/products/{sku}/availability": {
                     get: {
                         operationId: "getAvailability",
-                        summary: "Disponibilità per taglia nel magazzino centrale e nei negozi",
+                        summary: "Availability by size in the central warehouse and in the stores",
                         security: optionalAuth,
                         parameters: [
                             sessionHeader,
@@ -248,7 +248,7 @@ export function apiRoutes(app: FastifyInstance): void {
                             { name: "sku", in: "path", required: true, schema: { type: "string" } },
                             { name: "size", in: "query", schema: { type: "string" } },
                         ],
-                        responses: { "200": { description: "Disponibilità", content: { "application/json": { schema: { $ref: "#/components/schemas/Availability" } } } }, "404": err },
+                        responses: { "200": { description: "Availability", content: { "application/json": { schema: { $ref: "#/components/schemas/Availability" } } } }, "404": err },
                     },
                 },
             },

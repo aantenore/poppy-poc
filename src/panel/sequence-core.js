@@ -44,10 +44,10 @@ export function createSequence(script) {
     const labels = (v) => scopeList(v).map((s) => script.scopes[s] ?? s);
     const joinLabels = (v) => {
         const l = labels(v);
-        return l.length > 1 ? `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}` : (l[0] ?? "");
+        return l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}` : (l[0] ?? "");
     };
 
-    // Persona, Agente AI or Sistema, and for agents whose they are: one vocabulary for every view.
+    // Person, AI agent or System, and for agents whose they are: one vocabulary for every view.
     function actor(id) {
         const c = cast.get(id);
         if (!c) return undefined;
@@ -223,8 +223,8 @@ export function createSequence(script) {
                 final: item.type !== "user",
                 chatType: item.type,
                 ...phaseOf(line.phase),
-                ...(pause ? { outcome: { ok: true, reason: item.type === "consent" ? "scheda di consenso" : "conferma richiesta" }, outcomeOn: "marta" } : {}),
-                ...(item.type === "stopped" ? { outcome: { ok: false, reason: "agente fermato" }, outcomeOn: who(line.from) } : {}),
+                ...(pause ? { outcome: { ok: true, reason: item.type === "consent" ? "consent card" : "confirmation requested" }, outcomeOn: "marta" } : {}),
+                ...(item.type === "stopped" ? { outcome: { ok: false, reason: "agent stopped" }, outcomeOn: who(line.from) } : {}),
                 ref: { kind: "chat", data: item },
             },
         ];
@@ -382,7 +382,7 @@ export function progress(p, queue) {
     return { drawn, total: queue.length, behind: queue.length - drawn, playing: p.playing };
 }
 
-// Draws every beat up to `until` at once ("Salta alla fine", back from a hidden tab). The same
+// Draws every beat up to `until` at once ("Skip to end", back from a hidden tab). The same
 // start/arrive/end events as advancePlayer, so the chat sees every step and the final line.
 export function skipPlayer(p, queue, until = queue.length) {
     const events = [];
@@ -408,9 +408,9 @@ export function catchUpTarget(p, queue) {
 // Rows on screen from the beats drawn.
 // - Full view (grouped false): one row per beat.
 // - grouped: a run of consecutive beats of the same group (discovery, internal calls) is one row,
-//   "Scopre il negozio · 5 chiamate"; open, its beats follow it.
+//   "Discovers the store · 5 calls"; open, its beats follow it.
 // - merge (compact view): a call is one row, request and reply together; the internal calls the
-//   gateway makes for it sit on that row too ("Il gateway chiama 2 servizi interni"); open, they
+//   gateway makes for it sit on that row too ("The gateway calls 2 internal services"); open, they
 //   follow it as rows of their own.
 // - phases: a band row where the phase of the flow changes (from the first beat of a row).
 // Row keys are stable: a group or call keeps its key while it grows; the rows inside it carry the

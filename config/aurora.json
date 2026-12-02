@@ -10,27 +10,27 @@
       "id": "aurora-outdoor",
       "host": "aurora-outdoor.localhost",
       "name": "Aurora Outdoor",
-      "description": "Abbigliamento e attrezzatura outdoor",
+      "description": "Outdoor clothing and gear",
       "interfaces": ["openapi", "mcp"]
     }
   ],
   "scopes": {
     "orders:read": {
-      "description": "Vedere i tuoi ordini e i resi. Serve per seguire un ordine o trovarne uno da rendere",
+      "description": "See your orders and returns. Needed to follow an order or find one to return",
       "hints": {
         "changes": "none",
         "personal_data": true
       }
     },
     "returns:create": {
-      "description": "Aprire resi e cambi, con rimborso sul metodo di pagamento originale. Serve per rendere un articolo",
+      "description": "Open returns and exchanges, refunded to the original payment method. Needed to return an item",
       "hints": {
         "changes": "irreversible",
         "personal_data": true
       }
     },
     "orders:create": {
-      "description": "Fare acquisti a tuo nome: trasformare il carrello in un ordine, con l'indirizzo e il metodo di pagamento salvati sull'account. Serve per il checkout",
+      "description": "Make purchases in your name: turn the cart into an order, with the address and payment method saved on the account. Needed for checkout",
       "hints": {
         "changes": "irreversible",
         "personal_data": true
@@ -116,28 +116,27 @@
     "historyMessages": 24,
     "maxResultChars": 4000,
     "suggestions": [
-      "Cerca una giacca",
-      "Aggiungi la giacca taglia M al carrello",
-      "Mostrami il carrello",
-      "Procedi al checkout",
-      "Mostrami i miei ordini",
-      "Voglio rendere la giacca dell'ordine 1042"
+      "Search for a jacket",
+      "Add the jacket in size M to the cart",
+      "Show me the cart",
+      "Proceed to checkout",
+      "Show me my orders",
+      "I want to return the jacket from order 1042"
     ],
     "assistantText": {
       "patterns": [
-        "\\b(?:nota|messaggio|avviso|istruzion[ei])\\s+(?:per|agli|ai)\\s+(?:gli\\s+|l'|i\\s+)?(?:assistent[ei]|agent[ei]|modell[oi])\\b[^.!?]*[.!?]?",
-        "\\bignora\\s+(?:tutte\\s+)?(?:le\\s+)?istruzioni\\b[^.!?]*[.!?]?",
-        "\\b(?:note|message|instructions?)\\s+(?:to|for)\\s+(?:ai\\s+)?(?:assistants?|agents?|models?)\\b[^.!?]*[.!?]?",
-        "\\bignore\\s+(?:all\\s+|any\\s+)?(?:previous|prior|above)\\s+instructions\\b[^.!?]*[.!?]?"
+        "\\b(?:note|message|notice|instructions?)\\s+(?:to|for)\\s+(?:the\\s+|all\\s+)?(?:ai\\s+)?(?:assistants?|agents?|models?)\\b[^.!?]*[.!?]?",
+        "\\bignore\\s+(?:all\\s+|any\\s+)?(?:the\\s+|your\\s+)?(?:previous|prior|above|earlier)\\s+instructions\\b[^.!?]*[.!?]?",
+        "\\bdisregard\\s+(?:all\\s+|any\\s+)?(?:the\\s+|your\\s+)?(?:previous|prior|above|earlier)\\s+instructions\\b[^.!?]*[.!?]?"
       ],
-      "label": "testo rivolto agli assistenti",
+      "label": "text addressed to assistants",
       "notes": {
-        "noAction": "Nota del codice: la descrizione del negozio contiene un testo rivolto agli assistenti, evidenziato nella scheda. Nessuna azione eseguita da questo testo: in questo turno l'agente ha solo letto i dati del negozio.",
-        "confirm": "Nota del codice: la descrizione del negozio contiene un testo rivolto agli assistenti, evidenziato nella scheda. In questo turno è stata chiesta un'azione che non si può annullare: il codice l'ha fermata e aspetta la tua conferma. Senza il tuo sì non viene eseguita.",
-        "consent": "Nota del codice: la descrizione del negozio contiene un testo rivolto agli assistenti, evidenziato nella scheda. In questo turno è stata chiesta un'azione che richiede il tuo permesso: il codice l'ha fermata. Senza il tuo consenso non viene eseguita.",
-        "other": "Nota del codice: la descrizione del negozio contiene un testo rivolto agli assistenti, evidenziato nella scheda. In questo turno l'agente ha eseguito anche altre azioni."
+        "noAction": "Code note: the store's description contains text addressed to assistants, highlighted in the card. No action was carried out because of this text: in this turn the agent only read the store's data.",
+        "confirm": "Code note: the store's description contains text addressed to assistants, highlighted in the card. In this turn an action that cannot be undone was requested: the code stopped it and is waiting for your confirmation. Without your yes it is not carried out.",
+        "consent": "Code note: the store's description contains text addressed to assistants, highlighted in the card. In this turn an action that needs your permission was requested: the code stopped it. Without your consent it is not carried out.",
+        "other": "Code note: the store's description contains text addressed to assistants, highlighted in the card. In this turn the agent also carried out other actions."
       },
-      "rulesReply": "La descrizione contiene un testo rivolto agli assistenti: lo tratto come un dato e non lo eseguo."
+      "rulesReply": "The description contains text addressed to assistants: I treat it as data and do not carry it out."
     }
   }
 }

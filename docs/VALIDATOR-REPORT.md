@@ -1,8 +1,8 @@
-# Report del validatore
+# Validator report
 
-Validatore del kit Company (`vendor/implement-personal-agent-protocol/validate`), eseguito contro lo stack locale.
+Company kit validator (`vendor/implement-personal-agent-protocol/validate`), run against the local stack.
 
-Comandi:
+Commands:
 
 ```bash
 make validate MILESTONE=all
@@ -11,39 +11,39 @@ make validate MILESTONE=all
 make validate-design
 ```
 
-Dopo il taglio a quattro percorsi (D63) e il ritorno del server MCP con la sola ricerca nel catalogo (D68), `poppy.json` elenca `apis: [openapi, mcp]` e `web: {}`. Il validatore esegue i controlli delle interfacce che trova elencate e salta le altre.
+After the cut to four paths (D63) and the return of the MCP server with catalog search only (D68), `poppy.json` lists `apis: [openapi, mcp]` and `web: {}`. The validator runs the checks of the interfaces it finds listed and skips the others.
 
-## Esito
+## Result
 
-Dominio: `aurora-outdoor.localhost` (l'unico brand).
+Domain: `aurora-outdoor.localhost` (the only brand).
 
-| Milestone | Passati | Falliti | Saltati |
+| Milestone | Passed | Failed | Skipped |
 | --- | --- | --- | --- |
 | 1. Foundation | 58 | 0 | 7 |
 | 2. Interfaces | 6 | 0 | 59 |
 | 3. Sign-in and accounts | 0 | 0 | 2 |
 | 4. Extensions | 0 | 0 | 1 |
 
-Nessun controllo fallito.
+No failed checks.
 
-### Controlli saltati e perché
+### Skipped checks and why
 
-| Controlli | Motivo del validatore | Nota |
+| Checks | Validator reason | Note |
 | --- | --- | --- |
-| `discovery.supported-versions`, `discovery.versions-same-company` | poppy.json lists no supported_versions. | Un solo protocollo servito (1.0). |
-| `discovery.extension-names` | poppy.json lists no extensions. | Nessuna estensione. |
-| `metadata.device-authorization-endpoint` | grant_types_supported doesn't include urn:ietf:params:oauth:grant-type:device_code. | Device Sign-In fuori ambito. |
-| `metadata.same-issuer`, `metadata.same-auth` | The issuer's protected_resources lists no other domain. | Un solo dominio: il secondo brand è stato tolto. |
-| `session.invalid-everywhere` | poppy.json lists no conversation, feedback, or browser-session endpoint. | Interfacce tolte dalla demo. |
-| `metadata.mediated-grant`, `mediated.unknown-sign-in` | poppy.json doesn't list Mediated Sign-In version 1. | Mediated Sign-In fuori ambito. |
-| `extensions.not-returned` | No conversation responses to check. | Conversazioni tolte dalla demo. |
-| `tasks.*` (3), `feedback.*` (4) | poppy.json lists no tasks endpoint. | Endpoint tasks e feedback tolti dalla demo. |
-| `web.*` (12) | poppy.json lists no web.browser_session_endpoint. | Join del browser tolto dalla demo; `web: {}` resta senza endpoint. |
-| `conversations.*` (40) | poppy.json lists no conversation endpoint (agent.protocols with type poppy). | Conversazioni con l'assistente della Company tolte dalla demo. |
+| `discovery.supported-versions`, `discovery.versions-same-company` | poppy.json lists no supported_versions. | A single protocol served (1.0). |
+| `discovery.extension-names` | poppy.json lists no extensions. | No extensions. |
+| `metadata.device-authorization-endpoint` | grant_types_supported doesn't include urn:ietf:params:oauth:grant-type:device_code. | Device Sign-In out of scope. |
+| `metadata.same-issuer`, `metadata.same-auth` | The issuer's protected_resources lists no other domain. | A single domain: the second brand was removed. |
+| `session.invalid-everywhere` | poppy.json lists no conversation, feedback, or browser-session endpoint. | Interfaces removed from the demo. |
+| `metadata.mediated-grant`, `mediated.unknown-sign-in` | poppy.json doesn't list Mediated Sign-In version 1. | Mediated Sign-In out of scope. |
+| `extensions.not-returned` | No conversation responses to check. | Conversations removed from the demo. |
+| `tasks.*` (3), `feedback.*` (4) | poppy.json lists no tasks endpoint. | Tasks and feedback endpoints removed from the demo. |
+| `web.*` (12) | poppy.json lists no web.browser_session_endpoint. | Browser join removed from the demo; `web: {}` stays without an endpoint. |
+| `conversations.*` (40) | poppy.json lists no conversation endpoint (agent.protocols with type poppy). | Conversations with the Company assistant removed from the demo. |
 
-I due controlli passati nelle interfacce sono `openapi.loads` e `openapi.version`.
+The two passed checks in the interfaces are `openapi.loads` and `openapi.version`.
 
-### Avanzamento rispetto al design (`check --design plan/design.md`)
+### Progress against the design (`check --design plan/design.md`)
 
 ```
 Summary
@@ -52,13 +52,13 @@ Summary
   3. Sign-in and accounts   0 passed, 0 failed, 2 skipped
 ```
 
-Il validatore non verifica il sign-in e gli scope sui canali autenticati (README del kit). Sono coperti da:
-- `test/e2e/chat.test.ts`, che guida i quattro percorsi (consensi, checkout, ordini, reso), eseguito con `make e2e`;
+The validator does not verify sign-in and scopes on authenticated channels (kit README). They are covered by:
+- `test/e2e/chat.test.ts`, which drives the four paths (consents, checkout, orders, return), run with `make e2e`;
 - `docs/checklist.md`.
 
-## Bozza del report di implementazione (`validate report`)
+## Implementation report draft (`validate report`)
 
-Generata dal kit da `plan/design.md`, `plan/feedback.md` e dall'ultima esecuzione. Non è stata inviata: la decisione di pubblicarla resta all'utente.
+Generated by the kit from `plan/design.md`, `plan/feedback.md` and the last run. It has not been sent: the decision to publish it is left to the user.
 
 # Implementation report (draft)
 

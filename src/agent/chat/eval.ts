@@ -1,7 +1,7 @@
 // Runs the reference conversations (test/chat/cases.json) against the model, once per case, with
 // the in-memory runtime: no stack needed. It costs model calls, so it runs only on request.
 //   make eval-chat            all cases
-//   make eval-chat CASE=reso  only cases whose id contains "reso"
+//   make eval-chat CASE=return  only cases whose id contains "return"
 import { readFileSync } from "node:fs";
 import { loadConfig } from "../../shared/config.ts";
 import { AnthropicBrain } from "./anthropic-brain.ts";
@@ -24,5 +24,5 @@ for (const k of cases) {
     console.log(`${out.ok ? "ok  " : "FAIL"} ${k.id}  strumenti: ${out.executed.join(", ") || "-"}  pause: ${out.pauses.join(", ") || "-"}${out.ok ? "" : `  → ${out.problems.join("; ")}`}`);
     if (!out.ok) console.log(`     risposte: ${out.replies.join(" / ").slice(0, 300)}`);
 }
-console.log(`${cases.length - failed}/${cases.length} casi superati con il motore ${brain.id}${useRules ? "" : ` (${c.model})`}`);
+console.log(`${cases.length - failed}/${cases.length} cases passed with the ${brain.id} engine${useRules ? "" : ` (${c.model})`}`);
 process.exit(failed ? 1 : 0);

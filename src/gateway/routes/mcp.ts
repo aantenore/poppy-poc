@@ -37,12 +37,12 @@ export function mcpRoutes(app: FastifyInstance): void {
         const result = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value) }], structuredContent: value as Record<string, unknown> });
         server.registerTool(
             "search_products",
-            { description: "Cerca prodotti nel catalogo: nome, codice, prezzo, taglie, foto", inputSchema: { query: z.string().max(80).describe("Testo da cercare") } },
+            { description: "Searches products in the catalogue: name, code, price, sizes, photo", inputSchema: { query: z.string().max(80).describe("Text to search for") } },
             async ({ query }) => result(await searchProducts(services, brand, query, ctx)),
         );
         server.registerTool(
             "check_availability",
-            { description: "Disponibilità di un prodotto, anche per taglia, nel magazzino centrale e nei negozi", inputSchema: { sku: z.string().max(40), size: z.string().max(8).optional() } },
+            { description: "Availability of a product, also by size, in the central warehouse and in the stores", inputSchema: { sku: z.string().max(40), size: z.string().max(8).optional() } },
             async ({ sku, size }) => result(await availability(services, sku, size, ctx)),
         );
         return server;

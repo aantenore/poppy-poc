@@ -14,7 +14,7 @@ import type { MartaBrowser } from "../../src/agent/browser.ts";
 const SHOP = "https://aurora-outdoor.localhost";
 const API = `${SHOP}/api/v1`;
 const ISSUER = "https://login.aurora-group.localhost";
-const JACKET = { sku: "OUT-JKT-STORM", name: "Giacca Stormline", price: { amount: 189, currency: "EUR" }, sizes: ["S", "M"], image: `${SHOP}/images/storm.jpg` };
+const JACKET = { sku: "OUT-JKT-STORM", name: "Stormline Jacket", price: { amount: 189, currency: "EUR" }, sizes: ["S", "M"], image: `${SHOP}/images/storm.jpg` };
 
 type Sent = { method: string; path: string; sid: string; token?: string; key?: string; rpc?: { method: string; params?: any } };
 type Reply = { status: number; json?: unknown; headers?: Record<string, string> };
@@ -39,7 +39,7 @@ function shop(answer: (r: Sent, n: number) => Reply | undefined) {
 }
 
 // The shop's MCP server: the same data as the OpenAPI operations, as tool results.
-const STOCK = { locations: [{ name: "Magazzino centrale Verona", type: "warehouse", quantity: 12 }] };
+const STOCK = { locations: [{ name: "Verona central warehouse", type: "warehouse", quantity: 12 }] };
 function mcpReply(r: Sent): Reply {
     const m = r.rpc!;
     if (m.method === "initialize") return { status: 200, json: { jsonrpc: "2.0", id: 1, result: { protocolVersion: "2025-06-18", capabilities: {}, serverInfo: { name: "s", version: "1" } } } };
@@ -69,7 +69,7 @@ const ended: Reply = { status: 400, json: { error: "session_ended" } };
 describe("an expired access token", () => {
     it("on the catalogue: refreshed once, then the same request again with the new token", async () => {
         const { http, sent } = shop((r) => (r.path === "/api/v1/products" && r.token === "old" ? expired : undefined));
-        const out = await runtime(http).execute("cerca_prodotti", { testo: "giacca" });
+        const out = await runtime(http).execute("search_products", { text: "jacket" });
         expect(out.kind).toBe("ok");
         expect(sent.map((s) => `${s.method} ${s.path} ${s.token ?? "-"}`).slice(0, 3)).toEqual(["GET /api/v1/products old", "POST /token -", "GET /api/v1/products fresh"]);
     });
@@ -77,7 +77,7 @@ describe("an expired access token", () => {
     it("on the cart, when the refresh fails too: the token is dropped and the cart works without it", async () => {
         const { http, sent } = shop((r) => (r.path === "/token" ? { status: 400, json: { error: "invalid_grant" } } : r.token === "old" ? expired : r.path === "/api/v1/cart/items" ? { status: 201, json: { items: [{ ...JACKET, size: "M", quantity: 1 }], total: { amount: 189, currency: "EUR" } } } : undefined));
         const rt = runtime(http);
-        const out = await rt.execute("aggiungi_al_carrello", { prodotto: "giacca", taglia: "M" });
+        const out = await rt.execute("add_to_cart", { product: "jacket", size: "M" });
         expect(out.kind).toBe("ok");
         expect(sent.filter((s) => s.path === "/api/v1/cart/items").map((s) => s.token ?? "-")).toEqual(["-"]);
         expect(rt.grantedScopes()).toEqual([]); // a later account action asks for consent again
@@ -85,7 +85,7 @@ describe("an expired access token", () => {
 
     it("on an account call, when the refresh fails: the shop's challenge becomes the consent card", async () => {
         const { http } = shop((r) => (r.path === "/token" ? { status: 400, json: { error: "invalid_grant" } } : r.path === "/api/v1/orders" ? (r.token ? expired : { status: 401, json: { error: "unauthorized" }, headers: { "www-authenticate": 'Bearer scope="orders:read"' } }) : undefined));
-        const out = await runtime(http).execute("elenca_ordini", {});
+        const out = await runtime(http).execute("list_orders", {});
         expect(out).toMatchObject({ kind: "consent", scopes: ["orders:read"] });
     });
 
@@ -107,21 +107,21 @@ describe("an ended Session (5.5)", () => {
             return undefined;
         });
         const rt = runtime(http, false);
-        await rt.execute("aggiungi_al_carrello", { prodotto: "giacca", taglia: "M" });
-        const out = await rt.execute("vedi_carrello", {});
+        await rt.execute("add_to_cart", { product: "jacket", size: "M" });
+        const out = await rt.execute("view_cart", {});
         const carts = sent.filter((s) => s.path === "/api/v1/cart");
         expect(carts).toHaveLength(2);
         expect(carts[1].sid).not.toBe(carts[0].sid); // never reused
-        expect(out.kind === "ok" && (out.data as { avviso?: string }).avviso).toBe("La sessione col negozio era scaduta: ne ho aperta una nuova. Il carrello di prima non c'è più.");
+        expect(out.kind === "ok" && (out.data as { notice?: string }).notice).toBe("The session with the store had expired: I opened a new one. The previous cart is gone.");
     });
 
     it("keeps the tokens in the new Session; if that one ends too, the request is not sent again", async () => {
         const { http, sent } = shop((r) => (r.path === "/api/v1/orders" ? ended : undefined));
-        const out = await runtime(http).execute("elenca_ordini", {});
+        const out = await runtime(http).execute("list_orders", {});
         const orders = sent.filter((s) => s.path === "/api/v1/orders");
         expect(orders.map((s) => s.token)).toEqual(["old", "old"]);
         expect(out.kind).toBe("error");
-        expect(out.kind === "error" && out.message).toMatch(/^La sessione col negozio era scaduta: ne ho aperta una nuova\. .*ricomincia la chat/);
+        expect(out.kind === "error" && out.message).toMatch(/^The session with the store had expired: I opened a new one\. .*restart the chat/);
     });
 });
 
@@ -129,35 +129,35 @@ describe("a shop error is not an empty result", () => {
     it("a 5xx on the catalogue says the shop could not answer, never 'no products'", async () => {
         const { http } = shop((r) => (r.path === "/api/v1/products" ? { status: 502, json: { error: "server_error" } } : undefined));
         const rt = runtime(http, false);
-        const search = await rt.execute("cerca_prodotti", { testo: "borraccia" });
-        expect(search).toEqual({ kind: "error", message: "Non riesco a leggere il catalogo: Il negozio ha avuto un problema: riprova più tardi." });
-        const add = await rt.execute("aggiungi_al_carrello", { prodotto: "borraccia" });
-        expect(add.kind === "error" && add.message).toMatch(/^Non riesco a leggere il catalogo/);
+        const search = await rt.execute("search_products", { text: "water bottle" });
+        expect(search).toEqual({ kind: "error", message: "I cannot read the catalogue: The store had a problem: try again later." });
+        const add = await rt.execute("add_to_cart", { product: "water bottle" });
+        expect(add.kind === "error" && add.message).toMatch(/^I cannot read the catalogue/);
     });
 });
 
 describe("the catalogue through the MCP server", () => {
     it("same cards as OpenAPI, same Session, no token at the MCP server even when signed in", async () => {
-        const viaApi = await runtime(shop(() => undefined).http).execute("cerca_prodotti", { testo: "giacca", taglia: "M" });
+        const viaApi = await runtime(shop(() => undefined).http).execute("search_products", { text: "jacket", size: "M" });
         const { http, sent } = shop(() => undefined);
         const rt = runtime(http, true, "mcp");
-        const viaMcp = await rt.execute("cerca_prodotti", { testo: "giacca", taglia: "M" });
+        const viaMcp = await rt.execute("search_products", { text: "jacket", size: "M" });
         expect(viaMcp.kind === "ok" && viaMcp.card).toEqual(viaApi.kind === "ok" && viaApi.card);
         expect(viaMcp.kind === "ok" && (viaMcp.data as any).availability).toEqual(viaApi.kind === "ok" && (viaApi.data as any).availability);
-        expect(viaMcp.kind === "ok" && (viaMcp.data as any).canale).toBe("MCP");
+        expect(viaMcp.kind === "ok" && (viaMcp.data as any).channel).toBe("MCP");
         expect(sent.map((s) => s.rpc?.params?.name ?? s.rpc?.method)).toEqual(["initialize", "notifications/initialized", "search_products", "check_availability"]);
         expect(sent.every((s) => s.path === "/mcp" && !s.token)).toBe(true);
         expect(new Set(sent.map((s) => s.sid)).size).toBe(1);
         expect(sent[3].rpc?.params.arguments).toEqual({ sku: "OUT-JKT-STORM", size: "M" });
         // Opened once per Session: the next search goes straight to the tool.
-        await rt.execute("cerca_prodotti", { testo: "zaino" });
+        await rt.execute("search_products", { text: "backpack" });
         expect(sent.slice(4).map((s) => s.rpc?.params?.name)).toEqual(["search_products", "check_availability"]);
     });
 
     it("the channel Marta names wins over the setting; a tool error is an error, not 'no products'", async () => {
         const { http, sent } = shop((r) => (r.rpc?.params?.name === "search_products" ? { status: 200, json: { jsonrpc: "2.0", id: 2, result: { isError: true, content: [{ type: "text", text: "boom" }] } } } : undefined));
-        const out = await runtime(http, false, "openapi").execute("cerca_prodotti", { testo: "giacca", canale: "mcp" });
+        const out = await runtime(http, false, "openapi").execute("search_products", { text: "jacket", channel: "mcp" });
         expect(sent[0].path).toBe("/mcp");
-        expect(out).toEqual({ kind: "error", message: "Non riesco a leggere il catalogo via MCP: lo strumento ha risposto con un errore." });
+        expect(out).toEqual({ kind: "error", message: "I cannot read the catalogue via MCP: the tool replied with an error." });
     });
 });

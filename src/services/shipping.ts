@@ -28,7 +28,7 @@ export function shippingRoutes(app: FastifyInstance, _deps?: RouteDeps): () => v
             counter += 1;
             const labelId = `LBL-${counter}`;
             const token = randomBytes(16).toString("base64url");
-            const label: Label = { labelId, token, carrier: "Corriere Demo", trackingCode: `CD${String(counter).padStart(10, "0")}`, url: `/resi/${token}`, returnId: body.returnId, orderId: body.orderId, item: body.item, createdAt: new Date().toISOString() };
+            const label: Label = { labelId, token, carrier: "Demo Carrier", trackingCode: `CD${String(counter).padStart(10, "0")}`, url: `/labels/${token}`, returnId: body.returnId, orderId: body.orderId, item: body.item, createdAt: new Date().toISOString() };
             labels.push(label);
             return { labelId, carrier: label.carrier, trackingCode: label.trackingCode, url: label.url };
         });

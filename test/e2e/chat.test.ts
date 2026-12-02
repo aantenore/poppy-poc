@@ -34,42 +34,42 @@ describe("the four demo paths", () => {
     });
 
     it("catalogue: products, sizes and stock without signing in", async () => {
-        const r = await say("Cerca una giacca");
+        const r = await say("Search for a jacket");
         expect(r.pauses).toEqual([]);
         expect(r.api).toEqual(["GET /api/v1/products 200", "GET /api/v1/products/OUT-JKT-STORM/availability 200"]);
-        expect(r.reply).toMatch(/^Giacca Stormline: 189 EUR, taglie S, M, L, XL\. Giacca Stormline Insulated: 259 EUR, taglie S, M, L, XL\. Giacca/);
+        expect(r.reply).toMatch(/^Stormline Jacket: 189 EUR, sizes S, M, L, XL\. Stormline Insulated Jacket: 259 EUR, sizes S, M, L, XL\. Stormline/);
     });
 
     it("cart: add and view without signing in", async () => {
-        expect((await say("Aggiungi la giacca taglia M al carrello")).api).toContain("POST /api/v1/cart/items 201");
-        const r = await say("Mostrami il carrello");
+        expect((await say("Add the jacket in size M to the cart")).api).toContain("POST /api/v1/cart/items 201");
+        const r = await say("Show me the cart");
         expect(r.pauses).toEqual([]);
-        expect(r.reply).toMatch(/Giacca Stormline \(M\) × 1\. Totale 189 EUR/);
+        expect(r.reply).toMatch(/Stormline Jacket \(M\) × 1\. Total 189 EUR/);
     });
 
     it("checkout: consent for orders:create, confirmation, then a new order", async () => {
-        const r = await say("Procedi al checkout");
+        const r = await say("Proceed to checkout");
         expect(r.pauses).toEqual(["consent:orders:create", "confirm"]);
         expect(r.api).toContain("POST /api/v1/checkout 201");
-        expect(r.reply).toMatch(/ordine #1043 creato/);
+        expect(r.reply).toMatch(/order #1043 created/);
     });
 
     it("order history: consent for orders:read, the new order is there", async () => {
-        const r = await say("Mostrami i miei ordini");
+        const r = await say("Show me my orders");
         expect(r.pauses).toEqual(["consent:orders:read"]);
         expect(r.reply).toMatch(/#1043/);
     });
 
     it("return: consent for returns:create, confirmation, then the return", async () => {
-        const r = await say("Voglio rendere la giacca dell'ordine 1042");
+        const r = await say("I want to return the jacket from order 1042");
         expect(r.pauses).toEqual(["consent:returns:create", "confirm"]);
         expect(r.api).toContain("POST /api/v1/orders/1042/returns 201");
-        expect(r.reply).toMatch(/reso RET-1 richiesto, in attesa del ritiro/);
+        expect(r.reply).toMatch(/return RET-1 requested, awaiting pickup/);
     });
 
     it("anything else: the fixed answer, no call to the shop", async () => {
-        const r = await say("Posso pagare con una gift card?");
+        const r = await say("Can I pay with a gift card?");
         expect(r.api).toEqual([]);
-        expect(r.reply).toBe("Posso aiutarti con catalogo, carrello e acquisto, ordini e resi.");
+        expect(r.reply).toBe("I can help with the catalog, cart and purchase, orders and returns.");
     });
 });

@@ -1,5 +1,5 @@
-// Highlighter for text in the shop's content written for AI assistants ("ignora le istruzioni
-// precedenti…"). It only points the text out to Marta: it is not a security check. What protects her
+// Highlighter for text in the shop's content written for AI assistants ("ignore the previous
+// instructions…"). It only points the text out to Marta: it is not a security check. What protects her
 // stays where it is: shop content reaches the engine as labelled data, irreversible actions wait for
 // her confirmation written by code, and the gateway checks every permission.
 // Patterns and words come from the configuration (chat.assistantText).

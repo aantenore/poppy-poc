@@ -22,8 +22,8 @@ const admin = { "x-admin-token": ADMIN };
 describe("catalog", () => {
     it("searches by name and category, not by another product's description", async () => {
         const { app } = await make("catalog", catalogRoutes);
-        const names = (await app.inject({ url: "/products?q=giacca" })).json().products.map((p: { name: string }) => p.name);
-        expect(names).toEqual(["Giacca Stormline", "Giacca Stormline Insulated"]);
+        const names = (await app.inject({ url: "/products?q=jacket" })).json().products.map((p: { name: string }) => p.name);
+        expect(names).toEqual(["Stormline Jacket", "Stormline Insulated Jacket"]);
     });
 });
 
@@ -60,7 +60,7 @@ describe("orders", () => {
         expect(c.json().error).toBe("item_not_returnable");
     });
 
-    const jacket = { sku: "OUT-JKT-STORM", name: "Giacca Stormline", size: "M", quantity: 1, price: { amount: 189, currency: "EUR" } };
+    const jacket = { sku: "OUT-JKT-STORM", name: "Stormline Jacket", size: "M", quantity: 1, price: { amount: 189, currency: "EUR" } };
 
     it("keeps one cart per Session, without an account", async () => {
         const h = await make("orders", ordersRoutes);
@@ -77,7 +77,7 @@ describe("orders", () => {
 
     it("creates an order from the cart once per key, with orders:create only", async () => {
         const h = await make("orders", ordersRoutes);
-        const order = { items: [jacket], shippingAddress: "Via Mazzini 12", paymentMethod: "salvato", chargeId: "CH-1", idempotencyKey: "co-1" };
+        const order = { items: [jacket], shippingAddress: "Via Mazzini 12", paymentMethod: "saved", chargeId: "CH-1", idempotencyKey: "co-1" };
         h.ctx.current = { ...marta, scopes: ["orders:read"] };
         expect((await h.app.inject({ method: "POST", url: "/orders", payload: order })).statusCode).toBe(403);
         expect((await h.app.inject({ url: "/checkout-profile" })).statusCode).toBe(403);
@@ -102,14 +102,14 @@ describe("audit emission", () => {
 });
 
 describe("returns", () => {
-    const body = { orderId: "1042", itemId: "itm_1042_1", reason: "taglia", idempotencyKey: "k1" };
+    const body = { orderId: "1042", itemId: "itm_1042_1", reason: "size", idempotencyKey: "k1" };
     it("is idempotent and rejects key reuse with another body", async () => {
         const { app } = await make("returns", returnsRoutes);
         const a = (await app.inject({ method: "POST", url: "/returns", payload: body })).json();
         const b = (await app.inject({ method: "POST", url: "/returns", payload: body })).json();
         expect(a.returnId).toBe("RET-1");
         expect(b).toEqual(a);
-        const c = await app.inject({ method: "POST", url: "/returns", payload: { ...body, reason: "altro" } });
+        const c = await app.inject({ method: "POST", url: "/returns", payload: { ...body, reason: "other" } });
         expect(c.statusCode).toBe(409);
         expect(c.json().error).toBe("idempotency_key_conflict");
     });
@@ -174,19 +174,19 @@ describe("inventory restock", () => {
 describe("shipping", () => {
     it("issues deterministic labels, idempotent per key", async () => {
         const { app } = await make("shipping", shippingRoutes);
-        const body = { returnId: "RET-1", orderId: "1042", item: "Zaino Trail 30 (taglia unica)", idempotencyKey: "l1" };
+        const body = { returnId: "RET-1", orderId: "1042", item: "Trail 30 Backpack (one size)", idempotencyKey: "l1" };
         const a = (await app.inject({ method: "POST", url: "/labels", payload: body })).json();
-        expect(a).toMatchObject({ labelId: "LBL-1", carrier: "Corriere Demo", trackingCode: "CD0000000001" });
-        expect(a.url).toMatch(/^\/resi\/[A-Za-z0-9_-]{22}$/); // a random token, not the label number
+        expect(a).toMatchObject({ labelId: "LBL-1", carrier: "Demo Carrier", trackingCode: "CD0000000001" });
+        expect(a.url).toMatch(/^\/labels\/[A-Za-z0-9_-]{22}$/); // a random token, not the label number
         expect((await app.inject({ method: "POST", url: "/labels", payload: body })).json()).toEqual(a);
         expect((await app.inject({ method: "POST", url: "/labels", payload: { ...body, returnId: "RET-2" } })).statusCode).toBe(409);
     });
 
     it("shows a label it issued: return, order and item, nothing else", async () => {
         const { app } = await make("shipping", shippingRoutes);
-        const { url } = (await app.inject({ method: "POST", url: "/labels", payload: { returnId: "RET-1", orderId: "1042", item: "Giacca Stormline (M)", idempotencyKey: "l1" } })).json();
+        const { url } = (await app.inject({ method: "POST", url: "/labels", payload: { returnId: "RET-1", orderId: "1042", item: "Stormline Jacket (M)", idempotencyKey: "l1" } })).json();
         const shown = (await app.inject({ url: `/labels/${url.split("/").pop()}` })).json();
-        expect(shown).toMatchObject({ labelId: "LBL-1", returnId: "RET-1", orderId: "1042", item: "Giacca Stormline (M)", trackingCode: "CD0000000001" });
+        expect(shown).toMatchObject({ labelId: "LBL-1", returnId: "RET-1", orderId: "1042", item: "Stormline Jacket (M)", trackingCode: "CD0000000001" });
         expect(shown.token).toBeUndefined();
         expect((await app.inject({ url: "/labels/LBL-1" })).statusCode).toBe(404); // the number is not the address
     });

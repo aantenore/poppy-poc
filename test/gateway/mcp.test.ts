@@ -12,8 +12,8 @@ import { brandById, loadConfig } from "../../src/shared/config.ts";
 const config = loadConfig();
 const brand = brandById(config, "aurora-outdoor");
 const MCP = `${brand.origin}/mcp`;
-const PRODUCTS = { products: [{ sku: "OUT-JKT-STORM", name: "Giacca Stormline", price: { amount: 189, currency: "EUR" }, sizes: ["S", "M"], image: "images/storm.jpg" }] };
-const STOCK = { sku: "OUT-JKT-STORM", size: "M", locations: [{ name: "Magazzino centrale Verona", type: "warehouse", quantity: 12 }] };
+const PRODUCTS = { products: [{ sku: "OUT-JKT-STORM", name: "Stormline Jacket", price: { amount: 189, currency: "EUR" }, sizes: ["S", "M"], image: "images/storm.jpg" }] };
+const STOCK = { sku: "OUT-JKT-STORM", size: "M", locations: [{ name: "Verona central warehouse", type: "warehouse", quantity: 12 }] };
 const TOKENS: Record<string, TokenInfo> = {
     "api-token": { active: true, clientId: "https://demo-agent.localhost", accountId: "acc-1", scopes: ["orders:read"], audience: [config.group.defaultAudience], expiresAt: 0 },
 };
@@ -52,11 +52,11 @@ describe("MCP server", () => {
     it("signed out: same products and availability as the OpenAPI operations, in the same Session", async () => {
         const { app, sids } = gateway();
         const session = { "poppy-session": "sid-A", "poppy-version": "1.0" };
-        const api = (await app.inject({ url: "/api/v1/products?q=giacca", headers: session })).json();
+        const api = (await app.inject({ url: "/api/v1/products?q=jacket", headers: session })).json();
         const opened = await app.inject({ method: "POST", url: "/mcp", headers: { ...MCP_HEADERS, ...session }, payload: init });
         expect(opened.statusCode).toBe(200);
         expect(opened.json().result.serverInfo.name).toBe("aurora-outdoor-mcp");
-        const found = await app.inject({ method: "POST", url: "/mcp", headers: { ...MCP_HEADERS, ...session, "mcp-protocol-version": "2025-06-18" }, payload: rpc("tools/call", { name: "search_products", arguments: { query: "giacca" } }, 2) });
+        const found = await app.inject({ method: "POST", url: "/mcp", headers: { ...MCP_HEADERS, ...session, "mcp-protocol-version": "2025-06-18" }, payload: rpc("tools/call", { name: "search_products", arguments: { query: "jacket" } }, 2) });
         expect(found.json().result.structuredContent).toEqual(api);
         expect(api.products[0].image).toBe(`${brand.origin}/images/storm.jpg`);
         const stockApi = (await app.inject({ url: "/api/v1/products/OUT-JKT-STORM/availability?size=M", headers: session })).json();
@@ -67,7 +67,7 @@ describe("MCP server", () => {
 
     it("without the Session header: signed-out calls with no Session claims", async () => {
         const { app, sids } = gateway();
-        const res = await app.inject({ method: "POST", url: "/mcp", headers: { ...MCP_HEADERS, "mcp-protocol-version": "2025-06-18" }, payload: rpc("tools/call", { name: "search_products", arguments: { query: "giacca" } }) });
+        const res = await app.inject({ method: "POST", url: "/mcp", headers: { ...MCP_HEADERS, "mcp-protocol-version": "2025-06-18" }, payload: rpc("tools/call", { name: "search_products", arguments: { query: "jacket" } }) });
         expect(res.json().result.structuredContent.products).toHaveLength(1);
         expect(sids).toEqual([undefined]);
     });

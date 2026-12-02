@@ -4,10 +4,10 @@
 
 const SECRET_KEYS = /^(access_token|refresh_token|id_token|token|code|code_verifier|client_assertion|password|authorization|poppy-session|cookie|set-cookie|jti|sid|user_id|userid|account_id|accountid|api[_-]?key|x-api-key|idempotency[_-]key|request_uri|state)$/i;
 const SECRET_SHAPES: [RegExp, string][] = [
-    [/eyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]*/g, "[rimosso]"], // JWT
-    [/\bBearer\s+[\w.~+/=-]+/gi, "Bearer [rimosso]"],
-    [/\bsk-ant-[\w-]+/g, "[rimosso]"],
-    [/\b(code|access_token|refresh_token|client_assertion)=(?!\[rimosso\])[^&\s"]+/gi, "$1=[rimosso]"],
+    [/eyJ[\w-]{4,}\.[\w-]{4,}\.[\w-]*/g, "[removed]"], // JWT
+    [/\bBearer\s+[\w.~+/=-]+/gi, "Bearer [removed]"],
+    [/\bsk-ant-[\w-]+/g, "[removed]"],
+    [/\b(code|access_token|refresh_token|client_assertion)=(?!\[removed\])[^&\s"]+/gi, "$1=[removed]"],
 ];
 
 export function redact(value: unknown, depth = 0): unknown {
@@ -23,13 +23,13 @@ export function redact(value: unknown, depth = 0): unknown {
 }
 
 // The closing tag can't be forged by the Company's own text.
-const neutralize = (s: string) => s.replace(/<\/?dati_negozio/gi, (m) => m.replace("<", "‹"));
+const neutralize = (s: string) => s.replace(/<\/?store_data/gi, (m) => m.replace("<", "‹"));
 
 // `shown`: the panel already draws these data as cards, set by code (never by the Company).
 export function asCompanyData(source: string, data: unknown, maxChars: number, shown = false): string {
     let json = neutralize(JSON.stringify(redact(data)) ?? "null");
-    if (json.length > maxChars) json = `${json.slice(0, maxChars)}… [troncato]`;
-    return `<dati_negozio fonte="${neutralize(source).replace(/"/g, "'")}"${shown ? ' schede="visibili"' : ""}>${json}</dati_negozio>`;
+    if (json.length > maxChars) json = `${json.slice(0, maxChars)}… [truncated]`;
+    return `<store_data source="${neutralize(source).replace(/"/g, "'")}"${shown ? ' cards="shown"' : ""}>${json}</store_data>`;
 }
 
 // True when a text contains something shaped like a credential (used by tests and as a last check).

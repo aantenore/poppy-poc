@@ -122,7 +122,7 @@ export function buildControl(opts: { config: AppConfig; env: Environment; adminT
     });
     app.post("/api/chat/resolve", async (req, reply) => {
         const b = (req.body ?? {}) as { pauseId?: unknown; approve?: unknown; scopes?: unknown };
-        if (typeof b.pauseId !== "string" || typeof b.approve !== "boolean") return reply.code(400).send({ error: "richiesta non valida" });
+        if (typeof b.pauseId !== "string" || typeof b.approve !== "boolean") return reply.code(400).send({ error: "invalid request" });
         const scopes = Array.isArray(b.scopes) ? b.scopes.filter((s): s is string => typeof s === "string") : undefined;
         return chat.resolve(b.pauseId, b.approve, scopes);
     });

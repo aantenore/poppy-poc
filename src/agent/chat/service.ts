@@ -52,7 +52,7 @@ export class ChatService {
         };
     }
 
-    // Starts a new chat (Ricomincia): the environment goes back to the seed, history is cleared.
+    // Starts a new chat (Restart): the environment goes back to the seed, history is cleared.
     async restart(settings: Partial<ChatSettings>): Promise<ReturnType<ChatService["info"]>> {
         // Fields left out (or undefined) keep their current value.
         const given = Object.fromEntries(Object.entries(settings).filter(([, v]) => v !== undefined)) as Partial<ChatSettings>;
@@ -87,7 +87,7 @@ export class ChatService {
     private async ensureAgent(): Promise<ChatAgent> {
         if (this.agent) return this.agent;
         const identity = this.env.agent(this.config.agents[0].id);
-        if (!identity) throw new Error("agente non configurato");
+        if (!identity) throw new Error("agent not configured");
         const trace = new Trace((c) => this.emit({ kind: "call", call: c }));
         const runtime = await PoppyRuntime.create({
             config: this.config,
@@ -121,7 +121,7 @@ export class ChatService {
                 r = await act(agent);
             } catch (e) {
                 // Discovery or trust failed: no engine is involved and nothing is done.
-                r = { error: `Non riesco a collegarmi al negozio: ${(e as Error).message}`, steps: [], usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }, brain: this.settings.brain, durationMs: 0 };
+                r = { error: `I cannot connect to the store: ${(e as Error).message}`, steps: [], usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }, brain: this.settings.brain, durationMs: 0 };
             }
             const flagged = r.flagged ? { flagged: { label: r.flagged.label, snippets: r.flagged.snippets } } : {};
             if (r.pause?.kind === "consent") line({ type: "consent", text: "", scopes: r.pause.scopes, ...flagged });
@@ -132,7 +132,7 @@ export class ChatService {
             this.audit.emit({
                 action: "chat.turn",
                 outcome: r.error || r.stopped ? "error" : "ok",
-                detail: `motore ${r.brain} · strumenti ${r.steps.map((s) => `${s.tool}:${s.outcome}`).join(", ") || "nessuno"} · token ${r.usage.inputTokens}→${r.usage.outputTokens} (cache letti ${r.usage.cacheReadTokens}, scritti ${r.usage.cacheWriteTokens}; pesati ${Math.round(weightedTokens(r.usage, this.config.chat.tokenWeights))}) · ${r.durationMs} ms${r.pause ? ` · pausa ${r.pause.kind}` : ""}${r.stopReason ? ` · stop_reason ${r.stopReason}` : ""}`,
+                detail: `engine ${r.brain} · tools ${r.steps.map((s) => `${s.tool}:${s.outcome}`).join(", ") || "none"} · tokens ${r.usage.inputTokens}→${r.usage.outputTokens} (cache read ${r.usage.cacheReadTokens}, written ${r.usage.cacheWriteTokens}; weighted ${Math.round(weightedTokens(r.usage, this.config.chat.tokenWeights))}) · ${r.durationMs} ms${r.pause ? ` · pause ${r.pause.kind}` : ""}${r.stopReason ? ` · stop_reason ${r.stopReason}` : ""}`,
             });
             return { ...this.reply(r, before), turnId };
         });
@@ -146,7 +146,7 @@ export class ChatService {
             calls,
             summary: {
                 calls: calls.length,
-                signIn: calls.some((c) => c.actor === "Browser di Marta"),
+                signIn: calls.some((c) => c.actor === "Marta's browser"),
                 scopes,
                 refusals: calls.filter((c) => typeof c.status === "number" && c.status >= 400).length,
             },
