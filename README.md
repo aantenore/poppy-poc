@@ -40,7 +40,7 @@ The demo has four paths, all driven by the chat with Marta's assistant:
 
 Any other request gets the fixed answer "I can help with the catalog, cart and purchase, orders and returns."
 
-The chat uses the Anthropic model if the file `.local/secrets.env` (created by `make up`, never in the repository) holds the key:
+The chat uses the Anthropic model if the file `.local/secrets.env` (created by `make up`, never in the repository; `.env.example` lists its variables) holds the key:
 
 ```bash
 ANTHROPIC_API_KEY=...
