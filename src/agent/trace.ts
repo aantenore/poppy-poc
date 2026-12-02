@@ -110,9 +110,17 @@ export class Trace {
     readonly calls: CallRecord[] = [];
     private seq = 0;
     private listener?: (c: CallRecord) => void;
+    private onSend?: (credentials: CallRecord["credentials"]) => void;
 
-    constructor(listener?: (c: CallRecord) => void) {
+    // `onSend`: told the credentials of each call before it leaves, so the Company's events about
+    // that call (same sid, same request id) can be attributed to it even if they arrive first.
+    constructor(listener?: (c: CallRecord) => void, onSend?: (credentials: CallRecord["credentials"]) => void) {
         this.listener = listener;
+        this.onSend = onSend;
+    }
+
+    sending(credentials: CallRecord["credentials"]): void {
+        this.onSend?.(credentials);
     }
 
     addCall(c: Omit<CallRecord, "seq">): CallRecord {

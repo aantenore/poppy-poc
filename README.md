@@ -40,13 +40,15 @@ open http://localhost:8088
 ```
 
 - `make up`: generates the local secrets in `.local/`, downloads the protocol kit into `vendor/` with checksum verification, starts the stack and publishes the local CA.
-- `http://localhost:8088`: the panel. The **sequence diagram** fills the window and grows row by row: who talks to whom, with which credential and with which outcome. Click an arrow for the details (explanation, request, response, decoded credentials, related calls, copy as curl). At the bottom is the **chat**, full width (drag the edge to change its height): write as Marta to her assistant. Replies about products, cart and orders come with cards with photos and buttons (size, "Add to cart", "Proceed to checkout", "Return"); a button writes the sentence in the chat, as if Marta typed it. The ⚙ menu holds the engine (model or rules), the diagram view (Compact, the default, or Full) and Instant mode. A numbered band opens each phase of the flow (discovery, guest session, sign-in, consent, actions with permission) and the top bar shows the one on screen.
+- `http://localhost:8088`: the panel. The **sequence diagram** fills the window and grows row by row: who talks to whom, with which credential and with which outcome. Click an arrow for the details (explanation, request, response, decoded credentials, related calls, copy as curl). At the bottom is the **chat**, full width (drag the edge to change its height): write as Marta to her assistant. Replies about products, cart and orders come with cards with photos and buttons (size, "Add to cart", "Proceed to checkout", "Return"); a button writes the sentence in the chat, as if Marta typed it. The ⚙ menu holds the engine (model or rules), the diagram view (Compact, the default, or Full) and Instant mode.
+
+Each panel window is its own demo run: its own chat, pending confirmations, Session, cart, sign-in, diagram and settings, and windows work in parallel. "Restart" starts a new run for that window only; `make reset` resets everything. Marta is the same user in every window, so orders and stock are shared (a return works once until `make reset`). Idle runs expire and their number is capped (`chat.runs` in `config/aurora.json`). A numbered band opens each phase of the flow (discovery, guest session, sign-in, consent, actions with permission) and the top bar shows the one on screen.
 
 Other commands:
 
 | Command | What it does |
 | --- | --- |
-| `make reset` | Resets data, Sessions and consents to the initial state. |
+| `make reset` | Resets the store's data, Sessions, consents and every panel window's run to the initial state. |
 | `make test` | Unit tests |
 | `make e2e` | Tests of the chat's four paths against the running stack |
 | `make validate MILESTONE=all` | Kit validator on `aurora-outdoor.localhost` |

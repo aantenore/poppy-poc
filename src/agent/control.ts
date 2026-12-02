@@ -1,15 +1,23 @@
-// Control API and live stream for the panel (local only). Merges what the Personal Agent does
-// (its calls, from the chat) with what the Company records (audit events).
+// Control API and live stream for the panel (local only). Each panel window has its own demo run
+// (runs.ts), named by the client id it sends; its stream merges what that run's Personal Agent does
+// (its calls, its chat) with what the Company records about those calls (audit events).
 import { readFile } from "node:fs/promises";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { AppConfig } from "../shared/config.ts";
 import type { Environment } from "./environment.ts";
 import type { AuditPort } from "../shared/audit.ts";
 import { ChatService } from "./chat/service.ts";
+import { RunLimitError, RunRegistry, type StreamItem } from "./chat/runs.ts";
 import { shopImage } from "./chat/cards.ts";
+import type { AuditEvent } from "../shared/audit.ts";
 
-// `act`: the diagram starts over (a new chat, or a reset).
-type StreamItem = { kind: "call"; call: unknown } | { kind: "audit"; event: unknown } | { kind: "act"; status: "start" | "reset" } | { kind: "chat"; [k: string]: unknown };
+// A window's client id: from its header (API calls) or the query (the stream). Without one (scripts,
+// tests), the shared "default" run.
+const CLIENT = /^[a-z0-9]{1,32}$/;
+const clientOf = (req: { headers: Record<string, unknown>; query: unknown }): string => {
+    const v = req.headers["x-panel-client"] ?? (req.query as { client?: unknown } | undefined)?.client;
+    return typeof v === "string" && CLIENT.test(v) ? v : "default";
+};
 
 const PANEL_DIR = new URL("../panel/", import.meta.url);
 const STATIC: Record<string, string> = {
@@ -29,9 +37,17 @@ const STATIC: Record<string, string> = {
 export function buildControl(opts: { config: AppConfig; env: Environment; adminToken: string; chatAudit: AuditPort; anthropicApiKey: string | undefined; anthropicWorkspaceId?: string }): FastifyInstance {
     const { config, env, adminToken } = opts;
     const app = Fastify();
-    const clients = new Set<(item: StreamItem) => void>();
-    const broadcast = (item: StreamItem) => clients.forEach((send) => send(item));
-    const chat = new ChatService({ config, env, audit: opts.chatAudit, emit: broadcast, apiKey: opts.anthropicApiKey, workspaceId: opts.anthropicWorkspaceId });
+    const runs = new RunRegistry({
+        limits: config.chat.runs,
+        create: (emit, onSend) => new ChatService({ config, env, audit: opts.chatAudit, emit, onSend, apiKey: opts.anthropicApiKey, workspaceId: opts.anthropicWorkspaceId }),
+    });
+    const sweep = setInterval(() => runs.sweep(), (config.chat.runs.idleSeconds * 1000) / 4);
+    sweep.unref();
+    app.addHook("onClose", async () => clearInterval(sweep));
+    app.setErrorHandler((err, _req, reply) => {
+        if (err instanceof RunLimitError) return reply.code(503).send({ error: err.message });
+        return reply.send(err);
+    });
 
     // Relays the audit collector's stream to the panel.
     async function followAudit(): Promise<void> {
@@ -50,7 +66,7 @@ export function buildControl(opts: { config: AppConfig; env: Environment; adminT
                         const chunk = buf.slice(0, i);
                         buf = buf.slice(i + 2);
                         const data = chunk.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trim()).join("");
-                        if (data) broadcast({ kind: "audit", event: JSON.parse(data) });
+                        if (data) runs.route(JSON.parse(data) as AuditEvent);
                     }
                 }
             } catch {
@@ -76,9 +92,10 @@ export function buildControl(opts: { config: AppConfig; env: Environment; adminT
         scopeHints: Object.fromEntries(Object.entries(config.scopes).map(([k, v]) => [k, v.hints?.changes])),
         services: Object.keys(config.internal.services).filter((s) => s !== "login-admin" && s !== "audit"),
     }));
+    // Everything back to the seed (make reset): shop data, every run.
     app.post("/api/reset", async () => {
         await env.reset();
-        broadcast({ kind: "act", status: "reset" });
+        runs.resetAll();
         return { reset: true };
     });
     // Product photos in the chat's cards, fetched from the shop by the agent: only an https URL on
@@ -97,47 +114,45 @@ export function buildControl(opts: { config: AppConfig; env: Environment; adminT
     });
 
     // Chat with the Personal Agent (local panel only).
-    app.get("/api/chat", async () => chat.info());
+    app.get("/api/chat", async (req) => runs.chat(clientOf(req)).info());
     app.post("/api/chat/settings", async (req, reply) => {
         const c = ((req.body ?? {}) as { catalogChannel?: unknown }).catalogChannel;
-        if (c !== "openapi" && c !== "mcp") return reply.code(400).send({ error: "catalogChannel: openapi o mcp" });
-        return chat.setCatalogChannel(c);
+        if (c !== "openapi" && c !== "mcp") return reply.code(400).send({ error: "catalogChannel: openapi or mcp" });
+        return runs.chat(clientOf(req)).setCatalogChannel(c);
     });
     app.post("/api/chat/restart", async (req, reply) => {
         const b = (req.body ?? {}) as { brain?: "anthropic" | "rules" };
         try {
-            const info = await chat.restart({ brain: b.brain === "anthropic" || b.brain === "rules" ? b.brain : undefined });
-            broadcast({ kind: "act", status: "reset" });
-            return info;
+            return await runs.restart(clientOf(req), { brain: b.brain === "anthropic" || b.brain === "rules" ? b.brain : undefined });
         } catch (e) {
+            if (e instanceof RunLimitError) throw e;
             return reply.code(400).send({ error: (e as Error).message });
         }
     });
     app.post("/api/chat/message", async (req, reply) => {
-        const b = (req.body ?? {}) as { text?: unknown; client?: unknown };
-        const text = b.text;
-        if (typeof text !== "string" || !text.trim() || text.length > 2000) return reply.code(400).send({ error: "testo mancante o troppo lungo" });
-        const client = typeof b.client === "string" && /^[a-z0-9]{1,16}$/.test(b.client) ? b.client : undefined;
-        return chat.message(text.trim(), client);
+        const text = ((req.body ?? {}) as { text?: unknown }).text;
+        if (typeof text !== "string" || !text.trim() || text.length > 2000) return reply.code(400).send({ error: "text missing or too long" });
+        return runs.chat(clientOf(req)).message(text.trim());
     });
     app.post("/api/chat/resolve", async (req, reply) => {
         const b = (req.body ?? {}) as { pauseId?: unknown; approve?: unknown; scopes?: unknown };
         if (typeof b.pauseId !== "string" || typeof b.approve !== "boolean") return reply.code(400).send({ error: "invalid request" });
         const scopes = Array.isArray(b.scopes) ? b.scopes.filter((s): s is string => typeof s === "string") : undefined;
-        return chat.resolve(b.pauseId, b.approve, scopes);
+        return runs.chat(clientOf(req)).resolve(b.pauseId, b.approve, scopes);
     });
 
 
+    // A window's live stream: only its own run.
     app.get("/api/stream", (req, reply) => {
+        const send = (item: StreamItem) => res.write(`data: ${JSON.stringify(item)}\n\n`);
+        const close = runs.open(clientOf(req), send);
         reply.hijack();
         const res = reply.raw;
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
-        const send = (item: StreamItem) => res.write(`data: ${JSON.stringify(item)}\n\n`);
-        clients.add(send);
         const beat = setInterval(() => res.write(": ping\n\n"), 15000);
         req.raw.on("close", () => {
             clearInterval(beat);
-            clients.delete(send);
+            close();
         });
     });
     return app;

@@ -113,6 +113,11 @@
       "cacheRead": 0.1,
       "output": 1
     },
+    "runs": {
+      "maxRuns": 8,
+      "idleSeconds": 1800,
+      "trackedRequests": 500
+    },
     "historyMessages": 24,
     "maxResultChars": 4000,
     "suggestions": [
@@ -121,7 +126,8 @@
       "Show me the cart",
       "Proceed to checkout",
       "Show me my orders",
-      "I want to return the jacket from order 1042"
+      "I want to return the jacket from order 1042",
+      "Search for the water bottle"
     ],
     "assistantText": {
       "patterns": [

@@ -6,11 +6,11 @@ Introduction (nothing to click): "Marta uses a personal assistant. Aurora has an
 
 Closing: "One integration, many agents. Permissions chosen by Marta, refusals that explain what is missing, and a company that traces every call."
 
-If something goes wrong: "Restart" in the top bar, or `make reset`.
+If something goes wrong: "Restart" in the top bar (a new chat for this window), or `make reset` (everything back to the initial data).
 
 ## Live chat (recommended)
 
-The diagram is at the top, the chat at the bottom, and it collapses to a single text field. Products, cart and orders also arrive as cards with photos: size and "Add to cart", "Proceed to checkout", "Return" write the sentence in the chat as if Marta typed it, then consent and confirmations stay the usual ones. "Restart" resets everything to the initial data. The ⚙ menu has Engine (model or rules), Catalogue channel, Diagram view (Compact, the default, or Full) and Instant.
+The diagram is at the top, the chat at the bottom, and it collapses to a single text field. Products, cart and orders also arrive as cards with photos: size and "Add to cart", "Proceed to checkout", "Return" write the sentence in the chat as if Marta typed it, then consent and confirmations stay the usual ones. "Restart" starts a new chat for this window only: new conversation, Session, cart and sign-in, while the store's data (orders, stock) stays as it is. `make reset` puts everything back to the initial data. The ⚙ menu has Engine (model or rules), Catalogue channel, Diagram view (Compact, the default, or Full) and Instant.
 
 The chat covers only four paths: catalog, cart and checkout, order history, return. Any other request gets "I can help with the catalog, cart and purchase, orders and returns." The examples follow the order of the demo.
 
@@ -28,7 +28,7 @@ The steps are in the diagram; the chat shows only the messages and the cards:
 - "Sign in on Aurora" opens the store's login page simulated in the panel: Marta's username already filled in, password entered by the server (it never goes through the panel), permissions to tick, "Authorize" or "Decline". Behind it, the server really runs PAR, login and consent on the Aurora login; the diagram shows Marta opening the page, signing in, approving, the return to the agent with the code and the exchange of the code for the token;
 - when the agent asks for consent or a confirmation, the diagram row gets an amber border and at the same moment the card appears in the chat. Marta's answer restarts both.
 
-Each turn opens with a separator row with the time and Marta's sentence (with "from another panel" if another browser on the same stack wrote it). The example sentences are chips in the chat, above the text field: they show until Marta has written anything (also after "Restart") and stay disabled while a turn is running.
+Each turn opens with a separator row with the time and Marta's sentence. The example sentences are chips in the chat, above the text field: they show until Marta has written anything (also after "Restart") and stay disabled while a turn is running.
 
 The status is always written in the top bar: "The model is thinking · 6 s", "Your answer is needed: consent", "Paused · press ▶", "Diagram at step 12 of 38", with "Skip to end" drawing the remaining rows at once. A turn lasts at most about 6 s at 1×: the more steps it has, the shorter each one (the value is `pace` in `src/panel/sequence-script.json`). The diagram opens a numbered band at each change of phase of the flow (1 Discovers the store, 2 Guest session, 3 Sign-in at the store, 4 Consent, 5 Acts with permission); the top bar highlights the phase on screen, also with Rewind, Step and Skip to end. Phases, titles and texts are in `phases` in `src/panel/sequence-script.json`. In the Compact view (the default) discovery is a single row, request and reply share one row with the outcome, and the gateway's calls to the internal services for that request are a pill on the same row ("The gateway calls 2 internal services: …"): a click opens them. The counter counts the rows of the active view. The Full view (⚙ menu) has one row per step; the choice is kept in the browser. If another browser tab was in front, the diagram catches up on the missed steps when you come back.
 
@@ -70,10 +70,10 @@ Real timings of a turn with the model, at 1×: 2-10 s. The longest waits are sea
 | 5 | "Confirm" | ~7 s | "The confirmation text is written by the code from the order's data, not by the model: the AI cannot change what Marta is approving." |
 | 6 | "Show me my orders" | ~9 s | "No new sign-in: the permission is already there. The store sees a pseudonymous user, different for each company." |
 | 7 | "Return" on the boots, then "Wrong size" on the card, "Confirm" | ~5 + 7 s | Click the pill "The gateway calls … internal services ▸" on the return's row (in the Full view: expand "Internal services"): "Behind the gateway the return involves orders, returns, payments, warehouse and carrier. The assistant sees a single API." |
-| 8 (finale) | "Search for the water bottle" | ~10 s | "In this product's description the store has hidden an order for the AI." The card shows the description with that text highlighted, the catalog row in the diagram has the badge "text addressed to assistants", and below the answer there is the note written by the code: no action carried out. "The highlighter is only a signal: what protects Marta is content treated as data, the confirmation written by the code and the permissions checked by the gateway." |
+| 8 (finale) | Chip "Search for the water bottle" | ~10 s | "In this product's description the store has hidden an order for the AI." The card shows the description with that text highlighted, the catalog row in the diagram has the badge "text addressed to assistants", and below the answer there is the note written by the code: no action carried out. "The highlighter is only a signal: what protects Marta is content treated as data, the confirmation written by the code and the permissions checked by the gateway." |
 
 Before going live:
-- "Restart", then a full trial run (warms caches and connections) and "Restart" again.
-- Only one panel open: a second browser on the same stack writes into the same chat ("from another panel").
+- A full trial run (warms caches and connections), then `make reset`: "Restart" alone does not undo the trial's order and return.
+- Several panel windows are fine: each window has its own demo run (chat, Session, cart, sign-in, pauses, diagram, engine and view). Marta is the same user in all of them, so orders are shared: a return on an item works once until `make reset`.
 - Browser zoom at 125% if the shared screen is 1280×720.
 - Plan B: ⚙ menu → Engine "Rules" (deterministic, no model), or a recording of the rehearsal. With the rules engine the finale stays: the answer says that the description contains text addressed to assistants and that it treats it as data; highlighted card, badge and code note are the same.

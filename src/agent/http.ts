@@ -38,6 +38,7 @@ export class AgentHttp {
         }
         const sent = opts.json !== undefined ? opts.json : opts.form ? (opts.form instanceof URLSearchParams ? formObject(opts.form) : opts.form) : undefined;
         const { requestHeaders, credentials } = describeRequest(headers, sent && typeof sent === "object" ? (sent as Record<string, unknown>) : undefined);
+        this.trace.sending(credentials);
         const started = Date.now();
         const base = {
             at: new Date(started).toISOString(),

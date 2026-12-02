@@ -69,9 +69,8 @@ type Pending = { pause: Pause; call: ToolCall; done: ToolResult[]; rest: ToolCal
 
 const id = (p: string) => `${p}_${randomBytes(6).toString("base64url")}`;
 
-// A card answered after the chat moved on: a new message (also from another panel on the same
-// stack) or "Restart" closed it. Nothing is done.
-export const STALE_PAUSE = "This request is no longer active: another message arrived in the meantime or the chat was restarted, possibly from another panel. No action was carried out: repeat the request.";
+// A card answered after the chat moved on: a new message or "Restart" closed it. Nothing is done.
+export const STALE_PAUSE = "This request is no longer active: another message arrived in the meantime or the chat was restarted. No action was carried out: repeat the request.";
 
 class StopSignal extends Error {
     readonly stop: Stop;

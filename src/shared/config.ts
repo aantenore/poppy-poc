@@ -86,6 +86,10 @@ const ConfigFile = z.object({
         // Per chat session, weighted by cost (tokenWeights): cache reads count far less than new input.
         sessionTokenBudget: z.number().int().positive(),
         tokenWeights: z.object({ input: z.number().nonnegative(), cacheWrite: z.number().nonnegative(), cacheRead: z.number().nonnegative(), output: z.number().nonnegative() }),
+        // One demo run per panel window: its own chat, Session, tokens and diagram. Runs with no open
+        // window expire after idleSeconds; at most maxRuns at a time. trackedRequests: per run, how many
+        // recent request ids are kept to attribute the Company's audit events that carry no sid.
+        runs: z.object({ maxRuns: z.number().int().positive(), idleSeconds: z.number().int().positive(), trackedRequests: z.number().int().positive() }),
         historyMessages: z.number().int().positive(),
         maxResultChars: z.number().int().positive(),
         suggestions: z.array(z.string()),

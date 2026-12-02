@@ -5,7 +5,7 @@
 // chat, so every action goes through the agent and the shop like a typed one. Consent and confirmation
 // cards are answered here by Marta, not by the assistant. The protocol steps are in the diagram;
 // the answer (or card) shows when the diagram draws the turn's last line, so pause, step and speed
-// apply to both. "Istantaneo" shows it without waiting.
+// apply to both. "Instant" shows it without waiting.
 import { createChatPacer } from "./sequence-core.js";
 
 const $ = (s) => document.querySelector(s);
@@ -13,8 +13,6 @@ const $ = (s) => document.querySelector(s);
 const state = { info: null, inflight: null, scopeLabels: {}, scopeHints: {}, turns: new Map(), examplesOpen: false };
 const pacer = createChatPacer();
 const FALLBACK_MS = 5000; // the answer is back but the diagram is not there yet: speed it up, then draw it
-// This panel's id: lines another panel sent on the same stack are marked as such in the diagram.
-window.panelClient = window.panelClient ?? Math.random().toString(36).slice(2, 10);
 
 function el(tag, cls, text) {
     const n = document.createElement(tag);
@@ -24,7 +22,9 @@ function el(tag, cls, text) {
 }
 
 async function api(path, body) {
-    const res = await fetch(path, body === undefined ? undefined : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    // Every call names this window's run (panel.js).
+    const headers = { "x-panel-client": window.panelClient };
+    const res = await fetch(path, body === undefined ? { headers } : { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(body) });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
     return json;
@@ -418,7 +418,7 @@ async function resolve(c, pauseId, approve, scopes) {
     if (state.inflight) return;
     c.querySelectorAll("button, input").forEach((b) => (b.disabled = true));
     c.append(el("p", "decision", approve ? "Marta: yes" : "Marta: no"));
-    await busy(() => api("/api/chat/resolve", { pauseId, approve, scopes, client: window.panelClient }));
+    await busy(() => api("/api/chat/resolve", { pauseId, approve, scopes }));
 }
 
 async function send(text) {
@@ -434,7 +434,7 @@ async function send(text) {
     });
     bubble("user", text);
     $("#chat-input").value = "";
-    await busy(() => api("/api/chat/message", { text, client: window.panelClient }));
+    await busy(() => api("/api/chat/message", { text }));
 }
 
 function renderSettings() {
@@ -607,7 +607,7 @@ async function init() {
     $("#chat-restart").addEventListener("click", () => restart());
     $("#chat-instant").addEventListener("change", (e) => act(pacer.setInstant(e.target.checked)));
     document.addEventListener("timeline:beat", (e) => act(pacer.onBeatStart(e.detail.beat, e.detail.index)));
-    // The diagram was emptied (reset elsewhere, new act): answers waiting for it show now.
+    // The diagram was emptied (make reset, new act): answers waiting for it show now.
     document.addEventListener("timeline:act", () => {
         for (const turnId of [...state.turns.keys()]) act(pacer.flush(turnId));
     });

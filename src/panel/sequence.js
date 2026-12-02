@@ -15,7 +15,7 @@ const $ = (s) => document.querySelector(s);
 const ROW = 44;
 const BAND = 30; // a phase band is lower than a row
 const HEAD = 64;
-const VIEW_KEY = "poppy.view"; // this browser only; storage may be unavailable
+const VIEW_KEY = "poppy.view"; // this window only (each window has its own run); storage may be unavailable
 const GUTTER = 28; // step numbers
 const MIN_COL = 104; // narrower than this, the diagram scrolls sideways
 const LABEL_MAX = 48;
@@ -265,10 +265,9 @@ function row(index, n, animate, call, parent) {
     const g = svgEl("g", { class: `msg${animate && !reducedMotion.matches ? " new" : ""}${pause ? " pause" : ""}${parent ? " in-group" : ""}`, "data-beat": String(index), "data-covers": covers.join(" "), tabindex: "0", role: "button" });
     if (isSeparator(b)) {
         const time = new Date(b.t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-        const other = b.ref.data.client && b.ref.data.client !== window.panelClient ? " · from another panel" : "";
         g.classList.add("turn");
-        g.setAttribute("aria-label", `New turn at ${time}${other}: Marta writes "${b.text}"`);
-        g.innerHTML = `<rect class="hit" x="0" y="${top}" width="${width}" height="${ROW - 2}"/><line class="turn-line" x1="${GUTTER}" y1="${top + 22}" x2="${width - 8}" y2="${top + 22}"/><text class="turn-text" x="${GUTTER + 8}" y="${top + 26}">${esc(time)} · Marta: “${esc(clipTo(b.text, 70))}”${esc(other)}</text>`;
+        g.setAttribute("aria-label", `New turn at ${time}: Marta writes "${b.text}"`);
+        g.innerHTML = `<rect class="hit" x="0" y="${top}" width="${width}" height="${ROW - 2}"/><line class="turn-line" x1="${GUTTER}" y1="${top + 22}" x2="${width - 8}" y2="${top + 22}"/><text class="turn-text" x="${GUTTER + 8}" y="${top + 26}">${esc(time)} · Marta: “${esc(clipTo(b.text, 70))}”</text>`;
         return g;
     }
     const num = parent ? undefined : steps.get(index);
@@ -403,7 +402,7 @@ function tick(now) {
     const dt = Math.min(MAX_FRAME_MS, player.last ? now - player.last : 0);
     player.last = now;
     if (!document.hidden) {
-        // More than one whole turn behind (another panel wrote): catch up.
+        // More than one whole turn behind (e.g. back from a hidden tab): catch up.
         const target = player.playing ? catchUpTarget(player, player.queue) : null;
         if (target !== null) handle(skipPlayer(player, player.queue, target), false);
         handle(advancePlayer(player, player.queue, dt, timing));
@@ -475,7 +474,7 @@ function setView(v) {
     if (!script.views?.options?.[v]) return;
     view = v;
     try {
-        localStorage.setItem(VIEW_KEY, v);
+        sessionStorage.setItem(VIEW_KEY, v);
     } catch {
         // private window or storage off: the view lasts until reload
     }
@@ -510,7 +509,7 @@ async function init() {
     script = await (await fetch("sequence-script.json")).json();
     let stored;
     try {
-        stored = localStorage.getItem(VIEW_KEY);
+        stored = sessionStorage.getItem(VIEW_KEY);
     } catch {
         stored = null;
     }

@@ -67,7 +67,7 @@ describe("one chat shared by every panel", () => {
         const agent = new ChatAgent({ brain: new RulesBrain(), runtime, limits: DEFAULT_LIMITS });
         const first = await agent.send("Show me my orders");
         expect(first.pause?.kind).toBe("consent");
-        await agent.send("Search for a jacket"); // another panel writes in the meantime
+        await agent.send("Search for a jacket"); // Marta writes something else in the meantime
         const late = await agent.resolve(first.pause!.id, { approve: true, scopes: ["orders:read"] });
         expect(late.error).toBe(STALE_PAUSE);
         expect(runtime.signIns).toEqual([]);

@@ -1,6 +1,7 @@
 // The four demo paths through the agents' control API, as the panel does, with the rule engine:
 // catalogue, cart and checkout, order history, return. Needs the running stack (make up).
-// It restarts the one chat the stack has: don't run it while someone is using the panel.
+// It runs in its own panel run (client "e2e") but resets the shop's data first: don't run it
+// while someone is using the panel.
 import { beforeAll, describe, expect, it } from "vitest";
 
 const CONTROL = process.env.CONTROL_URL ?? "http://localhost:8088";
@@ -8,7 +9,7 @@ const CONTROL = process.env.CONTROL_URL ?? "http://localhost:8088";
 type Reply = { reply?: string; error?: string; pause?: { id: string; kind: "consent" | "confirm"; scopes?: string[]; summary?: string }; calls: { method: string; url: string; status: number | "error" }[] };
 
 async function post<T>(path: string, body: unknown): Promise<T> {
-    const res = await fetch(`${CONTROL}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const res = await fetch(`${CONTROL}${path}`, { method: "POST", headers: { "content-type": "application/json", "x-panel-client": "e2e" }, body: JSON.stringify(body) });
     if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
     return (await res.json()) as T;
 }
@@ -30,6 +31,7 @@ async function say(text: string) {
 
 describe("the four demo paths", () => {
     beforeAll(async () => {
+        await post("/api/reset", {});
         await post("/api/chat/restart", { brain: "rules" });
     });
 

@@ -43,7 +43,7 @@ export class Environment {
         return this.agents[id];
     }
 
-    // One chat turn or reset at a time: they share the same services.
+    // One reset at a time (make reset and the panel share it).
     private lock: Promise<unknown> = Promise.resolve();
     exclusive<T>(fn: () => Promise<T>): Promise<T> {
         const next = this.lock.then(fn, fn);
