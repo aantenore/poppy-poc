@@ -2,13 +2,14 @@
 // credentials and the calls tied to it. Everything comes from what was already recorded (and
 // redacted before it left the server); nothing is sent again. Esc, the ✕ or a click outside
 // closes it; ← and → move to the previous or next interaction.
-import { curlFor, explain, hiddenValue, originOf, relatedIndexes, statusMeaning, valueParts } from "./detail-core.js";
+import { curlFor, endpointIndex, explain, hiddenValue, hostRoles, originOf, relatedIndexes, statusMeaning, valueParts } from "./detail-core.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const dialog = $("#detail");
 let content;
 let glossary; // glossary.json: which values have a protocol meaning (tooltip.js shows it)
+let roles = {}; // host → "gateway" | "login" | "agent", from /api/config
 let current = null; // beat index
 let tab = "explain";
 let opener = null;
@@ -28,6 +29,7 @@ function value(v) {
     const h = hiddenValue(v);
     if (h) return secretChip(h);
     if (typeof v === "string" && /…\[signature redacted\]$/.test(v)) return `<span class="str">"${esc(v.replace(/…\[signature redacted\]$/, ""))}…"</span> <span class="secret">signature redacted</span>`;
+    if (typeof v === "string" && /^https:\/\//.test(v) && endpointAt(v) >= 0) return `<span class="str">"${urlTip(v, endpointAt(v))}"</span>`;
     if (typeof v === "string") return `<span class="str">${marked(v, false, true)}</span>`;
     if (typeof v === "number") return `<span class="num">${v}</span>`;
     if (typeof v === "boolean" || v === null) return `<span class="lit">${String(v)}</span>`;
@@ -73,11 +75,33 @@ function code(v, raw) {
     return `<div class="code"><button type="button" class="copy" data-copy="${esc(raw ?? (typeof v === "string" ? v : JSON.stringify(v, null, 2)))}">Copy</button><pre>${text}</pre></div>`;
 }
 
-function headers(h) {
+// The glossary endpoint a URL points to (-1: none). `base` resolves a relative URL (Location).
+const endpointAt = (url, base, role) => (glossary ? endpointIndex(glossary, roles, url, base, role) : -1);
+// A URL whose path explains its endpoint on hover or focus.
+function urlTip(url, i) {
+    const m = String(url).match(/^(https:\/\/[^/?#]+)?([^?#]*)(.*)$/);
+    const [, origin = "", path, rest] = m ?? [, "", String(url), ""];
+    if (i < 0 || (!path && !origin)) return esc(url);
+    return `${esc(origin)}<span class="term url" tabindex="0" data-tip="endpoint:${i}" data-tip-title="${esc(path || "/")}">${esc(path || "/")}</span>${esc(rest)}`;
+}
+// An internal service call ("GET /products"), explained by the service it reaches.
+function internalAction(e) {
+    const m = String(e.action).match(/^([A-Z]+) (\/\S*)$/);
+    return m ? requestLine(m[1], m[2], undefined, e.target ?? e.component) : esc(e.action);
+}
+
+// The request line: the method says what it does on this endpoint, the path what the endpoint is.
+function requestLine(method, url, base, role) {
+    const i = endpointAt(url, base, role);
+    const m = i >= 0 ? `<span class="method term" tabindex="0" data-tip="method:${i}:${esc(method)}">${esc(method)}</span>` : `<span class="method">${esc(method)}</span>`;
+    return `${m} ${role ? (i >= 0 ? `<span class="term url" tabindex="0" data-tip="endpoint:${i}" data-tip-title="${esc(url)}">${esc(url)}</span>` : esc(url)) : urlTip(url, i)}`;
+}
+
+function headers(h, base) {
     const rows = Object.entries(h ?? {});
     if (!rows.length) return `<p class="muted">No headers recorded.</p>`;
     return `<table class="kv"><tbody>${rows
-        .map(([k, v]) => `<tr><th class="o-${originOf(k)}" scope="row"><span class="term"${tipAttrs(k)}>${esc(k)}</span></th><td><code>${(glossary?.valueHeaders ?? []).includes(k.toLowerCase()) && !hiddenValue(v) ? markedHeader(v) : plain(v)}</code>${content.headers[k] ? `<div class="why">${esc(content.headers[k])}</div>` : ""}</td></tr>`)
+        .map(([k, v]) => `<tr><th class="o-${originOf(k)}" scope="row"><span class="term"${tipAttrs(k)}>${esc(k)}</span></th><td><code>${k.toLowerCase() === "location" && endpointAt(v, base) >= 0 ? urlTip(v, endpointAt(v, base)) : (glossary?.valueHeaders ?? []).includes(k.toLowerCase()) && !hiddenValue(v) ? markedHeader(v) : plain(v)}</code>${content.headers[k] ? `<div class="why">${esc(content.headers[k])}</div>` : ""}</td></tr>`)
         .join("")}</tbody></table>`;
 }
 
@@ -116,18 +140,18 @@ function requestTab(b) {
     if (b.ref.kind === "audit") {
         const e = b.ref.data;
         const ctx = Object.fromEntries(Object.entries({ sid: e.sid, client_id: e.clientId, user_id: e.userId, account: e.accountId, scopes: e.scopes, request_id: e.requestId }).filter(([, v]) => v !== undefined));
-        return `${originLegend()}<p class="url"><b>${esc(e.component)}</b> → <b>${esc(e.target ?? e.component)}</b> · ${esc(e.action)}</p><h3>Signed context passed to the service</h3>${code(ctx)}<p class="muted">The internal service receives neither the session header nor the token: only this context, signed by the gateway and valid for a few seconds.</p>`;
+        return `${originLegend()}<p class="url"><b>${esc(e.component)}</b> → <b>${esc(e.target ?? e.component)}</b> · ${internalAction(e)}</p><h3>Signed context passed to the service</h3>${code(ctx)}<p class="muted">The internal service receives neither the session header nor the token: only this context, signed by the gateway and valid for a few seconds.</p>`;
     }
     if (b.ref.kind !== "call") return `<p class="muted">Chat message: no HTTP request.</p>`;
     const c = b.ref.data;
-    return `${originLegend()}<p class="url"><span class="method">${esc(c.method)}</span> ${esc(c.url)}</p><h3>Header</h3>${headers(c.requestHeaders)}${c.requestBody !== undefined ? `<h3>Body</h3>${code(c.requestBody)}` : ""}`;
+    return `${originLegend()}<p class="url">${requestLine(c.method, c.url)}</p><h3>Header</h3>${headers(c.requestHeaders, c.url)}${c.requestBody !== undefined ? `<h3>Body</h3>${code(c.requestBody)}` : ""}`;
 }
 
 function responseTab(b) {
     if (b.ref.kind === "audit") return `<p class="lead">${esc(b.ref.data.outcome)}</p><p>${esc(b.ref.data.detail ?? "")}</p>`;
     if (b.ref.kind !== "call") return `<p class="muted">Chat message: no HTTP response.</p>`;
     const c = b.ref.data;
-    return `${originLegend()}<p class="lead status ${c.status === "error" || c.status >= 400 ? "ko" : "ok"}">${esc(statusMeaning(content, c))}</p>${c.error ? `<p>${esc(c.error)}</p>` : ""}<h3>Header</h3>${headers(c.responseHeaders)}${c.responseBody !== undefined ? `<h3>Body</h3>${code(c.responseBody)}` : ""}`;
+    return `${originLegend()}<p class="lead status ${c.status === "error" || c.status >= 400 ? "ko" : "ok"}">${esc(statusMeaning(content, c))}</p>${c.error ? `<p>${esc(c.error)}</p>` : ""}<h3>Header</h3>${headers(c.responseHeaders, c.url)}${c.responseBody !== undefined ? `<h3>Body</h3>${code(c.responseBody)}` : ""}`;
 }
 
 function credentialsTab(b) {
@@ -241,6 +265,7 @@ async function copy(text, btn) {
 async function init() {
     content = await (await fetch("explanations.json")).json();
     glossary = await (await fetch("glossary.json")).json().catch(() => undefined);
+    roles = hostRoles(await (await fetch("/api/config")).json().catch(() => ({})));
     document.addEventListener("detail:open", (e) => open(e.detail.index));
     dialog.addEventListener("close", () => {
         seq().select(current, relatedIndexes(seq().queue(), current)); // the row stays highlighted

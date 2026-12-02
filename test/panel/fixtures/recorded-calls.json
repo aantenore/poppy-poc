@@ -3,6 +3,7 @@
  "calls": [
   {
    "call": "GET /.well-known/poppy.json",
+   "url": "https://aurora-outdoor.localhost/.well-known/poppy.json",
    "status": 200,
    "responseBody": {
     "protocol_version": "1.0",
@@ -49,6 +50,7 @@
   },
   {
    "call": "GET /.well-known/oauth-authorization-server",
+   "url": "https://login.aurora-group.localhost/.well-known/oauth-authorization-server",
    "status": 200,
    "responseBody": {
     "authorization_endpoint": "https://login.aurora-group.localhost/auth",
@@ -113,6 +115,7 @@
   },
   {
    "call": "GET /.well-known/oauth-protected-resource",
+   "url": "https://aurora-outdoor.localhost/.well-known/oauth-protected-resource",
    "status": 200,
    "responseBody": {
     "resource": "https://aurora-outdoor.localhost",
@@ -128,6 +131,7 @@
   },
   {
    "call": "GET /openapi.json",
+   "url": "https://aurora-outdoor.localhost/openapi.json",
    "status": 200,
    "responseBody": {
     "openapi": "3.1.0",
@@ -1111,6 +1115,7 @@
   },
   {
    "call": "GET /api/v1/products",
+   "url": "https://aurora-outdoor.localhost/api/v1/products?q=jacket",
    "status": 200,
    "query": {
     "q": "jacket"
@@ -1167,44 +1172,45 @@
     "header": {
      "alg": "ES256",
      "typ": "poppy-session+jwt",
-     "kid": "jkem1HwDiKj1RMZSuchjCqQMAtTuVywi-zp_ElPIcWs",
+     "kid": "5X7AStJbtYhR-uUzeI14CpoGiZK7pW8lC3GppO9H0m8",
      "poppy_dlg": "eyJhbGciOiJF\u2026[signature redacted]"
     },
     "claims": {
-     "sid": "Q0aZPqcKWkMp-ij4EcPxig",
-     "sub": "usr_AUmOp9AtSHDYa2o7",
+     "sid": "hccBJFIs98EzRvs4tZ7sSA",
+     "sub": "usr_spWMIfB4--q5ub-A",
      "htm": "GET",
      "htu": "https://aurora-outdoor.localhost/api/v1/products",
      "iss": "https://demo-agent.localhost/agent.json",
      "aud": "https://login.aurora-group.localhost",
-     "iat": 1796227088,
-     "jti": "Kp-CpnIIpt0qTseqa3oQ9w"
+     "iat": 1796227677,
+     "jti": "uXtRU3DQLA0HSUj7lAth8g"
     }
    },
    "delegation": {
     "header": {
      "alg": "ES256",
      "typ": "poppy-delegation+jwt",
-     "kid": "vcNx1HBxn_7zyQhROOhI6-IQVcig3U4flMo4r75K3d8"
+     "kid": "G4K4aZDzJXwkO72rkQNmrm_F7Gos3H5bv213R7kxl5s"
     },
     "claims": {
      "cnf": {
       "jwk": {
        "kty": "EC",
-       "x": "ctFs9vry8oZV8iuqhfSrzRIL3rh_c1FfLf8hAVx-ORQ",
-       "y": "ouGz5DXSi4cUwQmGmSmZjTMubzrrfl_7wC35T7y_vhY",
+       "x": "C-0hXPeQlY7Ltlw6EfdX_H09SSnXGwWmJXjXY7cI5fc",
+       "y": "rVq1oizxRk0fInwy1b19yOZ3sD9WKL_9pQyLLbGDNMU",
        "crv": "P-256"
       }
      },
      "iss": "https://demo-agent.localhost/agent.json",
-     "iat": 1796226946,
-     "exp": 1796230546,
-     "jti": "wRJOdCBhs_WB1B94zYa80g"
+     "iat": 1796227547,
+     "exp": 1796231147,
+     "jti": "iT_XNtRoRWE5UftThdu1wQ"
     }
    }
   },
   {
    "call": "GET /api/v1/products/OUT-JKT-STORM/availability",
+   "url": "https://aurora-outdoor.localhost/api/v1/products/OUT-JKT-STORM/availability",
    "status": 200,
    "requestHeaders": {
     "accept": "application/json",
@@ -1242,44 +1248,45 @@
     "header": {
      "alg": "ES256",
      "typ": "poppy-session+jwt",
-     "kid": "jkem1HwDiKj1RMZSuchjCqQMAtTuVywi-zp_ElPIcWs",
+     "kid": "5X7AStJbtYhR-uUzeI14CpoGiZK7pW8lC3GppO9H0m8",
      "poppy_dlg": "eyJhbGciOiJF\u2026[signature redacted]"
     },
     "claims": {
-     "sid": "Q0aZPqcKWkMp-ij4EcPxig",
-     "sub": "usr_AUmOp9AtSHDYa2o7",
+     "sid": "hccBJFIs98EzRvs4tZ7sSA",
+     "sub": "usr_spWMIfB4--q5ub-A",
      "htm": "GET",
      "htu": "https://aurora-outdoor.localhost/api/v1/products/OUT-JKT-STORM/availability",
      "iss": "https://demo-agent.localhost/agent.json",
      "aud": "https://login.aurora-group.localhost",
-     "iat": 1796227088,
-     "jti": "_rKZx2W0Z7wYew1275cEGw"
+     "iat": 1796227677,
+     "jti": "Ua6-ObfwP7jzhs1bBdjNJQ"
     }
    },
    "delegation": {
     "header": {
      "alg": "ES256",
      "typ": "poppy-delegation+jwt",
-     "kid": "vcNx1HBxn_7zyQhROOhI6-IQVcig3U4flMo4r75K3d8"
+     "kid": "G4K4aZDzJXwkO72rkQNmrm_F7Gos3H5bv213R7kxl5s"
     },
     "claims": {
      "cnf": {
       "jwk": {
        "kty": "EC",
-       "x": "ctFs9vry8oZV8iuqhfSrzRIL3rh_c1FfLf8hAVx-ORQ",
-       "y": "ouGz5DXSi4cUwQmGmSmZjTMubzrrfl_7wC35T7y_vhY",
+       "x": "C-0hXPeQlY7Ltlw6EfdX_H09SSnXGwWmJXjXY7cI5fc",
+       "y": "rVq1oizxRk0fInwy1b19yOZ3sD9WKL_9pQyLLbGDNMU",
        "crv": "P-256"
       }
      },
      "iss": "https://demo-agent.localhost/agent.json",
-     "iat": 1796226946,
-     "exp": 1796230546,
-     "jti": "wRJOdCBhs_WB1B94zYa80g"
+     "iat": 1796227547,
+     "exp": 1796231147,
+     "jti": "iT_XNtRoRWE5UftThdu1wQ"
     }
    }
   },
   {
    "call": "POST /mcp",
+   "url": "https://aurora-outdoor.localhost/mcp",
    "status": 200,
    "requestHeaders": {
     "accept": "application/json, text/event-stream",
@@ -1323,44 +1330,45 @@
     "header": {
      "alg": "ES256",
      "typ": "poppy-session+jwt",
-     "kid": "jkem1HwDiKj1RMZSuchjCqQMAtTuVywi-zp_ElPIcWs",
+     "kid": "5X7AStJbtYhR-uUzeI14CpoGiZK7pW8lC3GppO9H0m8",
      "poppy_dlg": "eyJhbGciOiJF\u2026[signature redacted]"
     },
     "claims": {
-     "sid": "Q0aZPqcKWkMp-ij4EcPxig",
-     "sub": "usr_AUmOp9AtSHDYa2o7",
+     "sid": "hccBJFIs98EzRvs4tZ7sSA",
+     "sub": "usr_spWMIfB4--q5ub-A",
      "htm": "POST",
      "htu": "https://aurora-outdoor.localhost/mcp",
      "iss": "https://demo-agent.localhost/agent.json",
      "aud": "https://login.aurora-group.localhost",
-     "iat": 1796227088,
-     "jti": "YRksObXpLezZIiU2DH6zlg"
+     "iat": 1796227677,
+     "jti": "AcfY7eq_2H6T60cwMLo80w"
     }
    },
    "delegation": {
     "header": {
      "alg": "ES256",
      "typ": "poppy-delegation+jwt",
-     "kid": "vcNx1HBxn_7zyQhROOhI6-IQVcig3U4flMo4r75K3d8"
+     "kid": "G4K4aZDzJXwkO72rkQNmrm_F7Gos3H5bv213R7kxl5s"
     },
     "claims": {
      "cnf": {
       "jwk": {
        "kty": "EC",
-       "x": "ctFs9vry8oZV8iuqhfSrzRIL3rh_c1FfLf8hAVx-ORQ",
-       "y": "ouGz5DXSi4cUwQmGmSmZjTMubzrrfl_7wC35T7y_vhY",
+       "x": "C-0hXPeQlY7Ltlw6EfdX_H09SSnXGwWmJXjXY7cI5fc",
+       "y": "rVq1oizxRk0fInwy1b19yOZ3sD9WKL_9pQyLLbGDNMU",
        "crv": "P-256"
       }
      },
      "iss": "https://demo-agent.localhost/agent.json",
-     "iat": 1796226946,
-     "exp": 1796230546,
-     "jti": "wRJOdCBhs_WB1B94zYa80g"
+     "iat": 1796227547,
+     "exp": 1796231147,
+     "jti": "iT_XNtRoRWE5UftThdu1wQ"
     }
    }
   },
   {
    "call": "POST /mcp",
+   "url": "https://aurora-outdoor.localhost/mcp",
    "status": 202,
    "requestHeaders": {
     "accept": "application/json, text/event-stream",
@@ -1379,44 +1387,45 @@
     "header": {
      "alg": "ES256",
      "typ": "poppy-session+jwt",
-     "kid": "jkem1HwDiKj1RMZSuchjCqQMAtTuVywi-zp_ElPIcWs",
+     "kid": "5X7AStJbtYhR-uUzeI14CpoGiZK7pW8lC3GppO9H0m8",
      "poppy_dlg": "eyJhbGciOiJF\u2026[signature redacted]"
     },
     "claims": {
-     "sid": "Q0aZPqcKWkMp-ij4EcPxig",
-     "sub": "usr_AUmOp9AtSHDYa2o7",
+     "sid": "hccBJFIs98EzRvs4tZ7sSA",
+     "sub": "usr_spWMIfB4--q5ub-A",
      "htm": "POST",
      "htu": "https://aurora-outdoor.localhost/mcp",
      "iss": "https://demo-agent.localhost/agent.json",
      "aud": "https://login.aurora-group.localhost",
-     "iat": 1796227088,
-     "jti": "efNuS4DuDIvN9hHSW0RRVQ"
+     "iat": 1796227677,
+     "jti": "AMKRJsxvK_b6-Aog4b0X3w"
     }
    },
    "delegation": {
     "header": {
      "alg": "ES256",
      "typ": "poppy-delegation+jwt",
-     "kid": "vcNx1HBxn_7zyQhROOhI6-IQVcig3U4flMo4r75K3d8"
+     "kid": "G4K4aZDzJXwkO72rkQNmrm_F7Gos3H5bv213R7kxl5s"
     },
     "claims": {
      "cnf": {
       "jwk": {
        "kty": "EC",
-       "x": "ctFs9vry8oZV8iuqhfSrzRIL3rh_c1FfLf8hAVx-ORQ",
-       "y": "ouGz5DXSi4cUwQmGmSmZjTMubzrrfl_7wC35T7y_vhY",
+       "x": "C-0hXPeQlY7Ltlw6EfdX_H09SSnXGwWmJXjXY7cI5fc",
+       "y": "rVq1oizxRk0fInwy1b19yOZ3sD9WKL_9pQyLLbGDNMU",
        "crv": "P-256"
       }
      },
      "iss": "https://demo-agent.localhost/agent.json",
-     "iat": 1796226946,
-     "exp": 1796230546,
-     "jti": "wRJOdCBhs_WB1B94zYa80g"
+     "iat": 1796227547,
+     "exp": 1796231147,
+     "jti": "iT_XNtRoRWE5UftThdu1wQ"
     }
    }
   },
   {
    "call": "POST /mcp",
+   "url": "https://aurora-outdoor.localhost/mcp",
    "status": 200,
    "requestHeaders": {
     "accept": "application/json, text/event-stream",
@@ -1495,44 +1504,45 @@
     "header": {
      "alg": "ES256",
      "typ": "poppy-session+jwt",
-     "kid": "jkem1HwDiKj1RMZSuchjCqQMAtTuVywi-zp_ElPIcWs",
+     "kid": "5X7AStJbtYhR-uUzeI14CpoGiZK7pW8lC3GppO9H0m8",
      "poppy_dlg": "eyJhbGciOiJF\u2026[signature redacted]"
     },
     "claims": {
-     "sid": "Q0aZPqcKWkMp-ij4EcPxig",
-     "sub": "usr_AUmOp9AtSHDYa2o7",
+     "sid": "hccBJFIs98EzRvs4tZ7sSA",
+     "sub": "usr_spWMIfB4--q5ub-A",
      "htm": "POST",
      "htu": "https://aurora-outdoor.localhost/mcp",
      "iss": "https://demo-agent.localhost/agent.json",
      "aud": "https://login.aurora-group.localhost",
-     "iat": 1796227088,
-     "jti": "LaGA0-A9APlQ-OjhdEPJ4A"
+     "iat": 1796227677,
+     "jti": "m7nLH7j3SbVtOvdNslG7WA"
     }
    },
    "delegation": {
     "header": {
      "alg": "ES256",
      "typ": "poppy-delegation+jwt",
-     "kid": "vcNx1HBxn_7zyQhROOhI6-IQVcig3U4flMo4r75K3d8"
+     "kid": "G4K4aZDzJXwkO72rkQNmrm_F7Gos3H5bv213R7kxl5s"
     },
     "claims": {
      "cnf": {
       "jwk": {
        "kty": "EC",
-       "x": "ctFs9vry8oZV8iuqhfSrzRIL3rh_c1FfLf8hAVx-ORQ",
-       "y": "ouGz5DXSi4cUwQmGmSmZjTMubzrrfl_7wC35T7y_vhY",
+       "x": "C-0hXPeQlY7Ltlw6EfdX_H09SSnXGwWmJXjXY7cI5fc",
+       "y": "rVq1oizxRk0fInwy1b19yOZ3sD9WKL_9pQyLLbGDNMU",
        "crv": "P-256"
       }
      },
      "iss": "https://demo-agent.localhost/agent.json",
-     "iat": 1796226946,
-     "exp": 1796230546,
-     "jti": "wRJOdCBhs_WB1B94zYa80g"
+     "iat": 1796227547,
+     "exp": 1796231147,
+     "jti": "iT_XNtRoRWE5UftThdu1wQ"
     }
    }
   },
   {
    "call": "POST /mcp",
+   "url": "https://aurora-outdoor.localhost/mcp",
    "status": 200,
    "requestHeaders": {
     "accept": "application/json, text/event-stream",
@@ -1595,44 +1605,45 @@
     "header": {
      "alg": "ES256",
      "typ": "poppy-session+jwt",
-     "kid": "jkem1HwDiKj1RMZSuchjCqQMAtTuVywi-zp_ElPIcWs",
+     "kid": "5X7AStJbtYhR-uUzeI14CpoGiZK7pW8lC3GppO9H0m8",
      "poppy_dlg": "eyJhbGciOiJF\u2026[signature redacted]"
     },
     "claims": {
-     "sid": "Q0aZPqcKWkMp-ij4EcPxig",
-     "sub": "usr_AUmOp9AtSHDYa2o7",
+     "sid": "hccBJFIs98EzRvs4tZ7sSA",
+     "sub": "usr_spWMIfB4--q5ub-A",
      "htm": "POST",
      "htu": "https://aurora-outdoor.localhost/mcp",
      "iss": "https://demo-agent.localhost/agent.json",
      "aud": "https://login.aurora-group.localhost",
-     "iat": 1796227088,
-     "jti": "pT3A1D3tQLWI9fdgS2g3pg"
+     "iat": 1796227677,
+     "jti": "UFlYmgEy9pp6dtbP6ZCDMA"
     }
    },
    "delegation": {
     "header": {
      "alg": "ES256",
      "typ": "poppy-delegation+jwt",
-     "kid": "vcNx1HBxn_7zyQhROOhI6-IQVcig3U4flMo4r75K3d8"
+     "kid": "G4K4aZDzJXwkO72rkQNmrm_F7Gos3H5bv213R7kxl5s"
     },
     "claims": {
      "cnf": {
       "jwk": {
        "kty": "EC",
-       "x": "ctFs9vry8oZV8iuqhfSrzRIL3rh_c1FfLf8hAVx-ORQ",
-       "y": "ouGz5DXSi4cUwQmGmSmZjTMubzrrfl_7wC35T7y_vhY",
+       "x": "C-0hXPeQlY7Ltlw6EfdX_H09SSnXGwWmJXjXY7cI5fc",
+       "y": "rVq1oizxRk0fInwy1b19yOZ3sD9WKL_9pQyLLbGDNMU",
        "crv": "P-256"
       }
      },
      "iss": "https://demo-agent.localhost/agent.json",
-     "iat": 1796226946,
-     "exp": 1796230546,
-     "jti": "wRJOdCBhs_WB1B94zYa80g"
+     "iat": 1796227547,
+     "exp": 1796231147,
+     "jti": "iT_XNtRoRWE5UftThdu1wQ"
     }
    }
   },
   {
    "call": "GET /api/v1/products",
+   "url": "https://aurora-outdoor.localhost/api/v1/products?q=jacket",
    "status": 200,
    "query": {
     "q": "jacket"
@@ -1689,44 +1700,45 @@
     "header": {
      "alg": "ES256",
      "typ": "poppy-session+jwt",
-     "kid": "jkem1HwDiKj1RMZSuchjCqQMAtTuVywi-zp_ElPIcWs",
+     "kid": "5X7AStJbtYhR-uUzeI14CpoGiZK7pW8lC3GppO9H0m8",
      "poppy_dlg": "eyJhbGciOiJF\u2026[signature redacted]"
     },
     "claims": {
-     "sid": "Q0aZPqcKWkMp-ij4EcPxig",
-     "sub": "usr_AUmOp9AtSHDYa2o7",
+     "sid": "hccBJFIs98EzRvs4tZ7sSA",
+     "sub": "usr_spWMIfB4--q5ub-A",
      "htm": "GET",
      "htu": "https://aurora-outdoor.localhost/api/v1/products",
      "iss": "https://demo-agent.localhost/agent.json",
      "aud": "https://login.aurora-group.localhost",
-     "iat": 1796227088,
-     "jti": "xYiNgawRe04fr9O2OLz-wg"
+     "iat": 1796227677,
+     "jti": "NtzNSdo8DZNWdDICBBBD8w"
     }
    },
    "delegation": {
     "header": {
      "alg": "ES256",
      "typ": "poppy-delegation+jwt",
-     "kid": "vcNx1HBxn_7zyQhROOhI6-IQVcig3U4flMo4r75K3d8"
+     "kid": "G4K4aZDzJXwkO72rkQNmrm_F7Gos3H5bv213R7kxl5s"
     },
     "claims": {
      "cnf": {
       "jwk": {
        "kty": "EC",
-       "x": "ctFs9vry8oZV8iuqhfSrzRIL3rh_c1FfLf8hAVx-ORQ",
-       "y": "ouGz5DXSi4cUwQmGmSmZjTMubzrrfl_7wC35T7y_vhY",
+       "x": "C-0hXPeQlY7Ltlw6EfdX_H09SSnXGwWmJXjXY7cI5fc",
+       "y": "rVq1oizxRk0fInwy1b19yOZ3sD9WKL_9pQyLLbGDNMU",
        "crv": "P-256"
       }
      },
      "iss": "https://demo-agent.localhost/agent.json",
-     "iat": 1796226946,
-     "exp": 1796230546,
-     "jti": "wRJOdCBhs_WB1B94zYa80g"
+     "iat": 1796227547,
+     "exp": 1796231147,
+     "jti": "iT_XNtRoRWE5UftThdu1wQ"
     }
    }
   },
   {
    "call": "POST /api/v1/cart/items",
+   "url": "https://aurora-outdoor.localhost/api/v1/cart/items",
    "status": 201,
    "requestHeaders": {
     "accept": "application/json",
@@ -1765,44 +1777,45 @@
     "header": {
      "alg": "ES256",
      "typ": "poppy-session+jwt",
-     "kid": "jkem1HwDiKj1RMZSuchjCqQMAtTuVywi-zp_ElPIcWs",
+     "kid": "5X7AStJbtYhR-uUzeI14CpoGiZK7pW8lC3GppO9H0m8",
      "poppy_dlg": "eyJhbGciOiJF\u2026[signature redacted]"
     },
     "claims": {
-     "sid": "Q0aZPqcKWkMp-ij4EcPxig",
-     "sub": "usr_AUmOp9AtSHDYa2o7",
+     "sid": "hccBJFIs98EzRvs4tZ7sSA",
+     "sub": "usr_spWMIfB4--q5ub-A",
      "htm": "POST",
      "htu": "https://aurora-outdoor.localhost/api/v1/cart/items",
      "iss": "https://demo-agent.localhost/agent.json",
      "aud": "https://login.aurora-group.localhost",
-     "iat": 1796227088,
-     "jti": "80BlVeRJWp77ObcpLa9V9g"
+     "iat": 1796227677,
+     "jti": "aW2g7kQqtTUkJDHgflybzw"
     }
    },
    "delegation": {
     "header": {
      "alg": "ES256",
      "typ": "poppy-delegation+jwt",
-     "kid": "vcNx1HBxn_7zyQhROOhI6-IQVcig3U4flMo4r75K3d8"
+     "kid": "G4K4aZDzJXwkO72rkQNmrm_F7Gos3H5bv213R7kxl5s"
     },
     "claims": {
      "cnf": {
       "jwk": {
        "kty": "EC",
-       "x": "ctFs9vry8oZV8iuqhfSrzRIL3rh_c1FfLf8hAVx-ORQ",
-       "y": "ouGz5DXSi4cUwQmGmSmZjTMubzrrfl_7wC35T7y_vhY",
+       "x": "C-0hXPeQlY7Ltlw6EfdX_H09SSnXGwWmJXjXY7cI5fc",
+       "y": "rVq1oizxRk0fInwy1b19yOZ3sD9WKL_9pQyLLbGDNMU",
        "crv": "P-256"
       }
      },
      "iss": "https://demo-agent.localhost/agent.json",
-     "iat": 1796226946,
-     "exp": 1796230546,
-     "jti": "wRJOdCBhs_WB1B94zYa80g"
+     "iat": 1796227547,
+     "exp": 1796231147,
+     "jti": "iT_XNtRoRWE5UftThdu1wQ"
     }
    }
   },
   {
    "call": "GET /api/v1/orders",
+   "url": "https://aurora-outdoor.localhost/api/v1/orders",
    "status": 401,
    "requestHeaders": {
     "accept": "application/json",
@@ -1821,44 +1834,45 @@
     "header": {
      "alg": "ES256",
      "typ": "poppy-session+jwt",
-     "kid": "jkem1HwDiKj1RMZSuchjCqQMAtTuVywi-zp_ElPIcWs",
+     "kid": "5X7AStJbtYhR-uUzeI14CpoGiZK7pW8lC3GppO9H0m8",
      "poppy_dlg": "eyJhbGciOiJF\u2026[signature redacted]"
     },
     "claims": {
-     "sid": "Q0aZPqcKWkMp-ij4EcPxig",
-     "sub": "usr_AUmOp9AtSHDYa2o7",
+     "sid": "hccBJFIs98EzRvs4tZ7sSA",
+     "sub": "usr_spWMIfB4--q5ub-A",
      "htm": "GET",
      "htu": "https://aurora-outdoor.localhost/api/v1/orders",
      "iss": "https://demo-agent.localhost/agent.json",
      "aud": "https://login.aurora-group.localhost",
-     "iat": 1796227088,
-     "jti": "IeTiDWLXLd0lLICafe7iag"
+     "iat": 1796227677,
+     "jti": "-ZkUsyqiQdtKcdNFUdS4lw"
     }
    },
    "delegation": {
     "header": {
      "alg": "ES256",
      "typ": "poppy-delegation+jwt",
-     "kid": "vcNx1HBxn_7zyQhROOhI6-IQVcig3U4flMo4r75K3d8"
+     "kid": "G4K4aZDzJXwkO72rkQNmrm_F7Gos3H5bv213R7kxl5s"
     },
     "claims": {
      "cnf": {
       "jwk": {
        "kty": "EC",
-       "x": "ctFs9vry8oZV8iuqhfSrzRIL3rh_c1FfLf8hAVx-ORQ",
-       "y": "ouGz5DXSi4cUwQmGmSmZjTMubzrrfl_7wC35T7y_vhY",
+       "x": "C-0hXPeQlY7Ltlw6EfdX_H09SSnXGwWmJXjXY7cI5fc",
+       "y": "rVq1oizxRk0fInwy1b19yOZ3sD9WKL_9pQyLLbGDNMU",
        "crv": "P-256"
       }
      },
      "iss": "https://demo-agent.localhost/agent.json",
-     "iat": 1796226946,
-     "exp": 1796230546,
-     "jti": "wRJOdCBhs_WB1B94zYa80g"
+     "iat": 1796227547,
+     "exp": 1796231147,
+     "jti": "iT_XNtRoRWE5UftThdu1wQ"
     }
    }
   },
   {
    "call": "POST /request",
+   "url": "https://login.aurora-group.localhost/request",
    "status": 201,
    "requestHeaders": {
     "accept": "application/json",
@@ -1873,8 +1887,8 @@
     "client_id": "https://demo-agent.localhost/agent.json",
     "redirect_uri": "https://demo-agent.localhost/oauth/callback",
     "scope": "orders:read orders:create returns:create",
-    "state": "93KMRJRxy5s3_rEF6Y65GA",
-    "code_challenge": "Q-7ODzhpgbX38kUOPak_3DN7DCDp02UripyTJ4HfQmo",
+    "state": "65_u2bsjlzAwCejW33ybjA",
+    "code_challenge": "v61jFZ5DxPRqnFradwGRqFAyWRtjXSdpHlvjold8ly8",
     "code_challenge_method": "S256",
     "prompt": "consent",
     "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
@@ -1882,29 +1896,30 @@
    },
    "responseBody": {
     "expires_in": 60,
-    "request_uri": "urn:ietf:params:oauth:request_uri:ejM6Rw_8dqqe450dr1FrIU4VMeNMT798hFR-5zmdbKB"
+    "request_uri": "urn:ietf:params:oauth:request_uri:gq12KUAvyZaDXUzqLWwFc2qtYuhAlGf5Mai13GQ472q"
    },
    "clientAssertion": {
     "header": {
      "alg": "ES256",
-     "kid": "vcNx1HBxn_7zyQhROOhI6-IQVcig3U4flMo4r75K3d8"
+     "kid": "G4K4aZDzJXwkO72rkQNmrm_F7Gos3H5bv213R7kxl5s"
     },
     "claims": {
      "iss": "https://demo-agent.localhost/agent.json",
      "sub": "https://demo-agent.localhost/agent.json",
      "aud": "https://login.aurora-group.localhost",
-     "iat": 1796227088,
-     "exp": 1796227208,
-     "jti": "dcfCyBajzwF0V6gNNm8RMA"
+     "iat": 1796227677,
+     "exp": 1796227797,
+     "jti": "fi1bzQ5w0VRKOnReI7ySxQ"
     }
    }
   },
   {
    "call": "GET /auth",
+   "url": "https://login.aurora-group.localhost/auth?client_id=https%3A%2F%2Fdemo-agent.localhost%2Fagent.json&request_uri=urn%3Aietf%3Aparams%3Aoauth%3Arequest_uri%3Agq12KUAvyZaDXUzqLWwFc2qtYuhAlGf5Mai13GQ472q",
    "status": 303,
    "query": {
     "client_id": "https://demo-agent.localhost/agent.json",
-    "request_uri": "urn:ietf:params:oauth:request_uri:ejM6Rw_8dqqe450dr1FrIU4VMeNMT798hFR-5zmdbKB"
+    "request_uri": "urn:ietf:params:oauth:request_uri:gq12KUAvyZaDXUzqLWwFc2qtYuhAlGf5Mai13GQ472q"
    },
    "requestHeaders": {
     "accept": "text/html"
@@ -1912,13 +1927,14 @@
    "responseHeaders": {
     "content-type": "text/html; charset=utf-8",
     "cache-control": "no-store",
-    "location": "/interaction/mq-Ig7istGP4yM9QLNKREwUVqQ1D_Z5mw2hgx_377Hs",
+    "location": "/interaction/lGHenQsrvJ6D5hhfJTbpCND_jZA9reZH4wzAF0yXjbm",
     "set-cookie": "_interaction=[redacted \u00b7 cookie \u00b7 43 characters]; path=[redacted \u00b7 cookie \u00b7 56 characters]; expires=[redacted \u00b7 cookie \u00b7 29 characters]; samesite=[redacted \u00b7 cookie \u00b7 3 characters]; secure; httponly, _interaction.sig=[redacted \u00b7 cookie \u00b7 27 characters]; path=[redacted \u00b7 cookie \u00b7 56 characters]; expires=[redacted \u00b7 cookie \u00b7 29 characters]; samesite=[redacted \u00b7 cookie \u00b7 3 characters]; secure; httponly, _interaction_resume=[redacted \u00b7 cookie \u00b7 43 characters]; path=[redacted \u00b7 cookie \u00b7 49 characters]; expires=[redacted \u00b7 cookie \u00b7 29 characters]; samesite=[redacted \u00b7 cookie \u00b7 3 characters]; secure; httponly, _interaction_resume.sig=[redacted \u00b7 cookie \u00b7 27 characters]; path=[redacted \u00b7 cookie \u00b7 49 characters]; expires=[redacted \u00b7 cookie \u00b7 29 characters]; samesite=[redacted \u00b7 cookie \u00b7 3 characters]; secure; httponly"
    },
-   "responseBody": "Redirecting to /interaction/mq-Ig7istGP4yM9QLNKREwUVqQ1D_Z5mw2hgx_377Hs."
+   "responseBody": "Redirecting to /interaction/lGHenQsrvJ6D5hhfJTbpCND_jZA9reZH4wzAF0yXjbm."
   },
   {
-   "call": "GET /interaction/mq-Ig7istGP4yM9QLNKREwUVqQ1D_Z5mw2hgx_377Hs",
+   "call": "GET /interaction/lGHenQsrvJ6D5hhfJTbpCND_jZA9reZH4wzAF0yXjbm",
+   "url": "https://login.aurora-group.localhost/interaction/lGHenQsrvJ6D5hhfJTbpCND_jZA9reZH4wzAF0yXjbm",
    "status": 200,
    "requestHeaders": {
     "accept": "text/html",
@@ -1931,7 +1947,8 @@
    "responseBody": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Sign in</title>\n<style>body{font-family:system-ui,sans-serif;max-width:34rem;margin:2rem auto;padding:0 1rem;line-height:1.5}\n.warn{background:#fff4d6;border:1px solid #e0b84d;padding:.6rem .8rem;border-radius:6px}\nlabel{display:block;margin:.4rem 0}button{padding:.5rem 1rem;margin-right:.5rem}.hint{color:#555;font-size:.9em}</style></head>\n<body><p class=\"hint\">Aurora Retail Group \u00b7 sign-in</p><h1>Demo Agent wants to connect to y"
   },
   {
-   "call": "POST /interaction/mq-Ig7istGP4yM9QLNKREwUVqQ1D_Z5mw2hgx_377Hs/login",
+   "call": "POST /interaction/lGHenQsrvJ6D5hhfJTbpCND_jZA9reZH4wzAF0yXjbm/login",
+   "url": "https://login.aurora-group.localhost/interaction/lGHenQsrvJ6D5hhfJTbpCND_jZA9reZH4wzAF0yXjbm/login",
    "status": 303,
    "requestHeaders": {
     "accept": "text/html",
@@ -1939,7 +1956,7 @@
     "content-type": "application/x-www-form-urlencoded"
    },
    "responseHeaders": {
-    "location": "https://login.aurora-group.localhost/auth/mq-Ig7istGP4yM9QLNKREwUVqQ1D_Z5mw2hgx_377Hs"
+    "location": "https://login.aurora-group.localhost/auth/lGHenQsrvJ6D5hhfJTbpCND_jZA9reZH4wzAF0yXjbm"
    },
    "requestBody": {
     "username": "marta",
@@ -1947,7 +1964,8 @@
    }
   },
   {
-   "call": "GET /auth/mq-Ig7istGP4yM9QLNKREwUVqQ1D_Z5mw2hgx_377Hs",
+   "call": "GET /auth/lGHenQsrvJ6D5hhfJTbpCND_jZA9reZH4wzAF0yXjbm",
+   "url": "https://login.aurora-group.localhost/auth/lGHenQsrvJ6D5hhfJTbpCND_jZA9reZH4wzAF0yXjbm",
    "status": 303,
    "requestHeaders": {
     "accept": "text/html",
@@ -1956,13 +1974,14 @@
    "responseHeaders": {
     "content-type": "text/html; charset=utf-8",
     "cache-control": "no-store",
-    "location": "/interaction/jvY79FodBXCQ9mFPmqg1OW1Ce85Kh5vlselXdM2ZXVm",
+    "location": "/interaction/ZzTlMT9ETXPvugohoVwaNqGV0TfWejCxQEWi8bUAPhb",
     "set-cookie": "_interaction_resume=; path=[redacted \u00b7 cookie \u00b7 49 characters]; expires=[redacted \u00b7 cookie \u00b7 29 characters]; samesite=[redacted \u00b7 cookie \u00b7 3 characters]; secure; httponly, _interaction_resume.sig=[redacted \u00b7 cookie \u00b7 27 characters]; path=[redacted \u00b7 cookie \u00b7 49 characters]; expires=[redacted \u00b7 cookie \u00b7 29 characters]; samesite=[redacted \u00b7 cookie \u00b7 3 characters]; secure; httponly, _interaction=[redacted \u00b7 cookie \u00b7 43 characters]; path=[redacted \u00b7 cookie \u00b7 56 characters]; expires=[redacted \u00b7 cookie \u00b7 29 characters]; samesite=[redacted \u00b7 cookie \u00b7 3 characters]; secure; httponly, _interaction.sig=[redacted \u00b7 cookie \u00b7 27 characters]; path=[redacted \u00b7 cookie \u00b7 56 characters]; expires=[redacted \u00b7 cookie \u00b7 29 characters]; samesite=[redacted \u00b7 cookie \u00b7 3 characters]; secure; httponly, _interaction_resume=[redacted \u00b7 cookie \u00b7 43 characters]; path=[redacted \u00b7 cookie \u00b7 49 characters]; expires=[redacted \u00b7 cookie \u00b7 29 characters]; samesite=[redacted \u00b7 cookie \u00b7 3 characters]; secure; httponly, _interaction_resume.sig=[redacted \u00b7 cookie \u00b7 27 characters]; path=[redacted \u00b7 cookie \u00b7 49 characters]; expires=[redacted \u00b7 cookie \u00b7 29 characters]; samesite=[redacted \u00b7 cookie \u00b7 3 characters]; secure; httponly, _session=[redacted \u00b7 cookie \u00b7 43 characters]; path=[redacted \u00b7 cookie \u00b7 1 characters]; samesite=[redacted \u00b7 cookie \u00b7 3 characters]; secure; httponly; expires=[redacted \u00b7 cookie \u00b7 71 characters]; path=[redacted \u00b7 cookie \u00b7 1 characters]; samesite=[redacted \u00b7 cookie \u00b7 3 characters]; secure; httponly; expires=[redacted \u00b7 cookie \u00b7 29 characters]"
    },
-   "responseBody": "Redirecting to /interaction/jvY79FodBXCQ9mFPmqg1OW1Ce85Kh5vlselXdM2ZXVm."
+   "responseBody": "Redirecting to /interaction/ZzTlMT9ETXPvugohoVwaNqGV0TfWejCxQEWi8bUAPhb."
   },
   {
-   "call": "GET /interaction/jvY79FodBXCQ9mFPmqg1OW1Ce85Kh5vlselXdM2ZXVm",
+   "call": "GET /interaction/ZzTlMT9ETXPvugohoVwaNqGV0TfWejCxQEWi8bUAPhb",
+   "url": "https://login.aurora-group.localhost/interaction/ZzTlMT9ETXPvugohoVwaNqGV0TfWejCxQEWi8bUAPhb",
    "status": 200,
    "requestHeaders": {
     "accept": "text/html",
@@ -1975,7 +1994,8 @@
    "responseBody": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Authorize</title>\n<style>body{font-family:system-ui,sans-serif;max-width:34rem;margin:2rem auto;padding:0 1rem;line-height:1.5}\n.warn{background:#fff4d6;border:1px solid #e0b84d;padding:.6rem .8rem;border-radius:6px}\nlabel{display:block;margin:.4rem 0}button{padding:.5rem 1rem;margin-right:.5rem}.hint{color:#555;font-size:.9em}</style></head>\n<body><p class=\"hint\">Aurora Retail Group \u00b7 sign-in</p><h1>Demo Agent wants to connect to"
   },
   {
-   "call": "POST /interaction/jvY79FodBXCQ9mFPmqg1OW1Ce85Kh5vlselXdM2ZXVm/confirm",
+   "call": "POST /interaction/ZzTlMT9ETXPvugohoVwaNqGV0TfWejCxQEWi8bUAPhb/confirm",
+   "url": "https://login.aurora-group.localhost/interaction/ZzTlMT9ETXPvugohoVwaNqGV0TfWejCxQEWi8bUAPhb/confirm",
    "status": 303,
    "requestHeaders": {
     "accept": "text/html",
@@ -1983,7 +2003,7 @@
     "content-type": "application/x-www-form-urlencoded"
    },
    "responseHeaders": {
-    "location": "https://login.aurora-group.localhost/auth/jvY79FodBXCQ9mFPmqg1OW1Ce85Kh5vlselXdM2ZXVm"
+    "location": "https://login.aurora-group.localhost/auth/ZzTlMT9ETXPvugohoVwaNqGV0TfWejCxQEWi8bUAPhb"
    },
    "requestBody": {
     "scope": [
@@ -1994,7 +2014,8 @@
    }
   },
   {
-   "call": "GET /auth/jvY79FodBXCQ9mFPmqg1OW1Ce85Kh5vlselXdM2ZXVm",
+   "call": "GET /auth/ZzTlMT9ETXPvugohoVwaNqGV0TfWejCxQEWi8bUAPhb",
+   "url": "https://login.aurora-group.localhost/auth/ZzTlMT9ETXPvugohoVwaNqGV0TfWejCxQEWi8bUAPhb",
    "status": 303,
    "requestHeaders": {
     "accept": "text/html",
@@ -2003,13 +2024,14 @@
    "responseHeaders": {
     "content-type": "text/html; charset=utf-8",
     "cache-control": "no-store",
-    "location": "https://demo-agent.localhost/oauth/callback?code=[redacted \u00b7 authorization code \u00b7 43 characters]&state=93KMRJRxy5s3_rEF6Y65GA&iss=https%3A%2F%2Flogin.aurora-group.localhost",
+    "location": "https://demo-agent.localhost/oauth/callback?code=[redacted \u00b7 authorization code \u00b7 43 characters]&state=65_u2bsjlzAwCejW33ybjA&iss=https%3A%2F%2Flogin.aurora-group.localhost",
     "set-cookie": "_interaction_resume=; path=[redacted \u00b7 cookie \u00b7 49 characters]; expires=[redacted \u00b7 cookie \u00b7 29 characters]; samesite=[redacted \u00b7 cookie \u00b7 3 characters]; secure; httponly, _interaction_resume.sig=[redacted \u00b7 cookie \u00b7 27 characters]; path=[redacted \u00b7 cookie \u00b7 49 characters]; expires=[redacted \u00b7 cookie \u00b7 29 characters]; samesite=[redacted \u00b7 cookie \u00b7 3 characters]; secure; httponly, _session=[redacted \u00b7 cookie \u00b7 43 characters]; path=[redacted \u00b7 cookie \u00b7 1 characters]; samesite=[redacted \u00b7 cookie \u00b7 3 characters]; secure; httponly; expires=[redacted \u00b7 cookie \u00b7 71 characters]; path=[redacted \u00b7 cookie \u00b7 1 characters]; samesite=[redacted \u00b7 cookie \u00b7 3 characters]; secure; httponly; expires=[redacted \u00b7 cookie \u00b7 29 characters]"
    },
-   "responseBody": "Redirecting to https://demo-agent.localhost/oauth/callback?code=Iz5v2MrDdPqHSW04JBpv2GuBbycvPVHEx93VlBjyKPE&amp;state=93KMRJRxy5s3_rEF6Y65GA&amp;iss=https%3A%2F%2Flogin.aurora-group.localhost."
+   "responseBody": "Redirecting to https://demo-agent.localhost/oauth/callback?code=Y9tQxV27-rOWBnkPEJaVeu9SOk_h3dwF8ORG58VJjcE&amp;state=65_u2bsjlzAwCejW33ybjA&amp;iss=https%3A%2F%2Flogin.aurora-group.localhost."
   },
   {
    "call": "POST /token",
+   "url": "https://login.aurora-group.localhost/token",
    "status": 200,
    "requestHeaders": {
     "accept": "application/json",
@@ -2038,20 +2060,21 @@
    "clientAssertion": {
     "header": {
      "alg": "ES256",
-     "kid": "vcNx1HBxn_7zyQhROOhI6-IQVcig3U4flMo4r75K3d8"
+     "kid": "G4K4aZDzJXwkO72rkQNmrm_F7Gos3H5bv213R7kxl5s"
     },
     "claims": {
      "iss": "https://demo-agent.localhost/agent.json",
      "sub": "https://demo-agent.localhost/agent.json",
      "aud": "https://login.aurora-group.localhost",
-     "iat": 1796227088,
-     "exp": 1796227208,
-     "jti": "scOJHuOaMn2dxpkRYjUXww"
+     "iat": 1796227677,
+     "exp": 1796227797,
+     "jti": "PkAGVErzbgrL_F89nK8eWQ"
     }
    }
   },
   {
    "call": "GET /api/v1/orders",
+   "url": "https://aurora-outdoor.localhost/api/v1/orders",
    "status": 200,
    "requestHeaders": {
     "accept": "application/json",
@@ -2139,45 +2162,46 @@
     "header": {
      "alg": "ES256",
      "typ": "poppy-session+jwt",
-     "kid": "jkem1HwDiKj1RMZSuchjCqQMAtTuVywi-zp_ElPIcWs",
+     "kid": "5X7AStJbtYhR-uUzeI14CpoGiZK7pW8lC3GppO9H0m8",
      "poppy_dlg": "eyJhbGciOiJF\u2026[signature redacted]"
     },
     "claims": {
-     "sid": "Q0aZPqcKWkMp-ij4EcPxig",
-     "sub": "usr_AUmOp9AtSHDYa2o7",
+     "sid": "hccBJFIs98EzRvs4tZ7sSA",
+     "sub": "usr_spWMIfB4--q5ub-A",
      "htm": "GET",
      "htu": "https://aurora-outdoor.localhost/api/v1/orders",
-     "ath": "BTT07cmIZlfowaqcOZ1SAk5zneZdrU5YWH9n_WqtVCs",
+     "ath": "NJyl2qheXrFdMdtTn2mqjuPVtZAm-BOtFsPi9w8A9-o",
      "iss": "https://demo-agent.localhost/agent.json",
      "aud": "https://login.aurora-group.localhost",
-     "iat": 1796227088,
-     "jti": "4iNtVwxVdXHmvPVk2UHigA"
+     "iat": 1796227677,
+     "jti": "nfSvmbZep-zCWgH-Tdrl_Q"
     }
    },
    "delegation": {
     "header": {
      "alg": "ES256",
      "typ": "poppy-delegation+jwt",
-     "kid": "vcNx1HBxn_7zyQhROOhI6-IQVcig3U4flMo4r75K3d8"
+     "kid": "G4K4aZDzJXwkO72rkQNmrm_F7Gos3H5bv213R7kxl5s"
     },
     "claims": {
      "cnf": {
       "jwk": {
        "kty": "EC",
-       "x": "ctFs9vry8oZV8iuqhfSrzRIL3rh_c1FfLf8hAVx-ORQ",
-       "y": "ouGz5DXSi4cUwQmGmSmZjTMubzrrfl_7wC35T7y_vhY",
+       "x": "C-0hXPeQlY7Ltlw6EfdX_H09SSnXGwWmJXjXY7cI5fc",
+       "y": "rVq1oizxRk0fInwy1b19yOZ3sD9WKL_9pQyLLbGDNMU",
        "crv": "P-256"
       }
      },
      "iss": "https://demo-agent.localhost/agent.json",
-     "iat": 1796226946,
-     "exp": 1796230546,
-     "jti": "wRJOdCBhs_WB1B94zYa80g"
+     "iat": 1796227547,
+     "exp": 1796231147,
+     "jti": "iT_XNtRoRWE5UftThdu1wQ"
     }
    }
   },
   {
    "call": "GET /api/v1/checkout",
+   "url": "https://aurora-outdoor.localhost/api/v1/checkout",
    "status": 200,
    "requestHeaders": {
     "accept": "application/json",
@@ -2214,45 +2238,46 @@
     "header": {
      "alg": "ES256",
      "typ": "poppy-session+jwt",
-     "kid": "jkem1HwDiKj1RMZSuchjCqQMAtTuVywi-zp_ElPIcWs",
+     "kid": "5X7AStJbtYhR-uUzeI14CpoGiZK7pW8lC3GppO9H0m8",
      "poppy_dlg": "eyJhbGciOiJF\u2026[signature redacted]"
     },
     "claims": {
-     "sid": "Q0aZPqcKWkMp-ij4EcPxig",
-     "sub": "usr_AUmOp9AtSHDYa2o7",
+     "sid": "hccBJFIs98EzRvs4tZ7sSA",
+     "sub": "usr_spWMIfB4--q5ub-A",
      "htm": "GET",
      "htu": "https://aurora-outdoor.localhost/api/v1/checkout",
-     "ath": "BTT07cmIZlfowaqcOZ1SAk5zneZdrU5YWH9n_WqtVCs",
+     "ath": "NJyl2qheXrFdMdtTn2mqjuPVtZAm-BOtFsPi9w8A9-o",
      "iss": "https://demo-agent.localhost/agent.json",
      "aud": "https://login.aurora-group.localhost",
-     "iat": 1796227088,
-     "jti": "FhUDKK4nwvyoL8kngiOICw"
+     "iat": 1796227677,
+     "jti": "jeFhKQjcNsLQjLaoxQR5Cg"
     }
    },
    "delegation": {
     "header": {
      "alg": "ES256",
      "typ": "poppy-delegation+jwt",
-     "kid": "vcNx1HBxn_7zyQhROOhI6-IQVcig3U4flMo4r75K3d8"
+     "kid": "G4K4aZDzJXwkO72rkQNmrm_F7Gos3H5bv213R7kxl5s"
     },
     "claims": {
      "cnf": {
       "jwk": {
        "kty": "EC",
-       "x": "ctFs9vry8oZV8iuqhfSrzRIL3rh_c1FfLf8hAVx-ORQ",
-       "y": "ouGz5DXSi4cUwQmGmSmZjTMubzrrfl_7wC35T7y_vhY",
+       "x": "C-0hXPeQlY7Ltlw6EfdX_H09SSnXGwWmJXjXY7cI5fc",
+       "y": "rVq1oizxRk0fInwy1b19yOZ3sD9WKL_9pQyLLbGDNMU",
        "crv": "P-256"
       }
      },
      "iss": "https://demo-agent.localhost/agent.json",
-     "iat": 1796226946,
-     "exp": 1796230546,
-     "jti": "wRJOdCBhs_WB1B94zYa80g"
+     "iat": 1796227547,
+     "exp": 1796231147,
+     "jti": "iT_XNtRoRWE5UftThdu1wQ"
     }
    }
   },
   {
    "call": "GET /api/v1/orders/1042",
+   "url": "https://aurora-outdoor.localhost/api/v1/orders/1042",
    "status": 200,
    "requestHeaders": {
     "accept": "application/json",
@@ -2309,45 +2334,46 @@
     "header": {
      "alg": "ES256",
      "typ": "poppy-session+jwt",
-     "kid": "jkem1HwDiKj1RMZSuchjCqQMAtTuVywi-zp_ElPIcWs",
+     "kid": "5X7AStJbtYhR-uUzeI14CpoGiZK7pW8lC3GppO9H0m8",
      "poppy_dlg": "eyJhbGciOiJF\u2026[signature redacted]"
     },
     "claims": {
-     "sid": "Q0aZPqcKWkMp-ij4EcPxig",
-     "sub": "usr_AUmOp9AtSHDYa2o7",
+     "sid": "hccBJFIs98EzRvs4tZ7sSA",
+     "sub": "usr_spWMIfB4--q5ub-A",
      "htm": "GET",
      "htu": "https://aurora-outdoor.localhost/api/v1/orders/1042",
-     "ath": "BTT07cmIZlfowaqcOZ1SAk5zneZdrU5YWH9n_WqtVCs",
+     "ath": "NJyl2qheXrFdMdtTn2mqjuPVtZAm-BOtFsPi9w8A9-o",
      "iss": "https://demo-agent.localhost/agent.json",
      "aud": "https://login.aurora-group.localhost",
-     "iat": 1796227088,
-     "jti": "0zDlc4YuenkOBLyPUWAt4w"
+     "iat": 1796227677,
+     "jti": "fO_yHC5UhiIuVHL95qFBWQ"
     }
    },
    "delegation": {
     "header": {
      "alg": "ES256",
      "typ": "poppy-delegation+jwt",
-     "kid": "vcNx1HBxn_7zyQhROOhI6-IQVcig3U4flMo4r75K3d8"
+     "kid": "G4K4aZDzJXwkO72rkQNmrm_F7Gos3H5bv213R7kxl5s"
     },
     "claims": {
      "cnf": {
       "jwk": {
        "kty": "EC",
-       "x": "ctFs9vry8oZV8iuqhfSrzRIL3rh_c1FfLf8hAVx-ORQ",
-       "y": "ouGz5DXSi4cUwQmGmSmZjTMubzrrfl_7wC35T7y_vhY",
+       "x": "C-0hXPeQlY7Ltlw6EfdX_H09SSnXGwWmJXjXY7cI5fc",
+       "y": "rVq1oizxRk0fInwy1b19yOZ3sD9WKL_9pQyLLbGDNMU",
        "crv": "P-256"
       }
      },
      "iss": "https://demo-agent.localhost/agent.json",
-     "iat": 1796226946,
-     "exp": 1796230546,
-     "jti": "wRJOdCBhs_WB1B94zYa80g"
+     "iat": 1796227547,
+     "exp": 1796231147,
+     "jti": "iT_XNtRoRWE5UftThdu1wQ"
     }
    }
   },
   {
    "call": "GET /api/v1/products",
+   "url": "https://aurora-outdoor.localhost/api/v1/products?q=water%20bottle",
    "status": 200,
    "query": {
     "q": "water bottle"
@@ -2385,45 +2411,46 @@
     "header": {
      "alg": "ES256",
      "typ": "poppy-session+jwt",
-     "kid": "jkem1HwDiKj1RMZSuchjCqQMAtTuVywi-zp_ElPIcWs",
+     "kid": "5X7AStJbtYhR-uUzeI14CpoGiZK7pW8lC3GppO9H0m8",
      "poppy_dlg": "eyJhbGciOiJF\u2026[signature redacted]"
     },
     "claims": {
-     "sid": "Q0aZPqcKWkMp-ij4EcPxig",
-     "sub": "usr_AUmOp9AtSHDYa2o7",
+     "sid": "hccBJFIs98EzRvs4tZ7sSA",
+     "sub": "usr_spWMIfB4--q5ub-A",
      "htm": "GET",
      "htu": "https://aurora-outdoor.localhost/api/v1/products",
-     "ath": "BTT07cmIZlfowaqcOZ1SAk5zneZdrU5YWH9n_WqtVCs",
+     "ath": "NJyl2qheXrFdMdtTn2mqjuPVtZAm-BOtFsPi9w8A9-o",
      "iss": "https://demo-agent.localhost/agent.json",
      "aud": "https://login.aurora-group.localhost",
-     "iat": 1796227088,
-     "jti": "psSbNgSrbVPNnEqQiznNUA"
+     "iat": 1796227677,
+     "jti": "bW8tuvURkbtPeUny0Wui4g"
     }
    },
    "delegation": {
     "header": {
      "alg": "ES256",
      "typ": "poppy-delegation+jwt",
-     "kid": "vcNx1HBxn_7zyQhROOhI6-IQVcig3U4flMo4r75K3d8"
+     "kid": "G4K4aZDzJXwkO72rkQNmrm_F7Gos3H5bv213R7kxl5s"
     },
     "claims": {
      "cnf": {
       "jwk": {
        "kty": "EC",
-       "x": "ctFs9vry8oZV8iuqhfSrzRIL3rh_c1FfLf8hAVx-ORQ",
-       "y": "ouGz5DXSi4cUwQmGmSmZjTMubzrrfl_7wC35T7y_vhY",
+       "x": "C-0hXPeQlY7Ltlw6EfdX_H09SSnXGwWmJXjXY7cI5fc",
+       "y": "rVq1oizxRk0fInwy1b19yOZ3sD9WKL_9pQyLLbGDNMU",
        "crv": "P-256"
       }
      },
      "iss": "https://demo-agent.localhost/agent.json",
-     "iat": 1796226946,
-     "exp": 1796230546,
-     "jti": "wRJOdCBhs_WB1B94zYa80g"
+     "iat": 1796227547,
+     "exp": 1796231147,
+     "jti": "iT_XNtRoRWE5UftThdu1wQ"
     }
    }
   },
   {
    "call": "GET /api/v1/products/OUT-BOTTLE-FONTE/availability",
+   "url": "https://aurora-outdoor.localhost/api/v1/products/OUT-BOTTLE-FONTE/availability",
    "status": 200,
    "requestHeaders": {
     "accept": "application/json",
@@ -2463,40 +2490,40 @@
     "header": {
      "alg": "ES256",
      "typ": "poppy-session+jwt",
-     "kid": "jkem1HwDiKj1RMZSuchjCqQMAtTuVywi-zp_ElPIcWs",
+     "kid": "5X7AStJbtYhR-uUzeI14CpoGiZK7pW8lC3GppO9H0m8",
      "poppy_dlg": "eyJhbGciOiJF\u2026[signature redacted]"
     },
     "claims": {
-     "sid": "Q0aZPqcKWkMp-ij4EcPxig",
-     "sub": "usr_AUmOp9AtSHDYa2o7",
+     "sid": "hccBJFIs98EzRvs4tZ7sSA",
+     "sub": "usr_spWMIfB4--q5ub-A",
      "htm": "GET",
      "htu": "https://aurora-outdoor.localhost/api/v1/products/OUT-BOTTLE-FONTE/availability",
-     "ath": "BTT07cmIZlfowaqcOZ1SAk5zneZdrU5YWH9n_WqtVCs",
+     "ath": "NJyl2qheXrFdMdtTn2mqjuPVtZAm-BOtFsPi9w8A9-o",
      "iss": "https://demo-agent.localhost/agent.json",
      "aud": "https://login.aurora-group.localhost",
-     "iat": 1796227088,
-     "jti": "HAISrA4Cz-56kc4jXxGtEQ"
+     "iat": 1796227677,
+     "jti": "a4BdLtHhkXNSiwIt-PHtuw"
     }
    },
    "delegation": {
     "header": {
      "alg": "ES256",
      "typ": "poppy-delegation+jwt",
-     "kid": "vcNx1HBxn_7zyQhROOhI6-IQVcig3U4flMo4r75K3d8"
+     "kid": "G4K4aZDzJXwkO72rkQNmrm_F7Gos3H5bv213R7kxl5s"
     },
     "claims": {
      "cnf": {
       "jwk": {
        "kty": "EC",
-       "x": "ctFs9vry8oZV8iuqhfSrzRIL3rh_c1FfLf8hAVx-ORQ",
-       "y": "ouGz5DXSi4cUwQmGmSmZjTMubzrrfl_7wC35T7y_vhY",
+       "x": "C-0hXPeQlY7Ltlw6EfdX_H09SSnXGwWmJXjXY7cI5fc",
+       "y": "rVq1oizxRk0fInwy1b19yOZ3sD9WKL_9pQyLLbGDNMU",
        "crv": "P-256"
       }
      },
      "iss": "https://demo-agent.localhost/agent.json",
-     "iat": 1796226946,
-     "exp": 1796230546,
-     "jti": "wRJOdCBhs_WB1B94zYa80g"
+     "iat": 1796227547,
+     "exp": 1796231147,
+     "jti": "iT_XNtRoRWE5UftThdu1wQ"
     }
    }
   }

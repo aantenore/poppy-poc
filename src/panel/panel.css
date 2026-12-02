@@ -316,3 +316,4 @@ td code { word-break: break-all; }
 #sq-body .pill.cred, #sq-phases li, #sq-head .col, #sq-body .phase-row { cursor: help; }
 #sq-head .col.group { cursor: pointer; }
 .term.val { text-decoration-style: dashed; }
+.term.url { text-decoration-style: dotted; }

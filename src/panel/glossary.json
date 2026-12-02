@@ -1707,5 +1707,534 @@
   "valueHeaders": [
     "www-authenticate",
     "authorization"
+  ],
+  "endpoints": [
+    {
+      "host": "gateway",
+      "path": "/.well-known/poppy.json",
+      "origin": "poppy",
+      "text": "The store's Poppy document: who the store is, its APIs, its sign-in server and scopes. The agent's starting point.",
+      "ref": {
+        "label": "Poppy §3 Discovery",
+        "spec": "discovery"
+      },
+      "methods": {
+        "GET": "Reads the store's poppy.json: public, no credential."
+      }
+    },
+    {
+      "host": "gateway",
+      "path": "/.well-known/oauth-protected-resource",
+      "origin": "std",
+      "text": "Protected resource metadata of the store's API: which sign-in server issues its tokens and which scopes exist.",
+      "ref": {
+        "label": "RFC 9728 §3",
+        "rfc": "9728#section-3"
+      },
+      "methods": {
+        "GET": "Reads the API's protected resource metadata: public."
+      }
+    },
+    {
+      "host": "login",
+      "path": "/.well-known/oauth-authorization-server",
+      "origin": "std",
+      "text": "The sign-in server's metadata: its endpoints, grant types, signing algorithms and the store domains it serves (protected_resources).",
+      "ref": {
+        "label": "Poppy §3.2 OAuth server",
+        "spec": "oauth-server"
+      },
+      "methods": {
+        "GET": "Reads the sign-in server's metadata: public."
+      }
+    },
+    {
+      "host": "login",
+      "path": "/",
+      "origin": "std",
+      "text": "The sign-in server's issuer identifier: the agent checks it against poppy.json and against iss in the sign-in redirect.",
+      "ref": {
+        "label": "Poppy §3.2 OAuth server",
+        "spec": "oauth-server"
+      }
+    },
+    {
+      "host": "gateway",
+      "path": "/",
+      "origin": "poppy",
+      "text": "The store's origin: the resource its tokens are for, listed in the sign-in server's protected_resources.",
+      "ref": {
+        "label": "Poppy §3.2 OAuth server",
+        "spec": "oauth-server"
+      }
+    },
+    {
+      "host": "login",
+      "path": "/jwks",
+      "origin": "std",
+      "text": "The sign-in server's public keys, used to verify what it signs.",
+      "ref": {
+        "label": "RFC 8414 §2",
+        "rfc": "8414#section-2"
+      },
+      "methods": {
+        "GET": "Reads the sign-in server's public keys."
+      }
+    },
+    {
+      "host": "agent",
+      "path": "/agent.json",
+      "origin": "poppy",
+      "text": "The agent's client metadata document. Its URL is the agent's client_id: the sign-in server reads it instead of a registration.",
+      "ref": {
+        "label": "Poppy §4.1 Agent identity",
+        "spec": "agent-identity"
+      },
+      "methods": {
+        "GET": "Reads the agent's client metadata: public."
+      }
+    },
+    {
+      "host": "agent",
+      "path": "/jwks.json",
+      "origin": "poppy",
+      "text": "The agent's public keys (jwks_uri), on the same domain as its client_id: they verify its client assertions and its delegations.",
+      "ref": {
+        "label": "Poppy §4.1 Agent identity",
+        "spec": "agent-identity"
+      },
+      "methods": {
+        "GET": "Reads the agent's public keys."
+      }
+    },
+    {
+      "host": "agent",
+      "path": "/oauth/callback",
+      "origin": "std",
+      "text": "The agent's redirect URI: the browser comes back here with the one-time code and the issuer (iss), which the agent checks.",
+      "ref": {
+        "label": "Poppy §4.2 Direct Sign-In",
+        "spec": "direct-sign-in"
+      },
+      "methods": {
+        "GET": "The sign-in server sends Marta's browser back to the agent with code, state and iss."
+      }
+    },
+    {
+      "host": "login",
+      "path": "/request",
+      "origin": "std",
+      "text": "Pushed Authorization Request: the agent sends the sign-in parameters straight to the server and gets a short-lived request_uri for the browser.",
+      "ref": {
+        "label": "RFC 9126 §2",
+        "rfc": "9126#section-2"
+      },
+      "methods": {
+        "POST": "Pushes the sign-in request, authenticated with the agent's client assertion."
+      }
+    },
+    {
+      "host": "login",
+      "path": "/auth",
+      "origin": "std",
+      "text": "Authorization endpoint: opened in Marta's browser to start Direct Sign-In.",
+      "ref": {
+        "label": "Poppy §4.2 Direct Sign-In",
+        "spec": "direct-sign-in"
+      },
+      "methods": {
+        "GET": "Opens the sign-in in Marta's browser with client_id and request_uri."
+      }
+    },
+    {
+      "host": "login",
+      "path": "/auth/{uid}",
+      "origin": "company",
+      "text": "Chosen by Aurora: the sign-in server resumes the sign-in after each page, then redirects to the agent with the code.",
+      "methods": {
+        "GET": "Resumes the sign-in after the login or consent page."
+      }
+    },
+    {
+      "host": "login",
+      "path": "/token",
+      "origin": "std",
+      "text": "Token endpoint: exchanges the code (with the PKCE verifier and the agent's client assertion) or a refresh token for tokens.",
+      "ref": {
+        "label": "Poppy §4.2 Direct Sign-In",
+        "spec": "direct-sign-in"
+      },
+      "methods": {
+        "POST": "Exchanges the code or a refresh token for an access token."
+      }
+    },
+    {
+      "host": "login",
+      "path": "/token/revocation",
+      "origin": "std",
+      "text": "Revocation endpoint: the agent revokes a refresh token when Marta disconnects it.",
+      "ref": {
+        "label": "Poppy §4.6 Revocation",
+        "spec": "revocation"
+      },
+      "methods": {
+        "POST": "Revokes a refresh token."
+      }
+    },
+    {
+      "host": "login",
+      "path": "/token/introspection",
+      "origin": "std",
+      "text": "Introspection endpoint: the gateway asks whether an access token is active and for which scopes.",
+      "ref": {
+        "label": "RFC 7662 §2",
+        "rfc": "7662#section-2"
+      },
+      "methods": {
+        "POST": "Checks an access token (gateway only)."
+      }
+    },
+    {
+      "host": "login",
+      "path": "/session/end",
+      "origin": "std",
+      "text": "Ends the browser's session on the sign-in server.",
+      "ref": {
+        "label": "OpenID Connect RP-Initiated Logout 1.0",
+        "url": "https://openid.net/specs/openid-connect-rpinitiated-1_0.html"
+      }
+    },
+    {
+      "host": "login",
+      "path": "/interaction/{uid}",
+      "origin": "company",
+      "text": "Chosen by Aurora: the login or consent page Marta sees on Aurora's own site; the agent never sees what she types.",
+      "ref": {
+        "label": "Poppy §4.2 Direct Sign-In",
+        "spec": "direct-sign-in"
+      },
+      "methods": {
+        "GET": "Shows Marta the login or consent page."
+      }
+    },
+    {
+      "host": "login",
+      "path": "/interaction/{uid}/login",
+      "origin": "company",
+      "text": "Chosen by Aurora: the login form; Marta's password goes only to Aurora.",
+      "methods": {
+        "POST": "Submits Marta's username and password to Aurora."
+      }
+    },
+    {
+      "host": "login",
+      "path": "/interaction/{uid}/confirm",
+      "origin": "company",
+      "text": "Chosen by Aurora: the consent form; Marta approves the scopes she ticked.",
+      "methods": {
+        "POST": "Submits the scopes Marta approves."
+      }
+    },
+    {
+      "host": "login",
+      "path": "/interaction/{uid}/abort",
+      "origin": "company",
+      "text": "Chosen by Aurora: Marta cancels or declines the sign-in.",
+      "methods": {
+        "POST": "Cancels the sign-in: the agent receives access_denied."
+      }
+    },
+    {
+      "host": "gateway",
+      "path": "/openapi.json",
+      "origin": "poppy",
+      "text": "The OpenAPI description of the store's API, listed in poppy.json apis.",
+      "ref": {
+        "label": "Poppy §7 APIs",
+        "spec": "apis"
+      },
+      "methods": {
+        "GET": "Reads the API description: public."
+      }
+    },
+    {
+      "host": "gateway",
+      "path": "/api/v1",
+      "origin": "poppy",
+      "text": "Base URL of the store's API (OpenAPI servers): every call carries the Session header.",
+      "ref": {
+        "label": "Poppy §7 APIs",
+        "spec": "apis"
+      }
+    },
+    {
+      "host": "gateway",
+      "path": "/api/v1/session",
+      "origin": "company",
+      "text": "Chosen by Aurora: the state of the current Session.",
+      "methods": {
+        "GET": "Reads the Session's state."
+      }
+    },
+    {
+      "host": "gateway",
+      "path": "/api/v1/products",
+      "origin": "company",
+      "text": "Chosen by Aurora: catalog search, signed out.",
+      "methods": {
+        "GET": "Searches the catalog: Session header only."
+      }
+    },
+    {
+      "host": "gateway",
+      "path": "/api/v1/products/{sku}",
+      "origin": "company",
+      "text": "Chosen by Aurora: one product's details.",
+      "methods": {
+        "GET": "Reads a product."
+      }
+    },
+    {
+      "host": "gateway",
+      "path": "/api/v1/products/{sku}/availability",
+      "origin": "company",
+      "text": "Chosen by Aurora: stock by size in the warehouse and stores.",
+      "methods": {
+        "GET": "Reads availability: Session header only."
+      }
+    },
+    {
+      "host": "gateway",
+      "path": "/api/v1/cart",
+      "origin": "company",
+      "text": "Chosen by Aurora: the Session's cart, also signed out.",
+      "methods": {
+        "GET": "Reads the cart.",
+        "DELETE": "Empties the cart."
+      }
+    },
+    {
+      "host": "gateway",
+      "path": "/api/v1/cart/items",
+      "origin": "company",
+      "text": "Chosen by Aurora: items in the Session's cart.",
+      "methods": {
+        "POST": "Adds a product to the cart: changes only this Session."
+      }
+    },
+    {
+      "host": "gateway",
+      "path": "/api/v1/checkout",
+      "origin": "company",
+      "text": "Chosen by Aurora: checkout of the Session's cart with the saved address and payment method (orders:create).",
+      "methods": {
+        "GET": "Reads the purchase summary Marta confirms: nothing is bought.",
+        "POST": "Creates the order and charges the saved method: cannot be undone."
+      }
+    },
+    {
+      "host": "gateway",
+      "path": "/api/v1/orders",
+      "origin": "company",
+      "text": "Chosen by Aurora: Marta's orders (orders:read).",
+      "methods": {
+        "GET": "Lists Marta's orders."
+      }
+    },
+    {
+      "host": "gateway",
+      "path": "/api/v1/orders/{id}",
+      "origin": "company",
+      "text": "Chosen by Aurora: one of Marta's orders (orders:read).",
+      "methods": {
+        "GET": "Reads an order."
+      }
+    },
+    {
+      "host": "gateway",
+      "path": "/api/v1/orders/{id}/returns",
+      "origin": "company",
+      "text": "Chosen by Aurora: return of an item, with refund, restock and pickup label in one request (returns:create).",
+      "methods": {
+        "POST": "Opens the return and refunds: cannot be undone."
+      }
+    },
+    {
+      "host": "gateway",
+      "path": "/mcp",
+      "origin": "poppy",
+      "text": "The store's MCP server, listed in poppy.json apis: catalog search and availability, called with the same Session header.",
+      "ref": {
+        "label": "Poppy §7 APIs",
+        "spec": "apis"
+      },
+      "methods": {
+        "POST": "Sends one MCP message (initialize, tools/call) over Streamable HTTP."
+      }
+    },
+    {
+      "host": "gateway",
+      "path": "/images/{file}",
+      "origin": "company",
+      "text": "Chosen by Aurora: a product photo on the store's domain.",
+      "methods": {
+        "GET": "Reads a product photo."
+      }
+    },
+    {
+      "host": "gateway",
+      "path": "/labels/{token}",
+      "origin": "company",
+      "text": "Chosen by Aurora: the return label page; the random token keeps labels from being guessed.",
+      "methods": {
+        "GET": "Opens the return label."
+      }
+    },
+    {
+      "host": "catalog",
+      "path": "/products",
+      "origin": "company",
+      "text": "Chosen by Aurora: internal catalog service, product search.",
+      "methods": {
+        "GET": "Searches products."
+      }
+    },
+    {
+      "host": "catalog",
+      "path": "/products/{sku}",
+      "origin": "company",
+      "text": "Chosen by Aurora: internal catalog service, one product.",
+      "methods": {
+        "GET": "Reads a product."
+      }
+    },
+    {
+      "host": "inventory",
+      "path": "/availability/{sku}",
+      "origin": "company",
+      "text": "Chosen by Aurora: internal warehouse service, stock by size and location.",
+      "methods": {
+        "GET": "Reads stock."
+      }
+    },
+    {
+      "host": "inventory",
+      "path": "/restock",
+      "origin": "company",
+      "text": "Chosen by Aurora: internal warehouse service, puts a returned item back in stock.",
+      "methods": {
+        "POST": "Restocks the item."
+      }
+    },
+    {
+      "host": "orders",
+      "path": "/orders",
+      "origin": "company",
+      "text": "Chosen by Aurora: internal orders service, the account's orders.",
+      "methods": {
+        "GET": "Lists the account's orders.",
+        "POST": "Creates the order from the cart."
+      }
+    },
+    {
+      "host": "orders",
+      "path": "/orders/{id}",
+      "origin": "company",
+      "text": "Chosen by Aurora: internal orders service, one order.",
+      "methods": {
+        "GET": "Reads an order."
+      }
+    },
+    {
+      "host": "orders",
+      "path": "/orders/{id}/items/{itemId}/return",
+      "origin": "company",
+      "text": "Chosen by Aurora: internal orders service, marks an item as returned.",
+      "methods": {
+        "POST": "Marks the item as returned."
+      }
+    },
+    {
+      "host": "orders",
+      "path": "/cart",
+      "origin": "company",
+      "text": "Chosen by Aurora: internal orders service, the Session's cart.",
+      "methods": {
+        "GET": "Reads the cart.",
+        "DELETE": "Empties the cart after the purchase."
+      }
+    },
+    {
+      "host": "orders",
+      "path": "/cart/items",
+      "origin": "company",
+      "text": "Chosen by Aurora: internal orders service, cart items.",
+      "methods": {
+        "POST": "Adds an item."
+      }
+    },
+    {
+      "host": "orders",
+      "path": "/checkout-profile",
+      "origin": "company",
+      "text": "Chosen by Aurora: internal orders service, the address and payment method saved on the account.",
+      "methods": {
+        "GET": "Reads the saved address and payment method."
+      }
+    },
+    {
+      "host": "payments",
+      "path": "/charges",
+      "origin": "company",
+      "text": "Chosen by Aurora: internal payment service (simulated).",
+      "methods": {
+        "POST": "Charges the saved method."
+      }
+    },
+    {
+      "host": "payments",
+      "path": "/refunds",
+      "origin": "company",
+      "text": "Chosen by Aurora: internal payment service, refunds (simulated).",
+      "methods": {
+        "POST": "Refunds the original payment method."
+      }
+    },
+    {
+      "host": "returns",
+      "path": "/returns",
+      "origin": "company",
+      "text": "Chosen by Aurora: internal returns service, opens a return case.",
+      "methods": {
+        "POST": "Opens the return case."
+      }
+    },
+    {
+      "host": "returns",
+      "path": "/returns/{id}",
+      "origin": "company",
+      "text": "Chosen by Aurora: internal returns service, updates a return case.",
+      "methods": {
+        "PATCH": "Updates the return case (refund, label, closed)."
+      }
+    },
+    {
+      "host": "shipping",
+      "path": "/labels",
+      "origin": "company",
+      "text": "Chosen by Aurora: internal carrier service, issues the pickup label.",
+      "methods": {
+        "POST": "Issues the label."
+      }
+    },
+    {
+      "host": "shipping",
+      "path": "/labels/{token}",
+      "origin": "company",
+      "text": "Chosen by Aurora: internal carrier service, reads a label.",
+      "methods": {
+        "GET": "Reads the label."
+      }
+    }
   ]
 }

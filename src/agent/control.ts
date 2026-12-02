@@ -3,7 +3,7 @@
 // (its calls, its chat) with what the Company records about those calls (audit events).
 import { readFile } from "node:fs/promises";
 import Fastify, { type FastifyInstance } from "fastify";
-import type { AppConfig } from "../shared/config.ts";
+import { hostWithPort, type AppConfig } from "../shared/config.ts";
 import type { Environment } from "./environment.ts";
 import type { AuditPort } from "../shared/audit.ts";
 import { ChatService } from "./chat/service.ts";
@@ -90,6 +90,8 @@ export function buildControl(opts: { config: AppConfig; env: Environment; adminT
     app.get("/api/config", async () => ({
         brands: config.brandsResolved.map((b) => ({ id: b.id, name: b.name, domain: b.domain })),
         issuer: config.issuer,
+        // The Personal Agents' hosts, so the panel can tell which URLs are the agent's own.
+        agents: config.agents.map((a) => hostWithPort(a.host, config.edgePort)),
         scopes: Object.keys(config.scopes),
         scopeHints: Object.fromEntries(Object.entries(config.scopes).map(([k, v]) => [k, v.hints?.changes])),
         services: Object.keys(config.internal.services).filter((s) => s !== "login-admin" && s !== "audit"),

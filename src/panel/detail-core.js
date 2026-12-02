@@ -169,6 +169,13 @@ export function glossaryEntry(glossary, tip, title) {
         const e = glossary.terms?.[key.toLowerCase()];
         return e ? { title: key, origin: originOf(key), text: e.text, ref: refOf(e.ref) } : null;
     }
+    if (kind === "endpoint" || kind === "method") {
+        const [i, method] = key.split(":");
+        const e = glossary.endpoints?.[Number(i)];
+        if (!e) return null;
+        const text = kind === "method" ? (e.methods?.[method] ?? e.text) : e.text;
+        return { title: kind === "method" ? `${method} ${e.path}` : (title ?? e.path), origin: e.origin, text, ref: refOf(e.ref) };
+    }
     if (kind === "value") {
         const e = glossary.values?.[key];
         return e ? { title: key, origin: valueOrigin(e), text: e.text, ref: refOf(e.ref) } : null;
@@ -201,4 +208,32 @@ export function valueParts(glossary, s, inText = false) {
     else return [{ text: str }];
     const out = parts.filter((p) => p !== "").map((p) => (TOKEN.test(p) && Object.hasOwn(values, p) ? { text: p, tip: `value:${p}` } : { text: p }));
     return out.some((p) => p.tip) ? out : [{ text: str }];
+}
+
+// Which participant a host belongs to ("gateway", "login", "agent"), from the panel's /api/config.
+export function hostRoles(config) {
+    const roles = {};
+    for (const b of config?.brands ?? []) roles[String(b.domain).toLowerCase()] = "gateway";
+    if (config?.issuer) roles[new URL(config.issuer).host.toLowerCase()] = "login";
+    for (const a of config?.agents ?? []) roles[String(a).toLowerCase()] = "agent";
+    return roles;
+}
+
+// The glossary endpoint a URL points to: its index in glossary.endpoints, or -1. `url` may be
+// relative to `base` (a Location header); `role` names the host directly (an internal service).
+export function endpointIndex(glossary, roles, url, base, role) {
+    let host = role;
+    let path = url;
+    if (!role) {
+        try {
+            const u = new URL(url, base);
+            host = roles[u.host.toLowerCase()];
+            path = u.pathname;
+        } catch {
+            return -1;
+        }
+    }
+    path = String(path).split("?")[0];
+    if (!host) return -1;
+    return (glossary.endpoints ?? []).findIndex((e) => e.host === host && new RegExp(`^${e.path.replace(/[.+?^$()|[\]\\]/g, "\\$&").replace(/\{[^}]+\}/g, "[^/]+")}/?$`).test(path));
 }

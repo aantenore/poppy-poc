@@ -1,9 +1,10 @@
 // Everything the panel can show explains itself: every protocol field (Poppy, standards, MCP) in the
 // origin map and every field a recorded demo run rendered has a glossary entry; every credential
 // badge, phase and participant has one too. A field added without an entry fails here.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ORIGIN_FIELDS, glossaryEntry, originOf, valueParts } from "../../src/panel/detail-core.js";
+import { ORIGIN_FIELDS, endpointIndex, glossaryEntry, hostRoles, originOf, valueParts } from "../../src/panel/detail-core.js";
+import { hostWithPort, loadConfig } from "../../src/shared/config.ts";
 
 const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const glossary = read("../../src/panel/glossary.json");
@@ -69,6 +70,54 @@ describe("glossary coverage", () => {
         expect(valueParts(glossary, 'Bearer error="insufficient_scope", scope="orders:read"', true).filter((p) => p.tip).map((p) => p.text)).toEqual(["Bearer", "insufficient_scope", "orders:read"]);
         // Prose is left alone, even when a word happens to be a value elsewhere.
         expect(valueParts(glossary, "Three-layer waterproof jacket with a code")).toEqual([{ text: "Three-layer waterproof jacket with a code" }]);
+    });
+
+    it("explains every URL of a recorded run: the calls, URLs in bodies, redirects", () => {
+        const config = loadConfig();
+        const roles = hostRoles({ brands: config.brandsResolved, issuer: config.issuer, agents: config.agents.map((a) => hostWithPort(a.host, config.edgePort)) });
+        const urls: [string, string | undefined][] = [];
+        const collect = (v: unknown): void => {
+            if (Array.isArray(v)) v.forEach(collect);
+            else if (v && typeof v === "object") Object.values(v).forEach(collect);
+            else if (typeof v === "string" && /^https:\/\//.test(v)) urls.push([v, undefined]);
+        };
+        for (const c of recorded) {
+            urls.push([c.url as string, undefined]);
+            collect(c.responseBody);
+            collect(c.requestBody);
+            const location = (c.responseHeaders as Record<string, string> | undefined)?.location;
+            if (location) urls.push([location, c.url as string]);
+        }
+        expect(urls.length).toBeGreaterThan(40);
+        // Product photos are Aurora's data, not an endpoint to explain one by one: they match /images/{file}.
+        expect(urls.filter(([u, base]) => endpointIndex(glossary, roles, u, base) < 0).map(([u]) => u)).toEqual([]);
+    });
+
+    it("explains every route the gateway, the API description and the internal services offer", () => {
+        const at = (role: string, path: string) => endpointIndex(glossary, {}, path.replace(/:(\w+)/g, "{$1}"), undefined, role);
+        const routes = (dir: string, role: (file: string) => string) =>
+            readdirSync(new URL(dir, import.meta.url))
+                .filter((f) => f.endsWith(".ts"))
+                .flatMap((f) => [...readFileSync(new URL(`${dir}/${f}`, import.meta.url), "utf8").matchAll(/app\.(?:get|post|put|patch|delete)\("([^"]+)"/g)].map((m) => [role(f), m[1]] as const))
+                .filter(([, p]) => p !== "/healthz");
+        const services = routes("../../src/services", (f) => f.replace(/\.ts$/, "")).filter(([r]) => !["kit", "main", "util", "audit"].includes(r));
+        const gateway = [...routes("../../src/gateway/routes", () => "gateway"), ...routes("../../src/gateway", () => "gateway")];
+        const openapi = recorded.find((c) => /openapi\.json$/.test(c.url as string))?.responseBody as { paths: Record<string, unknown> };
+        const api = Object.keys(openapi.paths).map((p) => ["gateway", `/api/v1${p}`] as const);
+        const all = [...services, ...gateway, ...api];
+        expect(all.length).toBeGreaterThan(30);
+        expect(all.filter(([r, p]) => at(r, p) < 0)).toEqual([]);
+    });
+
+    it("gives every endpoint an origin, and Poppy and standard ones a reference", () => {
+        for (const e of glossary.endpoints as { host: string; path: string; origin: string; text: string; ref?: { label: string }; methods?: Record<string, string> }[]) {
+            expect(["poppy", "std", "company"], e.path).toContain(e.origin);
+            if (e.origin !== "company") expect(e.ref?.label, e.path).toBeTruthy();
+            else expect(e.text, e.path).toMatch(/^Chosen by Aurora/);
+        }
+        const i = (glossary.endpoints as { path: string }[]).findIndex((e) => e.path === "/api/v1/checkout");
+        expect(glossaryEntry(glossary, `method:${i}:POST`)).toMatchObject({ title: "POST /api/v1/checkout", text: expect.stringMatching(/cannot be undone/) });
+        expect(glossaryEntry(glossary, `endpoint:${i}`, "/api/v1/checkout")?.origin).toBe("company");
     });
 
     it("gives protocol fields a reference and Aurora's fields their origin", () => {

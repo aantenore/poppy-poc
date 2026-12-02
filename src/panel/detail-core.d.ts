@@ -12,3 +12,5 @@ export function statusMeaning(content: unknown, call: unknown): string;
 export function curlFor(call: unknown): string;
 export function relatedIndexes(queue: Beat[], index: number): number[];
 export function valueParts(glossary: unknown, s: string, inText?: boolean): { text: string; tip?: string }[];
+export function hostRoles(config: unknown): Record<string, string>;
+export function endpointIndex(glossary: unknown, roles: Record<string, string>, url: string, base?: string, role?: string): number;
