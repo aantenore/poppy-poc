@@ -91,7 +91,15 @@ export async function initTooltips() {
         },
         true,
     );
-    window.addEventListener("scroll", hide, true);
+    // Scrolling moves a focused field's tooltip along (Tab scrolls the field into view); a hovered one closes.
+    window.addEventListener(
+        "scroll",
+        () => {
+            if (anchor && anchor === document.activeElement) place(anchor);
+            else hide();
+        },
+        true,
+    );
     window.addEventListener("resize", hide);
 }
 

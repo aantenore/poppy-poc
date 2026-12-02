@@ -315,3 +315,4 @@ td code { word-break: break-all; }
 .term:focus-visible, [data-tip]:focus-visible, [data-tip-focus]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 #sq-body .pill.cred, #sq-phases li, #sq-head .col, #sq-body .phase-row { cursor: help; }
 #sq-head .col.group { cursor: pointer; }
+.term.val { text-decoration-style: dashed; }

@@ -3,12 +3,23 @@
 // badge, phase and participant has one too. A field added without an entry fails here.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ORIGIN_FIELDS, glossaryEntry, originOf } from "../../src/panel/detail-core.js";
+import { ORIGIN_FIELDS, glossaryEntry, originOf, valueParts } from "../../src/panel/detail-core.js";
 
 const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const glossary = read("../../src/panel/glossary.json");
 const script = read("../../src/panel/sequence-script.json");
 const rendered = read("./fixtures/rendered-fields.json") as Record<string, string[] | string>;
+// A recorded run's calls as the trace keeps them (secrets redacted): discovery documents, API and
+// MCP calls, sign-in and token exchange.
+const recorded = read("./fixtures/recorded-calls.json").calls as Record<string, unknown>[];
+
+// Every key, at any depth, and every string value under a key whose values are protocol vocabulary
+// (glossary.valueKeys; a scope list is split into its scopes).
+function walk(v: unknown, keys: Set<string>, values: Set<string>, key?: string): void {
+    if (Array.isArray(v)) for (const x of v) walk(x, keys, values, key);
+    else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) (keys.add(k), walk(x, keys, values, k));
+    else if (typeof v === "string" && key && glossary.valueKeys.includes(key)) for (const t of key.startsWith("scope") ? v.split(/\s+/) : [v]) values.add(t);
+}
 
 // Keys that are data, not vocabulary: OpenAPI paths, status codes, media types.
 const vocabulary = (k: string) => !k.startsWith("/") && !/^\d{3}$/.test(k) && !/^[a-z]+\/[a-z0-9.+-]+$/i.test(k);
@@ -23,6 +34,41 @@ describe("glossary coverage", () => {
         const names = Object.entries(rendered).flatMap(([k, v]) => (k === "about" ? [] : (v as string[])));
         expect(names.length).toBeGreaterThan(100);
         expect(missing(names)).toEqual([]);
+    });
+
+    it("explains every key and protocol value of a recorded run, response bodies included, at any depth", () => {
+        const keys = new Set<string>();
+        const values = new Set<string>();
+        for (const c of recorded) {
+            for (const part of ["requestBody", "responseBody", "query", "requestHeaders", "responseHeaders"]) walk(c[part], keys, values);
+            for (const jwt of ["sessionJwt", "delegation", "clientAssertion"]) walk(c[jwt], keys, values);
+        }
+        expect(keys.size).toBeGreaterThan(150);
+        expect([...keys].filter(vocabulary).filter((k) => !["header", "claims"].includes(k)).filter((k) => !glossary.terms[k.toLowerCase()])).toEqual([]);
+        expect(values.size).toBeGreaterThan(20);
+        expect([...values].filter((v) => !glossary.values[v])).toEqual([]);
+        // Values inside a challenge header, such as the scopes a 401 asks for.
+        const challenges = recorded.map((c) => (c.responseHeaders as Record<string, string> | undefined)?.["www-authenticate"]).filter(Boolean) as string[];
+        expect(challenges.length).toBeGreaterThan(0);
+        for (const h of challenges) for (const scope of h.match(/scope="([^"]*)"/)?.[1].split(" ") ?? []) expect(glossary.values[scope], scope).toBeDefined();
+    });
+
+    it("gives Poppy and standard values a reference, and Aurora's values their origin", () => {
+        for (const [v, e] of Object.entries(glossary.values) as [string, { text: string; ref?: { label: string } }][]) {
+            if (!/^Chosen by Aurora/.test(e.text)) expect(e.ref?.label, v).toBeTruthy();
+            expect(glossaryEntry(glossary, `value:${v}`), v).not.toBeNull();
+        }
+        expect(glossaryEntry(glossary, "value:poppy-session+jwt")).toMatchObject({ origin: "poppy", ref: { href: `${glossary.spec}#session-header` } });
+        expect(glossaryEntry(glossary, "value:insufficient_scope")?.origin).toBe("std");
+        expect(glossaryEntry(glossary, "value:orders:read")?.origin).toBe("company");
+    });
+
+    it("marks protocol values inside strings: whole values, scope lists, challenge headers", () => {
+        expect(valueParts(glossary, "poppy-delegation+jwt")).toEqual([{ text: "poppy-delegation+jwt", tip: "value:poppy-delegation+jwt" }]);
+        expect(valueParts(glossary, "orders:read returns:create").filter((p) => p.tip).map((p) => p.text)).toEqual(["orders:read", "returns:create"]);
+        expect(valueParts(glossary, 'Bearer error="insufficient_scope", scope="orders:read"', true).filter((p) => p.tip).map((p) => p.text)).toEqual(["Bearer", "insufficient_scope", "orders:read"]);
+        // Prose is left alone, even when a word happens to be a value elsewhere.
+        expect(valueParts(glossary, "Three-layer waterproof jacket with a code")).toEqual([{ text: "Three-layer waterproof jacket with a code" }]);
     });
 
     it("gives protocol fields a reference and Aurora's fields their origin", () => {

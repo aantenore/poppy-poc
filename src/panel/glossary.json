@@ -81,6 +81,9 @@
         "rfc": "7519#section-4.1.3"
       }
     },
+    "aurora": {
+      "text": "Chosen by Aurora: the name of the OAuth security scheme in Aurora's OpenAPI document, which points to the sign-in and token endpoints of the Aurora login."
+    },
     "auth": {
       "text": "Block of poppy.json with the store's sign-in details: issuer, scopes and scope hints.",
       "ref": {
@@ -292,8 +295,22 @@
         "rfc": "6265#section-5.4"
       }
     },
+    "crv": {
+      "text": "Curve of an elliptic-curve key, here P-256 (used with ES256).",
+      "ref": {
+        "label": "RFC 7518 §6.2.1.1",
+        "rfc": "7518#section-6.2.1.1"
+      }
+    },
     "currency": {
       "text": "Chosen by Aurora: Three-letter currency code of an amount, such as EUR."
+    },
+    "default": {
+      "text": "Schema keyword in the OpenAPI document: the value used when the field is left out.",
+      "ref": {
+        "label": "JSON Schema 2020-12",
+        "url": "https://json-schema.org/draft/2020-12/json-schema-validation#name-default"
+      }
     },
     "description": {
       "text": "In poppy.json, a short text saying what an API or agent endpoint is for, so the agent can pick the right one. Also the free-text description of a product in Aurora's catalog.",
@@ -314,6 +331,13 @@
       "ref": {
         "label": "OpenID Connect RP-Initiated Logout 1.0",
         "url": "https://openid.net/specs/openid-connect-rpinitiated-1_0.html"
+      }
+    },
+    "enum": {
+      "text": "Schema keyword in the OpenAPI document: the only values a field accepts.",
+      "ref": {
+        "label": "JSON Schema 2020-12",
+        "url": "https://json-schema.org/draft/2020-12/json-schema-validation"
       }
     },
     "error": {
@@ -487,6 +511,9 @@
         "rfc": "8414#section-2"
       }
     },
+    "item_id": {
+      "text": "Chosen by Aurora: in a return request, which item of the order to return."
+    },
     "itemid": {
       "text": "Chosen by Aurora: Identifier of one line of an order, used to say which item to return."
     },
@@ -507,6 +534,13 @@
         "rfc": "7519#section-4.1.7"
       }
     },
+    "jwk": {
+      "text": "In the delegation's cnf claim, the delegated public key that signs the Session JWTs. It never contains private key members.",
+      "ref": {
+        "label": "Poppy §5.2 Delegated keys",
+        "spec": "delegated-keys"
+      }
+    },
     "jwks_uri": {
       "text": "URL of the public keys used to verify signatures. For an agent: its keys for client assertions and delegations.",
       "ref": {
@@ -519,6 +553,13 @@
       "ref": {
         "label": "RFC 7515 §4.1.4",
         "rfc": "7515#section-4.1.4"
+      }
+    },
+    "kty": {
+      "text": "Key type of a JSON Web Key, here EC (elliptic curve).",
+      "ref": {
+        "label": "RFC 7517 §4.1",
+        "rfc": "7517#section-4.1"
       }
     },
     "label": {
@@ -547,6 +588,13 @@
     "locations": {
       "text": "Chosen by Aurora: Warehouses and stores that hold stock."
     },
+    "maximum": {
+      "text": "Schema keyword in the OpenAPI document: the largest number accepted.",
+      "ref": {
+        "label": "JSON Schema 2020-12",
+        "url": "https://json-schema.org/draft/2020-12/json-schema-validation"
+      }
+    },
     "mcp-protocol-version": {
       "text": "HTTP header with the MCP version used on the connection.",
       "ref": {
@@ -566,6 +614,13 @@
       "ref": {
         "label": "RFC 9110 §9",
         "rfc": "9110#section-9"
+      }
+    },
+    "minimum": {
+      "text": "Schema keyword in the OpenAPI document: the smallest number accepted.",
+      "ref": {
+        "label": "JSON Schema 2020-12",
+        "url": "https://json-schema.org/draft/2020-12/json-schema-validation"
       }
     },
     "money": {
@@ -766,6 +821,9 @@
         "label": "RFC 9110 §11.5",
         "rfc": "9110#section-11.5"
       }
+    },
+    "reason": {
+      "text": "Chosen by Aurora: in a return request, why Marta returns the item, in her words."
     },
     "redirect_uri": {
       "text": "Where the browser returns after sign-in. It must match one registered by the agent exactly.",
@@ -1147,8 +1205,19 @@
         "rfc": "6750#section-3"
       }
     },
-    "aurora": {
-      "text": "Chosen by Aurora: the name of the OAuth security scheme in Aurora's OpenAPI document, which points to the sign-in and token endpoints of the Aurora login."
+    "x": {
+      "text": "X coordinate of an elliptic-curve public key, base64url-encoded.",
+      "ref": {
+        "label": "RFC 7518 §6.2.1.2",
+        "rfc": "7518#section-6.2.1.2"
+      }
+    },
+    "y": {
+      "text": "Y coordinate of an elliptic-curve public key, base64url-encoded.",
+      "ref": {
+        "label": "RFC 7518 §6.2.1.3",
+        "rfc": "7518#section-6.2.1.3"
+      }
     }
   },
   "badges": {
@@ -1290,5 +1359,353 @@
     "std": "Existing standard",
     "mcp": "Defined by MCP",
     "company": "Chosen by Aurora"
-  }
+  },
+  "values": {
+    "poppy-session+jwt": {
+      "text": "JWT type of a Session JWT: the per-request pass in the Poppy-Session header, signed by a delegated key.",
+      "ref": {
+        "label": "Poppy §5.2 The Session header",
+        "spec": "session-header"
+      }
+    },
+    "poppy-delegation+jwt": {
+      "text": "JWT type of a delegation: signed with a key from the agent's jwks_uri, it authorizes the short-lived key that signs Session JWTs.",
+      "ref": {
+        "label": "Poppy §5.2 Delegated keys",
+        "spec": "delegated-keys"
+      }
+    },
+    "invalid_session": {
+      "text": "Poppy error (HTTP 400, JSON body): the Session header is missing or fails verification, or the store refuses the agent. A new Session doesn't fix it.",
+      "ref": {
+        "label": "Poppy §7 APIs",
+        "spec": "apis"
+      }
+    },
+    "session_ended": {
+      "text": "Poppy error (HTTP 400, JSON body): the Session has ended or the store refuses an account change in it. The agent starts a new Session and retries once.",
+      "ref": {
+        "label": "Poppy §7 APIs",
+        "spec": "apis"
+      }
+    },
+    "version_unsupported": {
+      "text": "Poppy error (HTTP 400, JSON body): Poppy-Version is missing or not compatible. The agent fetches poppy.json again and picks a version.",
+      "ref": {
+        "label": "Poppy §3.4 Versions",
+        "spec": "versions"
+      }
+    },
+    "extension_required": {
+      "text": "Poppy error (HTTP 403, JSON body): the request needs an extension it doesn't declare, named in the extension field.",
+      "ref": {
+        "label": "Poppy §3.3 Extensions",
+        "spec": "extensions"
+      }
+    },
+    "insufficient_scope": {
+      "text": "The access token lacks the scopes the request needs, named in the challenge's scope attribute. The agent signs in again for them, or uses a refresh token that covers them.",
+      "ref": {
+        "label": "RFC 6750 §3.1",
+        "rfc": "6750#section-3.1"
+      }
+    },
+    "invalid_token": {
+      "text": "The access token is expired, revoked or invalid. The agent refreshes it, or continues signed out.",
+      "ref": {
+        "label": "RFC 6750 §3.1",
+        "rfc": "6750#section-3.1"
+      }
+    },
+    "invalid_request": {
+      "text": "The request is malformed or misses a required parameter.",
+      "ref": {
+        "label": "RFC 6749 §5.2",
+        "rfc": "6749#section-5.2"
+      }
+    },
+    "invalid_grant": {
+      "text": "The authorization code or refresh token is invalid, expired, already used or issued to another client.",
+      "ref": {
+        "label": "RFC 6749 §5.2",
+        "rfc": "6749#section-5.2"
+      }
+    },
+    "invalid_scope": {
+      "text": "A requested scope is unknown, malformed or more than the grant allows.",
+      "ref": {
+        "label": "RFC 6749 §5.2",
+        "rfc": "6749#section-5.2"
+      }
+    },
+    "invalid_client": {
+      "text": "The client could not be authenticated, or the store refuses this agent at the sign-in server.",
+      "ref": {
+        "label": "RFC 6749 §5.2",
+        "rfc": "6749#section-5.2"
+      }
+    },
+    "invalid_target": {
+      "text": "The requested resource is not one the sign-in server issues tokens for.",
+      "ref": {
+        "label": "RFC 8707 §2",
+        "rfc": "8707#section-2"
+      }
+    },
+    "access_denied": {
+      "text": "Marta declined, or approved no scope, on the sign-in page.",
+      "ref": {
+        "label": "RFC 6749 §4.1.2.1",
+        "rfc": "6749#section-4.1.2.1"
+      }
+    },
+    "server_error": {
+      "text": "The server hit an unexpected condition.",
+      "ref": {
+        "label": "RFC 6749 §4.1.2.1",
+        "rfc": "6749#section-4.1.2.1"
+      }
+    },
+    "private_key_jwt": {
+      "text": "Client authentication with a JWT signed by a key from the agent's jwks_uri, instead of a shared secret. Poppy requires it for agents.",
+      "ref": {
+        "label": "Poppy §4.1 Agent identity",
+        "spec": "agent-identity"
+      }
+    },
+    "client_secret_basic": {
+      "text": "Client authentication with a shared secret in the Authorization header. Listed by the sign-in server; Poppy agents use private_key_jwt instead.",
+      "ref": {
+        "label": "RFC 6749 §2.3.1",
+        "rfc": "6749#section-2.3.1"
+      }
+    },
+    "urn:ietf:params:oauth:client-assertion-type:jwt-bearer": {
+      "text": "Says the client_assertion is a JWT that authenticates the client.",
+      "ref": {
+        "label": "RFC 7523 §2.2",
+        "rfc": "7523#section-2.2"
+      }
+    },
+    "authorization_code": {
+      "text": "Grant type for exchanging the code from the sign-in redirect for tokens: Poppy's Direct Sign-In.",
+      "ref": {
+        "label": "Poppy §4.2 Direct Sign-In",
+        "spec": "direct-sign-in"
+      }
+    },
+    "refresh_token": {
+      "text": "Grant type for getting a new access token with the refresh token, without Marta signing in again. Poppy requires it.",
+      "ref": {
+        "label": "Poppy §4.4 Refresh tokens",
+        "spec": "refresh-tokens"
+      }
+    },
+    "S256": {
+      "text": "PKCE method: the code challenge is the SHA-256 hash of the verifier, so an intercepted code is useless without the verifier.",
+      "ref": {
+        "label": "RFC 7636 §4.2",
+        "rfc": "7636#section-4.2"
+      }
+    },
+    "code": {
+      "text": "Response type of the authorization code flow: the sign-in redirect carries a one-time code.",
+      "ref": {
+        "label": "RFC 6749 §4.1",
+        "rfc": "6749#section-4.1"
+      }
+    },
+    "consent": {
+      "text": "Prompt value asking the sign-in server to show the consent page, so Marta approves the scopes.",
+      "ref": {
+        "label": "OpenID Connect Core §3.1.2.1",
+        "url": "https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest"
+      }
+    },
+    "Bearer": {
+      "text": "Token type: whoever holds the access token can use it, so it travels only over HTTPS and only to the store.",
+      "ref": {
+        "label": "RFC 6750",
+        "rfc": "6750"
+      }
+    },
+    "ES256": {
+      "text": "Signature algorithm ECDSA P-256 with SHA-256. Stores must accept client assertions signed with it.",
+      "ref": {
+        "label": "RFC 7518 §3.4",
+        "rfc": "7518#section-3.4"
+      }
+    },
+    "PS384": {
+      "text": "Signature algorithm RSASSA-PSS with SHA-384. Stores must accept client assertions signed with it.",
+      "ref": {
+        "label": "RFC 7518 §3.5",
+        "rfc": "7518#section-3.5"
+      }
+    },
+    "query": {
+      "text": "Response mode: the redirect carries its parameters in the URL query.",
+      "ref": {
+        "label": "OAuth 2.0 Multiple Response Types",
+        "url": "https://openid.net/specs/oauth-v2-multiple-response-types-1_0.html"
+      }
+    },
+    "fragment": {
+      "text": "Response mode: the redirect carries its parameters in the URL fragment.",
+      "ref": {
+        "label": "OAuth 2.0 Multiple Response Types",
+        "url": "https://openid.net/specs/oauth-v2-multiple-response-types-1_0.html"
+      }
+    },
+    "form_post": {
+      "text": "Response mode: the browser posts the parameters to the redirect URI.",
+      "ref": {
+        "label": "OAuth 2.0 Form Post Response Mode",
+        "url": "https://openid.net/specs/oauth-v2-form-post-response-mode-1_0.html"
+      }
+    },
+    "public": {
+      "text": "Subject type: the same subject identifier for every client.",
+      "ref": {
+        "label": "OpenID Connect Discovery 1.0",
+        "url": "https://openid.net/specs/openid-connect-discovery-1_0.html"
+      }
+    },
+    "normal": {
+      "text": "Claim type: claims asserted directly by the sign-in server.",
+      "ref": {
+        "label": "OpenID Connect Discovery 1.0",
+        "url": "https://openid.net/specs/openid-connect-discovery-1_0.html"
+      }
+    },
+    "none": {
+      "text": "Scope hint: the scope's actions change nothing.",
+      "ref": {
+        "label": "Poppy §4.7 Scopes and token responses",
+        "spec": "scopes"
+      }
+    },
+    "reversible": {
+      "text": "Scope hint: the scope's actions change things, and they can be undone.",
+      "ref": {
+        "label": "Poppy §4.7 Scopes and token responses",
+        "spec": "scopes"
+      }
+    },
+    "irreversible": {
+      "text": "Scope hint: at least one of the scope's actions cannot be undone, such as a purchase.",
+      "ref": {
+        "label": "Poppy §4.7 Scopes and token responses",
+        "spec": "scopes"
+      }
+    },
+    "openapi": {
+      "text": "API type in poppy.json apis: an OpenAPI document describes the API.",
+      "ref": {
+        "label": "Poppy §3.1 Fields",
+        "spec": "fields"
+      }
+    },
+    "mcp": {
+      "text": "API type in poppy.json apis: an MCP server, called with the same Session header.",
+      "ref": {
+        "label": "Poppy §3.1 Fields",
+        "spec": "fields"
+      }
+    },
+    "1.0": {
+      "text": "The Poppy protocol version (major.minor) the document or request follows.",
+      "ref": {
+        "label": "Poppy §3.4 Versions",
+        "spec": "versions"
+      }
+    },
+    "initialize": {
+      "text": "MCP request that opens the connection and agrees on the protocol version and capabilities.",
+      "ref": {
+        "label": "MCP 2025-06-18 Lifecycle",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle"
+      }
+    },
+    "notifications/initialized": {
+      "text": "MCP notification: the client is ready after initialize.",
+      "ref": {
+        "label": "MCP 2025-06-18 Lifecycle",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle"
+      }
+    },
+    "tools/call": {
+      "text": "MCP request that runs one of the server's tools with arguments.",
+      "ref": {
+        "label": "MCP 2025-06-18 Tools",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18/server/tools"
+      }
+    },
+    "orders:read": {
+      "text": "Chosen by Aurora: scope to see Marta's orders and returns."
+    },
+    "orders:create": {
+      "text": "Chosen by Aurora: scope to buy the cart in Marta's name with the saved address and payment method."
+    },
+    "returns:create": {
+      "text": "Chosen by Aurora: scope to open returns, refunded to the original payment method."
+    },
+    "unauthorized": {
+      "text": "Chosen by Aurora: error code in the JSON body of a 401 when the request needs Marta's account. The WWW-Authenticate challenge names the scopes."
+    },
+    "not_found": {
+      "text": "Chosen by Aurora: error code when the product, order or item doesn't exist."
+    },
+    "rate_limited": {
+      "text": "Chosen by Aurora: error code with HTTP 429 and Retry-After, as Poppy asks for rate limits.",
+      "ref": {
+        "label": "Poppy §5.6 Sending requests",
+        "spec": "sending-requests"
+      }
+    },
+    "cart_empty": {
+      "text": "Chosen by Aurora: checkout refused because the Session's cart is empty."
+    },
+    "idempotency_key_missing": {
+      "text": "Chosen by Aurora: an action that needs an Idempotency-Key arrived without one."
+    },
+    "idempotency_key_reused": {
+      "text": "Chosen by Aurora: the same Idempotency-Key came back with different data."
+    },
+    "request_in_progress": {
+      "text": "Chosen by Aurora: a request with the same Idempotency-Key is still running."
+    },
+    "method_not_allowed": {
+      "text": "Chosen by Aurora: the HTTP method is not allowed on this path."
+    }
+  },
+  "valueKeys": [
+    "typ",
+    "alg",
+    "error",
+    "token_type",
+    "grant_type",
+    "grant_types_supported",
+    "code_challenge_method",
+    "code_challenge_methods_supported",
+    "client_assertion_type",
+    "token_endpoint_auth_method",
+    "token_endpoint_auth_methods_supported",
+    "token_endpoint_auth_signing_alg_values_supported",
+    "id_token_signing_alg_values_supported",
+    "response_type",
+    "response_types_supported",
+    "response_modes_supported",
+    "subject_types_supported",
+    "claim_types_supported",
+    "prompt",
+    "changes",
+    "scope",
+    "scopes_supported",
+    "protocol_version"
+  ],
+  "valueHeaders": [
+    "www-authenticate",
+    "authorization"
+  ]
 }

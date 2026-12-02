@@ -11,3 +11,4 @@ export function explain(content: unknown, ref: { kind: string; data: unknown }):
 export function statusMeaning(content: unknown, call: unknown): string;
 export function curlFor(call: unknown): string;
 export function relatedIndexes(queue: Beat[], index: number): number[];
+export function valueParts(glossary: unknown, s: string, inText?: boolean): { text: string; tip?: string }[];

@@ -2,12 +2,13 @@
 // credentials and the calls tied to it. Everything comes from what was already recorded (and
 // redacted before it left the server); nothing is sent again. Esc, the ✕ or a click outside
 // closes it; ← and → move to the previous or next interaction.
-import { curlFor, explain, hiddenValue, originOf, relatedIndexes, statusMeaning } from "./detail-core.js";
+import { curlFor, explain, hiddenValue, originOf, relatedIndexes, statusMeaning, valueParts } from "./detail-core.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const dialog = $("#detail");
 let content;
+let glossary; // glossary.json: which values have a protocol meaning (tooltip.js shows it)
 let current = null; // beat index
 let tab = "explain";
 let opener = null;
@@ -27,7 +28,7 @@ function value(v) {
     const h = hiddenValue(v);
     if (h) return secretChip(h);
     if (typeof v === "string" && /…\[signature redacted\]$/.test(v)) return `<span class="str">"${esc(v.replace(/…\[signature redacted\]$/, ""))}…"</span> <span class="secret">signature redacted</span>`;
-    if (typeof v === "string") return `<span class="str">${esc(JSON.stringify(v))}</span>`;
+    if (typeof v === "string") return `<span class="str">${marked(v, false, true)}</span>`;
     if (typeof v === "number") return `<span class="num">${v}</span>`;
     if (typeof v === "boolean" || v === null) return `<span class="lit">${String(v)}</span>`;
     return esc(String(v));
@@ -37,6 +38,23 @@ function value(v) {
 function plain(v) {
     if (hiddenValue(v) || /…\[signature redacted\]$/.test(v)) return value(v);
     return esc(String(v)).replace(/\[redacted · ([^·\]]+) · (\d+) characters\]/g, (_m, kind, n) => secretChip({ kind, length: Number(n) }));
+}
+
+// A header value with its protocol tokens marked (WWW-Authenticate, Authorization) and secrets as chips.
+function markedHeader(v) {
+    return String(v)
+        .split(/(\[redacted · [^·\]]+ · \d+ characters\])/)
+        .map((piece) => (hiddenValue(piece) ? secretChip(hiddenValue(piece)) : marked(piece, true, false)))
+        .join("");
+}
+
+// A string with its protocol values ("insufficient_scope", "poppy-session+jwt", scope names) marked
+// for a tooltip; `quoted`: as a JSON string. Strings JSON would escape stay as they are.
+function marked(s, inText, quoted) {
+    const parts = glossary && (inText || !/["\\\u0000-\u001f]/.test(s)) ? valueParts(glossary, s, inText) : [{ text: s }];
+    if (parts.length === 1 && !parts[0].tip) return esc(quoted ? JSON.stringify(s) : s);
+    const body = parts.map((p) => (p.tip ? `<span class="term val" tabindex="0" data-tip="${esc(p.tip)}">${esc(p.text)}</span>` : esc(p.text))).join("");
+    return quoted ? `"${body}"` : body;
 }
 
 // JSON with indentation, keys coloured by origin, secrets as grey chips.
@@ -59,7 +77,7 @@ function headers(h) {
     const rows = Object.entries(h ?? {});
     if (!rows.length) return `<p class="muted">No headers recorded.</p>`;
     return `<table class="kv"><tbody>${rows
-        .map(([k, v]) => `<tr><th class="o-${originOf(k)}" scope="row"><span class="term"${tipAttrs(k)}>${esc(k)}</span></th><td><code>${plain(v)}</code>${content.headers[k] ? `<div class="why">${esc(content.headers[k])}</div>` : ""}</td></tr>`)
+        .map(([k, v]) => `<tr><th class="o-${originOf(k)}" scope="row"><span class="term"${tipAttrs(k)}>${esc(k)}</span></th><td><code>${(glossary?.valueHeaders ?? []).includes(k.toLowerCase()) && !hiddenValue(v) ? markedHeader(v) : plain(v)}</code>${content.headers[k] ? `<div class="why">${esc(content.headers[k])}</div>` : ""}</td></tr>`)
         .join("")}</tbody></table>`;
 }
 
@@ -222,6 +240,7 @@ async function copy(text, btn) {
 
 async function init() {
     content = await (await fetch("explanations.json")).json();
+    glossary = await (await fetch("glossary.json")).json().catch(() => undefined);
     document.addEventListener("detail:open", (e) => open(e.detail.index));
     dialog.addEventListener("close", () => {
         seq().select(current, relatedIndexes(seq().queue(), current)); // the row stays highlighted
