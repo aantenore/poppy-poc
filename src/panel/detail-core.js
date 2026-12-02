@@ -5,11 +5,14 @@
 
 // Field names by origin: Personal Agent Protocol, existing standards (OAuth, HTTP, MCP), or chosen
 // by Aurora.
-const POPPY = new Set(["poppy-session", "poppy-version", "poppy-extensions", "poppy_dlg", "sid", "agent_id", "protocol_version", "organization", "scope_hints", "changes", "personal_data", "apis", "web", "protected_resources", "description"]);
-const STD = new Set(["authorization", "www-authenticate", "access_token", "refresh_token", "token_type", "expires_in", "scope", "scopes_supported", "iss", "aud", "iat", "exp", "nbf", "jti", "sub", "htm", "htu", "ath", "kid", "alg", "typ", "cnf", "client_id", "client_assertion", "client_assertion_type", "code", "code_verifier", "code_challenge", "code_challenge_method", "state", "redirect_uri", "request_uri", "response_type", "prompt", "resource", "authorization_servers", "issuer", "method", "id", "accept", "content-type", "cache-control", "retry-after", "location", "set-cookie", "cookie", "idempotency-key", "idempotent-replayed", "allow", "openapi", "servers", "paths", "error", "error_description", "grant_type", "token_endpoint", "revocation_endpoint", "authorization_endpoint", "grant_types_supported", "content", "type", "text", "username", "password", "name"]);
+const POPPY = new Set(["poppy-session", "poppy-version", "poppy-extensions", "poppy_dlg", "sid", "agent_id", "protocol_version", "organization", "scope_hints", "changes", "personal_data", "apis", "web", "protected_resources", "description", "auth", "domain", "scopes", "url"]);
+const STD = new Set(["authorization", "www-authenticate", "access_token", "refresh_token", "token_type", "expires_in", "scope", "scopes_supported", "iss", "aud", "iat", "exp", "nbf", "jti", "sub", "htm", "htu", "ath", "kid", "alg", "typ", "cnf", "client_id", "client_assertion", "client_assertion_type", "code", "code_verifier", "code_challenge", "code_challenge_method", "state", "redirect_uri", "request_uri", "response_type", "prompt", "resource", "authorization_servers", "issuer", "method", "id", "accept", "content-type", "cache-control", "retry-after", "location", "set-cookie", "cookie", "idempotency-key", "idempotent-replayed", "allow", "openapi", "servers", "paths", "error", "error_description", "grant_type", "token_endpoint", "revocation_endpoint", "authorization_endpoint", "grant_types_supported", "content", "type", "text", "name", "$ref", "authorization_response_iss_parameter_supported", "authorizationcode", "authorizationurl", "claim_types_supported", "claims_parameter_supported", "claims_supported", "client_id_metadata_document_supported", "code_challenge_methods_supported", "components", "end_session_endpoint", "example", "flows", "format", "get", "id_token_signing_alg_values_supported", "in", "info", "introspection_endpoint", "jwks_uri", "operationid", "parameters", "post", "properties", "pushed_authorization_request_endpoint", "query", "realm", "refreshurl", "request_uri_parameter_supported", "requestbody", "required", "resource_metadata", "response_modes_supported", "response_types_supported", "responses", "schema", "schemas", "security", "securityschemes", "subject_types_supported", "summary", "title", "token_endpoint_auth_methods_supported", "token_endpoint_auth_signing_alg_values_supported", "tokenurl", "version"]);
 
 // Fields MCP defines (JSON-RPC messages, initialize, tool calls and results).
-const MCP = new Set(["jsonrpc", "params", "arguments", "result", "structuredcontent", "iserror", "protocolversion", "capabilities", "clientinfo", "serverinfo", "mcp-protocol-version", "mcp-session-id", "tools", "inputschema"]);
+const MCP = new Set(["jsonrpc", "params", "arguments", "result", "structuredcontent", "iserror", "protocolversion", "capabilities", "clientinfo", "serverinfo", "mcp-protocol-version", "mcp-session-id", "tools", "inputschema", "listchanged"]);
+
+// Every name the origin map knows, by origin (the glossary must explain each one: test/panel).
+export const ORIGIN_FIELDS = { poppy: [...POPPY], std: [...STD], mcp: [...MCP] };
 
 export function originOf(name) {
     const k = String(name).toLowerCase();
@@ -150,4 +153,23 @@ export function relatedIndexes(queue, index) {
         if (b === sel || (b.ref.kind === "call" && chain.includes(b.ref.data)) || (b.ref.kind === "audit" && b.ref.data.requestId && jtis.has(b.ref.data.requestId))) out.push(i);
     });
     return out;
+}
+
+// A tooltip's content from glossary.json. `tip`: "term:<field>" (a header, JSON key or claim; its
+// origin comes from originOf), "badge:<credential>", "phase:<id>" or "actor:<id>". `title`: the
+// words shown on screen, for the last three. Unknown: null.
+export function glossaryEntry(glossary, tip, title) {
+    const s = String(tip ?? "");
+    const at = s.indexOf(":");
+    if (at < 0) return null;
+    const kind = s.slice(0, at);
+    const key = s.slice(at + 1);
+    const refOf = (r) => (r ? { label: r.label, href: linkOf(glossary, r) } : undefined);
+    if (kind === "term") {
+        const e = glossary.terms?.[key.toLowerCase()];
+        return e ? { title: key, origin: originOf(key), text: e.text, ref: refOf(e.ref) } : null;
+    }
+    const list = { badge: glossary.badges, phase: glossary.phases, actor: glossary.actors }[kind];
+    const e = list?.[key];
+    return e ? { title: title ?? key, text: e.text, ref: refOf(e.ref) } : null;
 }

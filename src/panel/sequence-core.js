@@ -131,7 +131,8 @@ export function createSequence(script) {
     }
 
     function badgeFor(call, rule) {
-        if (rule.badge) return rule.badge;
+        // A rule may name a credential (its label comes from "credentials") or give its own words.
+        if (rule.badge) return script.credentials[rule.badge] ?? rule.badge;
         const c = call.credentials ?? {};
         if (c.accessToken) return script.credentials.accessToken;
         if (c.sessionJwt) return script.credentials.sessionJwt;

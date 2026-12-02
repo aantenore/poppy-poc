@@ -135,10 +135,12 @@ function drawHead() {
         const a = info(col);
         const x = colX(i);
         const group = col.group ? script.columns.find((c) => c.group === col.group) : undefined;
-        const toggle = group ? { tabindex: "0", role: "button", "data-group": col.group, "aria-expanded": String(!col.collapsed), "aria-label": `${group.name}: ${col.collapsed ? "show one service per column" : "group the services"}` } : {};
-        const g = svgEl("g", { class: `col k-${a.kind}${group ? " group" : ""}`, "data-col": col.id, ...toggle });
+        const toggle = group ? { role: "button", "data-group": col.group, "aria-expanded": String(!col.collapsed), "aria-label": `${group.name}: ${col.collapsed ? "show one service per column" : "group the services"}` } : { "aria-label": `${a.title}${a.sub ? ` · ${a.sub}` : ""} · ${a.kindLabel}` };
+        // Every participant explains itself (tooltip.js); the collapsed services column as one.
+        const tip = { tabindex: "0", "data-tip": `actor:${col.collapsed ? "internal" : col.id}`, "data-tip-title": a.title };
+        const g = svgEl("g", { class: `col k-${a.kind}${group ? " group" : ""}`, "data-col": col.id, ...toggle, ...tip });
         const name = col.collapsed ? `${a.title} ▸` : group ? `${a.title} ◂` : a.title;
-        g.innerHTML = `<title>${esc(a.title)}${a.sub ? ` · ${esc(a.sub)}` : ""} · ${esc(a.kindLabel)}${group ? ` · ${col.collapsed ? "click to expand" : "click to group"}` : ""}</title>${SHAPE[a.kind](x, 18)}
+        g.innerHTML = `${SHAPE[a.kind](x, 18)}
 <g class="icon" transform="translate(${x - 7} 11) scale(0.58)">${ICONS[a.icon] ?? ICONS.person}</g>
 <text class="name" x="${x}" y="45" text-anchor="middle">${esc(clipTo(name, 22))}</text>
 <text class="kind-tag" x="${x}" y="58" text-anchor="middle">${esc(a.kindLabel)}</text>`;
@@ -188,19 +190,25 @@ function redraw(again = true) {
 
 // Small rounded badges in a line starting at x (or ending at x when `side` is "before").
 function badges(x, y, list, side) {
-    const items = list.filter(Boolean).map(({ text, cls }) => ({ text, cls, w: text.length * 6.2 + 14 }));
+    const items = list.filter(Boolean).map(({ text, cls, tip }) => ({ text, cls, tip, w: text.length * 6.2 + 14 }));
     if (!items.length) return "";
     const total = items.reduce((n, i) => n + i.w + 4, 0) - 4;
     let left = side === "after" ? x : x - total;
     left = Math.min(Math.max(GUTTER + 2, left), width - 4 - total);
     return items
         .map((i) => {
-            const out = `<g class="pill ${i.cls}"><rect x="${left}" y="${y - 8}" width="${i.w}" height="16" rx="8"/><text x="${left + i.w / 2}" y="${y + 3.5}" text-anchor="middle">${esc(i.text)}</text></g>`;
+            const out = `<g class="pill ${i.cls}"${i.tip ? ` data-tip="${esc(i.tip)}" data-tip-title="${esc(i.text)}"` : ""}><rect x="${left}" y="${y - 8}" width="${i.w}" height="16" rx="8"/><text x="${left + i.w / 2}" y="${y + 3.5}" text-anchor="middle">${esc(i.text)}</text></g>`;
             left += i.w + 4;
             return out;
         })
         .join("");
 }
+
+// The credential behind a badge's words ("session pass" → sessionJwt), for its tooltip.
+const credentialTip = (text) => {
+    const key = Object.entries(script.credentials ?? {}).find(([, v]) => v === text)?.[0];
+    return key ? `badge:${key}` : undefined;
+};
 
 const outcomeBadge = (o, pause) => (o ? { text: o.ok ? (o.reason || "ok") : o.reason, cls: `res ${pause ? "pause" : o.ok ? "ok" : "ko"}` } : null);
 
@@ -234,7 +242,7 @@ function groupRow(r, n) {
     const g = svgEl("g", { class: `msg grouprow${ko ? " ko" : ""}`, "data-row": r.key, "data-covers": r.indexes.join(" "), tabindex: "0", role: "button", "aria-expanded": String(open), "aria-label": `${num ? `Step ${num}: ` : ""}${name}${ko ? `, ${ko} refused` : ""}. Enter to ${open ? "close" : "see the steps"}` });
     const w = Math.max(x2 - x1, text.length * 6.6 + 24);
     const left = Math.min(Math.max(GUTTER + 2, (x1 + x2) / 2 - w / 2), width - 4 - w);
-    g.innerHTML = `<rect class="hit" x="0" y="${top}" width="${width}" height="${ROW - 2}"/><text class="num" x="${GUTTER - 6}" y="${top + 26}" text-anchor="end">${num ?? ""}</text><rect class="group-bar" x="${left}" y="${top + 9}" width="${w}" height="26" rx="13"/><text class="lbl group-lbl" x="${left + w / 2}" y="${top + 26}" text-anchor="middle">${esc(text)}</text>${ko ? badges(left + w + 6, top + 22, [{ text: `${ko} rifiuti`, cls: "res ko" }], "after") : ""}`;
+    g.innerHTML = `<rect class="hit" x="0" y="${top}" width="${width}" height="${ROW - 2}"/><text class="num" x="${GUTTER - 6}" y="${top + 26}" text-anchor="end">${num ?? ""}</text><rect class="group-bar" x="${left}" y="${top + 9}" width="${w}" height="26" rx="13"/><text class="lbl group-lbl" x="${left + w / 2}" y="${top + 26}" text-anchor="middle">${esc(text)}</text>${ko ? badges(left + w + 6, top + 22, [{ text: `${ko} refused`, cls: "res ko" }], "after") : ""}`;
     return g;
 }
 
@@ -245,7 +253,7 @@ function phaseRow(r, n, animate) {
     const ph = list[at] ?? { title: r.phase, hint: "" };
     const top = tops[n];
     const mid = top + BAND / 2;
-    const g = svgEl("g", { class: `phase-row${animate && !reducedMotion.matches ? " new" : ""}`, role: "heading", "aria-level": "3", "aria-label": `Phase ${at + 1}: ${ph.title}. ${ph.hint ?? ""}` });
+    const g = svgEl("g", { class: `phase-row${animate && !reducedMotion.matches ? " new" : ""}`, role: "heading", "aria-level": "3", "aria-label": `Phase ${at + 1}: ${ph.title}. ${ph.hint ?? ""}`, tabindex: "0", "data-tip": `phase:${r.phase}`, "data-tip-title": ph.title });
     g.innerHTML = `<rect class="phase-band" x="${GUTTER}" y="${top + 3}" width="${width - GUTTER - 8}" height="${BAND - 6}" rx="6"/><circle class="phase-n" cx="${GUTTER + 16}" cy="${mid}" r="9"/><text class="phase-n-t" x="${GUTTER + 16}" y="${mid + 4}" text-anchor="middle">${at + 1}</text><text class="phase-t" x="${GUTTER + 32}" y="${mid + 4}"><tspan class="phase-title">${esc(ph.title)}</tspan><tspan class="phase-hint" dx="10">${esc(ph.hint ?? "")}</tspan></text>`;
     return g;
 }
@@ -263,6 +271,12 @@ function row(index, n, animate, call, parent) {
     const reply = call?.reply !== undefined ? player.queue[call.reply] : undefined;
     const covers = [index, ...(call?.reply !== undefined ? [call.reply] : [])];
     const g = svgEl("g", { class: `msg${animate && !reducedMotion.matches ? " new" : ""}${pause ? " pause" : ""}${parent ? " in-group" : ""}`, "data-beat": String(index), "data-covers": covers.join(" "), tabindex: "0", role: "button" });
+    // Keyboard: a focused row explains its credential, as hovering its badge does.
+    const credTip = b.kind === "request" && b.badge ? credentialTip(b.badge) : undefined;
+    if (credTip) {
+        g.dataset.tipFocus = credTip;
+        g.dataset.tipTitle = b.badge;
+    }
     if (isSeparator(b)) {
         const time = new Date(b.t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
         g.classList.add("turn");
@@ -293,7 +307,7 @@ function row(index, n, animate, call, parent) {
     const len = Math.abs(x2 - x1) - 2;
     const tx = Math.min(Math.max((x1 + x2) / 2, GUTTER + 8 + tw / 2), width - 8 - tw / 2);
     const draw = animate && !reducedMotion.matches ? ` style="stroke-dasharray:${len};stroke-dashoffset:${len};animation:sq-draw ${Math.max(60, Math.round(timing.travel(b) / player.speed))}ms linear forwards"` : "";
-    const under = badges(x2 - dir * 8, y + 13, [b.kind === "request" && b.badge ? { text: b.badge, cls: `cred ch-${ch}` } : null, outcomeBadge(outcome, pause), flag ? { text: flag, cls: "res flag" } : null], dir > 0 ? "before" : "after");
+    const under = badges(x2 - dir * 8, y + 13, [b.kind === "request" && b.badge ? { text: b.badge, cls: `cred ch-${ch}`, tip: credentialTip(b.badge) } : null, outcomeBadge(outcome, pause), flag ? { text: flag, cls: "res flag" } : null], dir > 0 ? "before" : "after");
     g.innerHTML = `${title}${hit}<text class="lbl" x="${tx}" y="${y - 6}" text-anchor="middle">${esc(text)}</text>
 <line class="arrow ${b.kind} ch-${ch}" x1="${x1}" y1="${y}" x2="${x2 - dir * 2}" y2="${y}" marker-end="url(#sq-ah)"${draw}/>${under}${call?.inner.length ? innerPill(call, x2, y) : ""}`;
     return g;
@@ -517,7 +531,7 @@ async function init() {
     const sel = $("#sq-view");
     for (const [id, name] of Object.entries(script.views?.options ?? {})) sel.add(new Option(name, id, false, id === view));
     sel.addEventListener("change", () => setView(sel.value));
-    $("#sq-phases").innerHTML = (script.phases?.list ?? []).map((p, i) => `<li data-phase="${esc(p.id)}" title="${esc(`${p.title}: ${p.hint ?? ""}`)}"><span class="n">${i + 1}</span><span class="t">${esc(p.short ?? p.title)}</span></li>`).join("");
+    $("#sq-phases").innerHTML = (script.phases?.list ?? []).map((p, i) => `<li data-phase="${esc(p.id)}" tabindex="0" data-tip="phase:${esc(p.id)}" data-tip-title="${esc(p.title)}" aria-label="${esc(`Phase ${i + 1}: ${p.title}`)}"><span class="n">${i + 1}</span><span class="t">${esc(p.short ?? p.title)}</span></li>`).join("");
     seq = createSequence(script);
     timeline = createTimeline(seq);
     player.queue = timeline.queue;

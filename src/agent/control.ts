@@ -32,6 +32,8 @@ const STATIC: Record<string, string> = {
     "explanations.json": "application/json; charset=utf-8",
     "chat.js": "text/javascript; charset=utf-8",
     "cast-icons.js": "text/javascript; charset=utf-8",
+    "tooltip.js": "text/javascript; charset=utf-8",
+    "glossary.json": "application/json; charset=utf-8",
 };
 
 export function buildControl(opts: { config: AppConfig; env: Environment; adminToken: string; chatAudit: AuditPort; anthropicApiKey: string | undefined; anthropicWorkspaceId?: string }): FastifyInstance {

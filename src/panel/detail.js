@@ -19,6 +19,8 @@ const beat = (i) => seq().queue()[i];
 
 const ORIGIN_LABEL = { poppy: "Poppy", std: "standard (OAuth, HTTP)", mcp: "existing standard: MCP", company: "chosen by Aurora" };
 const originLegend = () => `<p class="origins">Field origin: ${Object.entries(ORIGIN_LABEL).map(([k, v]) => `<span class="o-${k}">${esc(v)}</span>`).join(" · ")}</p>`;
+// A field name that explains itself (tooltip.js): focusable, with its glossary key.
+const tipAttrs = (k) => ` tabindex="0" data-tip="term:${esc(k)}"`;
 const secretChip = (h) => `<span class="secret" title="Value never shown">redacted · ${esc(h.kind)} · ${h.length} characters</span>`;
 
 function value(v) {
@@ -43,7 +45,7 @@ function json(v, indent = 0) {
     if (Array.isArray(v)) return v.length ? `[\n${v.map((x) => `${pad}  ${json(x, indent + 1)}`).join(",\n")}\n${pad}]` : "[]";
     if (v && typeof v === "object") {
         const keys = Object.keys(v);
-        return keys.length ? `{\n${keys.map((k) => `${pad}  <span class="key o-${originOf(k)}">"${esc(k)}"</span>: ${json(v[k], indent + 1)}`).join(",\n")}\n${pad}}` : "{}";
+        return keys.length ? `{\n${keys.map((k) => `${pad}  <span class="key term o-${originOf(k)}"${tipAttrs(k)}>"${esc(k)}"</span>: ${json(v[k], indent + 1)}`).join(",\n")}\n${pad}}` : "{}";
     }
     return value(v);
 }
@@ -57,14 +59,14 @@ function headers(h) {
     const rows = Object.entries(h ?? {});
     if (!rows.length) return `<p class="muted">No headers recorded.</p>`;
     return `<table class="kv"><tbody>${rows
-        .map(([k, v]) => `<tr><th class="o-${originOf(k)}" scope="row">${esc(k)}</th><td><code>${plain(v)}</code>${content.headers[k] ? `<div class="why">${esc(content.headers[k])}</div>` : ""}</td></tr>`)
+        .map(([k, v]) => `<tr><th class="o-${originOf(k)}" scope="row"><span class="term"${tipAttrs(k)}>${esc(k)}</span></th><td><code>${plain(v)}</code>${content.headers[k] ? `<div class="why">${esc(content.headers[k])}</div>` : ""}</td></tr>`)
         .join("")}</tbody></table>`;
 }
 
 function claims(title, jwt, own = {}) {
-    const row = (k, v) => `<tr><th class="o-${originOf(k)}" scope="row">${esc(k)}</th><td><code>${value(typeof v === "object" && v !== null ? JSON.stringify(v) : v)}</code>${k === "iat" || k === "exp" || k === "nbf" ? ` <span class="muted">${esc(new Date(Number(v) * 1000).toLocaleTimeString("en-GB"))}</span>` : ""}</td><td class="why">${esc(own[k] ?? content.claims[k] ?? "")}</td></tr>`;
+    const row = (k, v) => `<tr><th class="o-${originOf(k)}" scope="row"><span class="term"${tipAttrs(k)}>${esc(k)}</span></th><td><code>${value(typeof v === "object" && v !== null ? JSON.stringify(v) : v)}</code>${k === "iat" || k === "exp" || k === "nbf" ? ` <span class="muted">${esc(new Date(Number(v) * 1000).toLocaleTimeString("en-GB"))}</span>` : ""}</td><td class="why">${esc(own[k] ?? content.claims[k] ?? "")}</td></tr>`;
     return `<h3>${esc(title)}</h3><p><code>${value(jwt.compact)}</code></p>
-<table class="claims"><thead><tr><th>Campo</th><th>Valore</th><th>Cosa significa</th></tr></thead><tbody>
+<table class="claims"><thead><tr><th>Field</th><th>Value</th><th>Meaning</th></tr></thead><tbody>
 <tr class="sub"><td colspan="3">Header</td></tr>${Object.entries(jwt.header).map(([k, v]) => row(k, v)).join("")}
 <tr class="sub"><td colspan="3">Claim</td></tr>${Object.entries(jwt.claims).map(([k, v]) => row(k, v)).join("")}</tbody></table>`;
 }

@@ -1,0 +1,1294 @@
+{
+  "spec": "https://personalagentprotocol.org/docs/1.0/spec",
+  "rfc": "https://www.rfc-editor.org/rfc/rfc",
+  "terms": {
+    "$ref": {
+      "text": "OpenAPI pointer to a definition elsewhere in the document.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "accept": {
+      "text": "Request header saying which response formats the client accepts.",
+      "ref": {
+        "label": "RFC 9110 §12.5.1",
+        "rfc": "9110#section-12.5.1"
+      }
+    },
+    "access_token": {
+      "text": "The key the agent sends in Authorization to act on the account. It is short-lived and limited to the approved scopes.",
+      "ref": {
+        "label": "RFC 6749 §5.1",
+        "rfc": "6749#section-5.1"
+      }
+    },
+    "account": {
+      "text": "Chosen by Aurora: Account the call acted on, recorded in the audit trail."
+    },
+    "accountid": {
+      "text": "Chosen by Aurora: Marta's account number in Aurora's systems. It comes from the sign-in, never from what the agent sends."
+    },
+    "agent_id": {
+      "text": "Optional ID for one of several agents a personal agent runs for the user. Opaque, different for each store, and never derived from personal data.",
+      "ref": {
+        "label": "Poppy §5.1 User IDs and Agent IDs",
+        "spec": "user-ids"
+      }
+    },
+    "alg": {
+      "text": "JOSE header: the signing algorithm. Poppy Session JWTs use ES256.",
+      "ref": {
+        "label": "RFC 7515 §4.1.1",
+        "rfc": "7515#section-4.1.1"
+      }
+    },
+    "allow": {
+      "text": "Header listing the HTTP methods the resource supports.",
+      "ref": {
+        "label": "RFC 9110 §10.2.1",
+        "rfc": "9110#section-10.2.1"
+      }
+    },
+    "amount": {
+      "text": "Chosen by Aurora: Money value, in the currency named next to it."
+    },
+    "apis": {
+      "text": "List of APIs the store offers agents, each with a type (openapi or mcp), a url and a short description for choosing the right one.",
+      "ref": {
+        "label": "Poppy §3.1 Fields",
+        "spec": "fields"
+      }
+    },
+    "arguments": {
+      "text": "Input the agent passes to an MCP tool.",
+      "ref": {
+        "label": "MCP 2025-06-18",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18"
+      }
+    },
+    "ath": {
+      "text": "Hash of the access token, tying the Session JWT to that token. Left out when no token is sent.",
+      "ref": {
+        "label": "RFC 9449 §4.2",
+        "rfc": "9449#section-4.2"
+      }
+    },
+    "aud": {
+      "text": "Audience: who the token is for. In Session JWTs and client assertions it is the store's issuer, as a single string.",
+      "ref": {
+        "label": "RFC 7519 §4.1.3",
+        "rfc": "7519#section-4.1.3"
+      }
+    },
+    "auth": {
+      "text": "Block of poppy.json with the store's sign-in details: issuer, scopes and scope hints.",
+      "ref": {
+        "label": "Poppy §3.1 Fields",
+        "spec": "fields"
+      }
+    },
+    "authorization": {
+      "text": "Request header with the credential. For a signed-in call it carries the access token as 'Bearer ...'.",
+      "ref": {
+        "label": "RFC 6750 §2.1",
+        "rfc": "6750#section-2.1"
+      }
+    },
+    "authorization_endpoint": {
+      "text": "URL of the sign-in page where the user logs in and approves the permissions.",
+      "ref": {
+        "label": "RFC 8414 §2",
+        "rfc": "8414#section-2"
+      }
+    },
+    "authorization_response_iss_parameter_supported": {
+      "text": "True if the sign-in server puts its issuer in the sign-in response. Poppy requires it.",
+      "ref": {
+        "label": "RFC 9207 §3",
+        "rfc": "9207#section-3"
+      }
+    },
+    "authorization_servers": {
+      "text": "In the resource's metadata, the sign-in servers (issuers) that issue tokens for it.",
+      "ref": {
+        "label": "RFC 9728 §2",
+        "rfc": "9728#section-2"
+      }
+    },
+    "authorizationcode": {
+      "text": "OpenAPI name of the OAuth authorization code flow, the one Poppy's Direct Sign-In uses.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "authorizationurl": {
+      "text": "OpenAPI: authorization endpoint URL of an OAuth flow.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "availability": {
+      "text": "Chosen by Aurora: Stock of a product by size and location: warehouse or store."
+    },
+    "brand": {
+      "text": "Chosen by Aurora: Which Aurora brand an item or order belongs to, for example aurora-outdoor."
+    },
+    "cache-control": {
+      "text": "Header telling caches whether and how long they may keep the response.",
+      "ref": {
+        "label": "RFC 9111 §5.2",
+        "url": "https://www.rfc-editor.org/rfc/rfc9111#section-5.2"
+      }
+    },
+    "capabilities": {
+      "text": "Optional MCP features each side supports.",
+      "ref": {
+        "label": "MCP 2025-06-18",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18"
+      }
+    },
+    "carrier": {
+      "text": "Chosen by Aurora: Courier that picks up the return parcel; the demo carrier is simulated."
+    },
+    "cart": {
+      "text": "Chosen by Aurora: The shopping cart of the Session: items and total. It belongs to the Poppy Session, so it works without an account."
+    },
+    "category": {
+      "text": "Chosen by Aurora: Product group in the catalog, such as jackets or footwear."
+    },
+    "changes": {
+      "text": "Scope hint: none, reversible or irreversible. It describes the most consequential action the scope allows.",
+      "ref": {
+        "label": "Poppy §4.7 Scopes and token responses",
+        "spec": "scopes"
+      }
+    },
+    "claim_types_supported": {
+      "text": "Claim types the server supports, such as normal.",
+      "ref": {
+        "label": "OpenID Connect Discovery 1.0",
+        "url": "https://openid.net/specs/openid-connect-discovery-1_0.html"
+      }
+    },
+    "claims_parameter_supported": {
+      "text": "Says whether the server supports the claims request parameter.",
+      "ref": {
+        "label": "OpenID Connect Discovery 1.0",
+        "url": "https://openid.net/specs/openid-connect-discovery-1_0.html"
+      }
+    },
+    "claims_supported": {
+      "text": "Claims the server can provide in tokens or user info.",
+      "ref": {
+        "label": "OpenID Connect Discovery 1.0",
+        "url": "https://openid.net/specs/openid-connect-discovery-1_0.html"
+      }
+    },
+    "client_assertion": {
+      "text": "Signed JWT that proves who the agent is at the token endpoint, instead of a shared password.",
+      "ref": {
+        "label": "RFC 7523 §2.2",
+        "rfc": "7523#section-2.2"
+      }
+    },
+    "client_assertion_type": {
+      "text": "Says what kind of client_assertion is sent; for a JWT: urn:ietf:params:oauth:client-assertion-type:jwt-bearer.",
+      "ref": {
+        "label": "RFC 7523 §2.2",
+        "rfc": "7523#section-2.2"
+      }
+    },
+    "client_id": {
+      "text": "Identifier of the agent. In Poppy it is the HTTPS URL of the agent's metadata document; in a Session JWT it is the iss claim.",
+      "ref": {
+        "label": "Poppy §4.1 Agent identity",
+        "spec": "agent-identity"
+      }
+    },
+    "client_id_metadata_document_supported": {
+      "text": "Says the server accepts a client_id that is the URL of a client metadata document, as Poppy agents use.",
+      "ref": {
+        "label": "OAuth Client ID Metadata Document draft",
+        "url": "https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/"
+      }
+    },
+    "clientinfo": {
+      "text": "Name and version of the MCP client, sent when starting the connection.",
+      "ref": {
+        "label": "MCP 2025-06-18",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18"
+      }
+    },
+    "cnf": {
+      "text": "Confirmation claim: the public key a token is bound to. A delegation uses cnf.jwk to name the delegated key.",
+      "ref": {
+        "label": "RFC 7800 §3.1",
+        "rfc": "7800#section-3.1"
+      }
+    },
+    "code": {
+      "text": "One-time authorization code returned after sign-in, which the agent trades for tokens. Also a code in other bodies, such as a country or a product-specific code.",
+      "ref": {
+        "label": "RFC 6749 §4.1.2",
+        "rfc": "6749#section-4.1.2"
+      }
+    },
+    "code_challenge": {
+      "text": "Hash of the code_verifier sent at the start of sign-in, so a stolen code is useless to anyone else (PKCE).",
+      "ref": {
+        "label": "RFC 7636 §4.2",
+        "rfc": "7636#section-4.2"
+      }
+    },
+    "code_challenge_method": {
+      "text": "How the code_challenge was computed; S256 means SHA-256.",
+      "ref": {
+        "label": "RFC 7636 §4.3",
+        "rfc": "7636#section-4.3"
+      }
+    },
+    "code_challenge_methods_supported": {
+      "text": "PKCE methods the sign-in server accepts.",
+      "ref": {
+        "label": "RFC 8414 §2",
+        "rfc": "8414#section-2"
+      }
+    },
+    "code_verifier": {
+      "text": "Secret the agent invented and now reveals at the token endpoint, proving it is the one that started the sign-in (PKCE).",
+      "ref": {
+        "label": "RFC 7636 §4.1",
+        "rfc": "7636#section-4.1"
+      }
+    },
+    "components": {
+      "text": "OpenAPI container for reusable definitions such as schemas and security schemes.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "content": {
+      "text": "List of content blocks in an MCP tool result.",
+      "ref": {
+        "label": "MCP 2025-06-18",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18"
+      }
+    },
+    "content-type": {
+      "text": "Header naming the format of the body, for example application/json.",
+      "ref": {
+        "label": "RFC 9110 §8.3",
+        "rfc": "9110#section-8.3"
+      }
+    },
+    "cookie": {
+      "text": "Header with cookies the browser sends back to the site; here it carries the site's session cookie.",
+      "ref": {
+        "label": "RFC 6265 §5.4",
+        "rfc": "6265#section-5.4"
+      }
+    },
+    "currency": {
+      "text": "Chosen by Aurora: Three-letter currency code of an amount, such as EUR."
+    },
+    "description": {
+      "text": "In poppy.json, a short text saying what an API or agent endpoint is for, so the agent can pick the right one. Also the free-text description of a product in Aurora's catalog.",
+      "ref": {
+        "label": "Poppy §3.1 Fields",
+        "spec": "fields"
+      }
+    },
+    "domain": {
+      "text": "Host of the company in poppy.json organization. It must be the host that served the document, which the agent checks before trusting it.",
+      "ref": {
+        "label": "Poppy §3.1 Fields",
+        "spec": "fields"
+      }
+    },
+    "end_session_endpoint": {
+      "text": "URL where a client can ask the sign-in server to end the user's session.",
+      "ref": {
+        "label": "OpenID Connect RP-Initiated Logout 1.0",
+        "url": "https://openid.net/specs/openid-connect-rpinitiated-1_0.html"
+      }
+    },
+    "error": {
+      "text": "Error code in a failed response, such as invalid_token or insufficient_scope. MCP and JSON-RPC errors use the same name for their own error object.",
+      "ref": {
+        "label": "RFC 6750 §3.1",
+        "rfc": "6750#section-3.1"
+      }
+    },
+    "error_description": {
+      "text": "Human-readable text explaining an error, for developers.",
+      "ref": {
+        "label": "RFC 6749 §5.2",
+        "rfc": "6749#section-5.2"
+      }
+    },
+    "example": {
+      "text": "OpenAPI sample value.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "exp": {
+      "text": "Expiry time (Unix seconds). After it the token must be rejected.",
+      "ref": {
+        "label": "RFC 7519 §4.1.4",
+        "rfc": "7519#section-4.1.4"
+      }
+    },
+    "expires_in": {
+      "text": "Seconds until the access token or the pushed request expires.",
+      "ref": {
+        "label": "RFC 6749 §5.1",
+        "rfc": "6749#section-5.1"
+      }
+    },
+    "flows": {
+      "text": "OpenAPI OAuth flows and their URLs and scopes.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "format": {
+      "text": "OpenAPI refinement of a type, such as int32 or date-time.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "get": {
+      "text": "OpenAPI operation run with HTTP GET.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "grant_type": {
+      "text": "Which way the agent obtains a token at the token endpoint, such as refresh_token or authorization_code.",
+      "ref": {
+        "label": "RFC 6749 §4.1.3",
+        "rfc": "6749#section-4.1.3"
+      }
+    },
+    "grant_types_supported": {
+      "text": "Grant types the token endpoint accepts. Poppy requires refresh_token to be listed.",
+      "ref": {
+        "label": "RFC 8414 §2",
+        "rfc": "8414#section-2"
+      }
+    },
+    "htm": {
+      "text": "HTTP method of the request the Session JWT was signed for, so it works for no other.",
+      "ref": {
+        "label": "RFC 9449 §4.2",
+        "rfc": "9449#section-4.2"
+      }
+    },
+    "htu": {
+      "text": "URL (without query) of the request the Session JWT was signed for.",
+      "ref": {
+        "label": "RFC 9449 §4.2",
+        "rfc": "9449#section-4.2"
+      }
+    },
+    "iat": {
+      "text": "Issued-at time (Unix seconds). The store accepts a Session JWT only within a short window of it.",
+      "ref": {
+        "label": "RFC 7519 §4.1.6",
+        "rfc": "7519#section-4.1.6"
+      }
+    },
+    "id": {
+      "text": "Identifier: matches a JSON-RPC response to its request, or identifies a record such as a warehouse in Aurora's data.",
+      "ref": {
+        "label": "JSON-RPC 2.0",
+        "url": "https://www.jsonrpc.org/specification"
+      }
+    },
+    "id_token_signing_alg_values_supported": {
+      "text": "Algorithms the server uses to sign ID tokens.",
+      "ref": {
+        "label": "OpenID Connect Discovery 1.0",
+        "url": "https://openid.net/specs/openid-connect-discovery-1_0.html"
+      }
+    },
+    "idempotency-key": {
+      "text": "Header with a unique key per operation. Repeating the request with the same key returns the first result instead of acting twice.",
+      "ref": {
+        "label": "IETF Idempotency-Key draft",
+        "url": "https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/"
+      }
+    },
+    "idempotent-replayed": {
+      "text": "Response header meaning the answer is a replay of an earlier request with the same Idempotency-Key, not a new action.",
+      "ref": {
+        "label": "IETF Idempotency-Key draft",
+        "url": "https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/"
+      }
+    },
+    "image": {
+      "text": "Chosen by Aurora: Path of the product picture served by the gateway."
+    },
+    "in": {
+      "text": "OpenAPI: where a parameter goes, such as query, path or header.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "info": {
+      "text": "OpenAPI block with title and version of the API.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "inputschema": {
+      "text": "JSON Schema describing the arguments of an MCP tool.",
+      "ref": {
+        "label": "MCP 2025-06-18",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18"
+      }
+    },
+    "introspection_endpoint": {
+      "text": "URL where a server can ask whether a token is active and what it allows.",
+      "ref": {
+        "label": "RFC 7662 §2",
+        "rfc": "7662#section-2"
+      }
+    },
+    "iserror": {
+      "text": "True when the MCP tool failed; the explanation is in the content.",
+      "ref": {
+        "label": "MCP 2025-06-18",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18"
+      }
+    },
+    "iss": {
+      "text": "Who issued it. In a Session JWT it is the agent's client_id; in the sign-in response it is the sign-in server's issuer, which the agent must check.",
+      "ref": {
+        "label": "RFC 7519 §4.1.1",
+        "rfc": "7519#section-4.1.1"
+      }
+    },
+    "issuer": {
+      "text": "URL identifying the sign-in server. Clients check that it matches exactly the issuer they found.",
+      "ref": {
+        "label": "RFC 8414 §2",
+        "rfc": "8414#section-2"
+      }
+    },
+    "itemid": {
+      "text": "Chosen by Aurora: Identifier of one line of an order, used to say which item to return."
+    },
+    "items": {
+      "text": "Chosen by Aurora: Lines of a cart or an order."
+    },
+    "jsonrpc": {
+      "text": "MCP messages are JSON-RPC 2.0; this field always holds '2.0'.",
+      "ref": {
+        "label": "MCP 2025-06-18",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18"
+      }
+    },
+    "jti": {
+      "text": "Unique ID of this JWT, so a copied one can be recognised and rejected.",
+      "ref": {
+        "label": "RFC 7519 §4.1.7",
+        "rfc": "7519#section-4.1.7"
+      }
+    },
+    "jwks_uri": {
+      "text": "URL of the public keys used to verify signatures. For an agent: its keys for client assertions and delegations.",
+      "ref": {
+        "label": "RFC 8414 §2",
+        "rfc": "8414#section-2"
+      }
+    },
+    "kid": {
+      "text": "JOSE header: which key signed. For a Session JWT it is the delegated key's thumbprint.",
+      "ref": {
+        "label": "RFC 7515 §4.1.4",
+        "rfc": "7515#section-4.1.4"
+      }
+    },
+    "label": {
+      "text": "Chosen by Aurora: Return label: the carrier's printable page for the parcel."
+    },
+    "labelid": {
+      "text": "Chosen by Aurora: Number of a return label, such as LBL-1."
+    },
+    "last4": {
+      "text": "Chosen by Aurora: Last four digits of the card, the only part of it that Aurora stores."
+    },
+    "listchanged": {
+      "text": "MCP flag saying the server will notify when its tool list changes.",
+      "ref": {
+        "label": "MCP 2025-06-18",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18"
+      }
+    },
+    "location": {
+      "text": "Header with the URL a redirect or a newly created resource points to.",
+      "ref": {
+        "label": "RFC 9110 §10.2.2",
+        "rfc": "9110#section-10.2.2"
+      }
+    },
+    "locations": {
+      "text": "Chosen by Aurora: Warehouses and stores that hold stock."
+    },
+    "mcp-protocol-version": {
+      "text": "HTTP header with the MCP version used on the connection.",
+      "ref": {
+        "label": "MCP 2025-06-18",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18"
+      }
+    },
+    "mcp-session-id": {
+      "text": "HTTP header identifying an MCP connection. It is MCP's own and separate from the Poppy Session.",
+      "ref": {
+        "label": "MCP 2025-06-18",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18"
+      }
+    },
+    "method": {
+      "text": "The HTTP method; in JSON-RPC (MCP) the name of the method being called.",
+      "ref": {
+        "label": "RFC 9110 §9",
+        "rfc": "9110#section-9"
+      }
+    },
+    "money": {
+      "text": "Chosen by Aurora: Shape of a price or total: an amount and a currency."
+    },
+    "name": {
+      "text": "Name of something: the store in poppy.json, a product, a person or a tool, depending on the object.",
+      "ref": {
+        "label": "Poppy §3.1 Fields",
+        "spec": "fields"
+      }
+    },
+    "nbf": {
+      "text": "Not-before time: the token is invalid before it.",
+      "ref": {
+        "label": "RFC 7519 §4.1.5",
+        "rfc": "7519#section-4.1.5"
+      }
+    },
+    "openapi": {
+      "text": "Version of the OpenAPI specification a description follows.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "operationid": {
+      "text": "OpenAPI unique name of one operation.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "order_id": {
+      "text": "Chosen by Aurora: Number of the order the checkout created."
+    },
+    "orderid": {
+      "text": "Chosen by Aurora: Number of an order, for example 1042."
+    },
+    "orders": {
+      "text": "Chosen by Aurora: Orders of the signed-in account."
+    },
+    "orders:create": {
+      "text": "Chosen by Aurora: scope that allows the agent to buy: checkout, charge and create an order."
+    },
+    "orders:read": {
+      "text": "Chosen by Aurora: scope that allows the agent to see Marta's orders."
+    },
+    "organization": {
+      "text": "Who the store is: display name, domain and optional logo. The domain must be the host serving the document, so a copied document cannot speak for another store.",
+      "ref": {
+        "label": "Poppy §3.1 Fields",
+        "spec": "fields"
+      }
+    },
+    "parameters": {
+      "text": "OpenAPI list of inputs of an operation, such as query or path values.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "params": {
+      "text": "Input values of a JSON-RPC call.",
+      "ref": {
+        "label": "MCP 2025-06-18",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18"
+      }
+    },
+    "password": {
+      "text": "Chosen by Aurora: the password Marta types on Aurora's own login page. The agent never sees it."
+    },
+    "paths": {
+      "text": "OpenAPI map of the API's routes and the methods each supports.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "payment": {
+      "text": "Chosen by Aurora: How the order was paid: method and last four digits, simulated."
+    },
+    "payment_method": {
+      "text": "Chosen by Aurora: Payment method saved on Marta's account, used for checkout. It is simulated and holds no card data."
+    },
+    "personal_data": {
+      "text": "Scope hint: true if any action under the scope shows or changes the user's personal data, such as addresses or payment methods.",
+      "ref": {
+        "label": "Poppy §4.7 Scopes and token responses",
+        "spec": "scopes"
+      }
+    },
+    "placedat": {
+      "text": "Chosen by Aurora: Date the order was placed."
+    },
+    "poppy-extensions": {
+      "text": "Optional header listing the Poppy extensions the agent uses, each with its version. Without it the request declares none.",
+      "ref": {
+        "label": "Poppy §3.4 Versions",
+        "spec": "versions"
+      }
+    },
+    "poppy-session": {
+      "text": "Header on every request to the store's APIs. It holds a short-lived signed JWT saying which agent, user and Session the request belongs to.",
+      "ref": {
+        "label": "Poppy §5.2 The Session header",
+        "spec": "session-header"
+      }
+    },
+    "poppy-version": {
+      "text": "Header with the protocol version the agent speaks (major.minor). The store rejects a request without a compatible one with version_unsupported.",
+      "ref": {
+        "label": "Poppy §3.4 Versions",
+        "spec": "versions"
+      }
+    },
+    "poppy_dlg": {
+      "text": "JWT header carrying the delegation: a short-lived token, signed by a key the agent publishes, that vouches for the throwaway key signing the Session JWT.",
+      "ref": {
+        "label": "Poppy §5.2 Delegated keys",
+        "spec": "delegated-keys"
+      }
+    },
+    "post": {
+      "text": "OpenAPI operation run with HTTP POST.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "price": {
+      "text": "Chosen by Aurora: Unit price of a product: an amount and a currency."
+    },
+    "product": {
+      "text": "Chosen by Aurora: A catalog item: sku, name, price and available sizes."
+    },
+    "products": {
+      "text": "Chosen by Aurora: List of catalog products."
+    },
+    "prompt": {
+      "text": "Asks the sign-in server to show a page, for example 'consent' to always show the approval screen.",
+      "ref": {
+        "label": "OpenID Connect Core §3.1.2.1",
+        "url": "https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest"
+      }
+    },
+    "properties": {
+      "text": "OpenAPI fields of an object schema.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "protected_resources": {
+      "text": "List in the sign-in server's metadata of the store domains it serves. The agent checks that the store domain is listed, so no domain can claim another's sign-in server.",
+      "ref": {
+        "label": "Poppy §3.2 OAuth server",
+        "spec": "oauth-server"
+      }
+    },
+    "protocol_version": {
+      "text": "Version of the protocol the poppy.json document follows, as major.minor. The agent uses the document only if the version is compatible with one it implements.",
+      "ref": {
+        "label": "Poppy §3.1 Fields",
+        "spec": "fields"
+      }
+    },
+    "protocolversion": {
+      "text": "MCP protocol version the client or server speaks.",
+      "ref": {
+        "label": "MCP 2025-06-18",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18"
+      }
+    },
+    "pushed_authorization_request_endpoint": {
+      "text": "URL where the agent posts the sign-in request in advance and gets back a request_uri.",
+      "ref": {
+        "label": "RFC 9126 §5",
+        "rfc": "9126#section-5"
+      }
+    },
+    "q": {
+      "text": "Chosen by Aurora: Search text for the product catalog."
+    },
+    "quantity": {
+      "text": "Chosen by Aurora: How many units of an item, or how many are in stock."
+    },
+    "query": {
+      "text": "OpenAPI parameter location (in the URL after '?'), or the query values of a recorded call.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "realm": {
+      "text": "Parameter of the WWW-Authenticate challenge naming the protected area.",
+      "ref": {
+        "label": "RFC 9110 §11.5",
+        "rfc": "9110#section-11.5"
+      }
+    },
+    "redirect_uri": {
+      "text": "Where the browser returns after sign-in. It must match one registered by the agent exactly.",
+      "ref": {
+        "label": "RFC 6749 §3.1.2",
+        "rfc": "6749#section-3.1.2"
+      }
+    },
+    "refresh_token": {
+      "text": "Long-lived credential the agent trades for new access tokens without asking the user to sign in again.",
+      "ref": {
+        "label": "RFC 6749 §6",
+        "rfc": "6749#section-6"
+      }
+    },
+    "refreshurl": {
+      "text": "OpenAPI: refresh endpoint URL of an OAuth flow.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "refund": {
+      "text": "Chosen by Aurora: The money returned to Marta for a returned item, handled by the Payments service."
+    },
+    "request_id": {
+      "text": "Chosen by Aurora: ID that follows one request across the gateway and the services, recorded in the audit trail."
+    },
+    "request_uri": {
+      "text": "Reference to an authorization request already pushed to the server, so the browser carries only a short handle.",
+      "ref": {
+        "label": "RFC 9126 §2.2",
+        "rfc": "9126#section-2.2"
+      }
+    },
+    "request_uri_parameter_supported": {
+      "text": "Says whether the server accepts a request_uri parameter.",
+      "ref": {
+        "label": "OpenID Connect Discovery 1.0",
+        "url": "https://openid.net/specs/openid-connect-discovery-1_0.html"
+      }
+    },
+    "requestbody": {
+      "text": "OpenAPI description of the body an operation expects.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "required": {
+      "text": "OpenAPI: which properties or parameters must be present.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "resource": {
+      "text": "Names the service a token is for (also, in protected resource metadata, the resource's own identifier). A token for one resource works only there.",
+      "ref": {
+        "label": "RFC 8707 §2",
+        "rfc": "8707#section-2"
+      }
+    },
+    "resource_metadata": {
+      "text": "Parameter of the WWW-Authenticate challenge giving the URL of the resource's metadata, so the agent can find the sign-in server.",
+      "ref": {
+        "label": "RFC 9728 §5.1",
+        "rfc": "9728#section-5.1"
+      }
+    },
+    "response_modes_supported": {
+      "text": "Ways the authorization response can be returned to the client.",
+      "ref": {
+        "label": "RFC 8414 §2",
+        "rfc": "8414#section-2"
+      }
+    },
+    "response_type": {
+      "text": "What the agent asks the authorization endpoint for; 'code' means an authorization code.",
+      "ref": {
+        "label": "RFC 6749 §3.1.1",
+        "rfc": "6749#section-3.1.1"
+      }
+    },
+    "response_types_supported": {
+      "text": "Response types the authorization endpoint supports.",
+      "ref": {
+        "label": "RFC 8414 §2",
+        "rfc": "8414#section-2"
+      }
+    },
+    "responses": {
+      "text": "OpenAPI map of the replies an operation can give, by status code.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "result": {
+      "text": "Successful output of a JSON-RPC call.",
+      "ref": {
+        "label": "MCP 2025-06-18",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18"
+      }
+    },
+    "retry-after": {
+      "text": "Header telling the client how long to wait before retrying, used with rate limits.",
+      "ref": {
+        "label": "RFC 9110 §10.2.3",
+        "rfc": "9110#section-10.2.3"
+      }
+    },
+    "return_id": {
+      "text": "Chosen by Aurora: Number of the return that was opened."
+    },
+    "returnid": {
+      "text": "Chosen by Aurora: Number of a return request, such as RET-1."
+    },
+    "returns:create": {
+      "text": "Chosen by Aurora: scope that allows the agent to open a return, with its refund and label."
+    },
+    "revocation_endpoint": {
+      "text": "URL where the agent revokes a refresh token, which signs the account out.",
+      "ref": {
+        "label": "RFC 7009 §2",
+        "rfc": "7009#section-2"
+      }
+    },
+    "schema": {
+      "text": "OpenAPI description of the shape of a value.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "schemas": {
+      "text": "OpenAPI reusable data shapes.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "scope": {
+      "text": "Space-separated list of permissions. A request asks for them, and the token response says which were granted. Also used as a parameter of WWW-Authenticate.",
+      "ref": {
+        "label": "RFC 6749 §3.3",
+        "rfc": "6749#section-3.3"
+      }
+    },
+    "scope_hints": {
+      "text": "Per scope, hints on how consequential it is, so an agent can judge it before asking: whether it changes things (changes) and whether it touches personal data.",
+      "ref": {
+        "label": "Poppy §4.7 Scopes and token responses",
+        "spec": "scopes"
+      }
+    },
+    "scopes": {
+      "text": "Map of scope names to descriptions, in poppy.json auth.scopes or inside an OpenAPI OAuth flow. Also the permissions of the token in an audit event. Poppy prefers the poppy.json text when both exist.",
+      "ref": {
+        "label": "Poppy §4.7 Scopes and token responses",
+        "spec": "scopes"
+      }
+    },
+    "scopes_supported": {
+      "text": "Scopes the sign-in server or the resource says it supports.",
+      "ref": {
+        "label": "RFC 8414 §2",
+        "rfc": "8414#section-2"
+      }
+    },
+    "security": {
+      "text": "OpenAPI list of security schemes, and scopes, required to call an operation.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "securityschemes": {
+      "text": "OpenAPI definitions of how a caller authenticates, such as OAuth 2.0 with its scopes.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "serverinfo": {
+      "text": "Name and version of the MCP server, returned when starting the connection.",
+      "ref": {
+        "label": "MCP 2025-06-18",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18"
+      }
+    },
+    "servers": {
+      "text": "OpenAPI list of base URLs where the API is served.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "set-cookie": {
+      "text": "Header with which the site gives the browser a cookie to send back later.",
+      "ref": {
+        "label": "RFC 6265 §4.1",
+        "rfc": "6265#section-4.1"
+      }
+    },
+    "shipping": {
+      "text": "Chosen by Aurora: Delivery details of an order or a return."
+    },
+    "shipping_address": {
+      "text": "Chosen by Aurora: Delivery address saved on the account, used at checkout."
+    },
+    "sid": {
+      "text": "Session ID: a random value the agent picks. The first request with a new sid starts the Session; it is not shared across Sessions.",
+      "ref": {
+        "label": "Poppy §5.2 The Session header",
+        "spec": "session-header"
+      }
+    },
+    "simulated": {
+      "text": "Chosen by Aurora: True when the payment is a demo: nothing is really charged."
+    },
+    "size": {
+      "text": "Chosen by Aurora: size of a product, such as M or 42. In a query it is also the page size."
+    },
+    "sizes": {
+      "text": "Chosen by Aurora: Sizes a product comes in."
+    },
+    "sku": {
+      "text": "Chosen by Aurora: Product code that identifies one item in the catalog, for example OUT-JKT-STORM."
+    },
+    "state": {
+      "text": "Random value the agent sends at the start of sign-in and gets back unchanged, to link the response to its own request.",
+      "ref": {
+        "label": "RFC 6749 §4.1.1",
+        "rfc": "6749#section-4.1.1"
+      }
+    },
+    "status": {
+      "text": "Chosen by Aurora: state of an order, item, return or payment, such as delivered or requested."
+    },
+    "structuredcontent": {
+      "text": "Machine-readable result of an MCP tool, next to the text content.",
+      "ref": {
+        "label": "MCP 2025-06-18",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18"
+      }
+    },
+    "sub": {
+      "text": "Subject: who the token is about. In a Session JWT it is the user's ID at this store, pairwise and without personal data.",
+      "ref": {
+        "label": "RFC 7519 §4.1.2",
+        "rfc": "7519#section-4.1.2"
+      }
+    },
+    "subject_types_supported": {
+      "text": "Kinds of user identifier the server supports, public or pairwise.",
+      "ref": {
+        "label": "OpenID Connect Discovery 1.0",
+        "url": "https://openid.net/specs/openid-connect-discovery-1_0.html"
+      }
+    },
+    "summary": {
+      "text": "OpenAPI one-line description of an operation.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "text": {
+      "text": "Text content, for example in an MCP tool result.",
+      "ref": {
+        "label": "MCP 2025-06-18",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18"
+      }
+    },
+    "title": {
+      "text": "OpenAPI (and MCP) display title of an API or a schema.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "token_endpoint": {
+      "text": "URL where the agent exchanges a code or refresh token for tokens.",
+      "ref": {
+        "label": "RFC 8414 §2",
+        "rfc": "8414#section-2"
+      }
+    },
+    "token_endpoint_auth_methods_supported": {
+      "text": "Ways a client may authenticate at the token endpoint, such as private_key_jwt.",
+      "ref": {
+        "label": "RFC 8414 §2",
+        "rfc": "8414#section-2"
+      }
+    },
+    "token_endpoint_auth_signing_alg_values_supported": {
+      "text": "Signing algorithms accepted for client assertions at the token endpoint.",
+      "ref": {
+        "label": "RFC 8414 §2",
+        "rfc": "8414#section-2"
+      }
+    },
+    "token_type": {
+      "text": "Kind of access token, such as Bearer, which tells the client how to present it.",
+      "ref": {
+        "label": "RFC 6749 §7.1",
+        "rfc": "6749#section-7.1"
+      }
+    },
+    "tokenurl": {
+      "text": "OpenAPI: token endpoint URL of an OAuth flow.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "tools": {
+      "text": "MCP list of the tools a server offers.",
+      "ref": {
+        "label": "MCP 2025-06-18",
+        "url": "https://modelcontextprotocol.io/specification/2025-06-18"
+      }
+    },
+    "total": {
+      "text": "Chosen by Aurora: Sum of the cart or order lines, as an amount and a currency."
+    },
+    "trackingcode": {
+      "text": "Chosen by Aurora: Number printed on the return label to follow the parcel."
+    },
+    "typ": {
+      "text": "JOSE header naming the kind of token, such as poppy-session+jwt, so it cannot be mistaken for another JWT. Also names a type in other bodies.",
+      "ref": {
+        "label": "RFC 7515 §4.1.9",
+        "rfc": "7515#section-4.1.9"
+      }
+    },
+    "type": {
+      "text": "Kind of something: the API type in poppy.json (openapi or mcp), the type of a location, or a JSON schema type, depending on the object.",
+      "ref": {
+        "label": "Poppy §3.1 Fields",
+        "spec": "fields"
+      }
+    },
+    "url": {
+      "text": "URL of a resource, for example the endpoint of an API in poppy.json or a server in OpenAPI.",
+      "ref": {
+        "label": "Poppy §3.1 Fields",
+        "spec": "fields"
+      }
+    },
+    "user_id": {
+      "text": "Chosen by Aurora: The Poppy user ID for this store (the Session JWT sub), recorded in the audit trail."
+    },
+    "username": {
+      "text": "Chosen by Aurora: the username Marta types on Aurora's own login page. The agent never sees it."
+    },
+    "version": {
+      "text": "OpenAPI version of the API description itself.",
+      "ref": {
+        "label": "OpenAPI 3.1",
+        "url": "https://spec.openapis.org/oas/v3.1.0"
+      }
+    },
+    "warehouse": {
+      "text": "Chosen by Aurora: Location that holds an item, such as MAG-VR, the Verona central warehouse."
+    },
+    "web": {
+      "text": "Poppy entry for the store's website, such as the endpoint where an agent's browser joins a Session. Optional.",
+      "ref": {
+        "label": "Poppy §3.1 Fields",
+        "spec": "fields"
+      }
+    },
+    "www-authenticate": {
+      "text": "Header of a 401 or 403 saying how to authenticate: the scheme plus parameters such as error, scope and resource_metadata.",
+      "ref": {
+        "label": "RFC 6750 §3",
+        "rfc": "6750#section-3"
+      }
+    },
+    "aurora": {
+      "text": "Chosen by Aurora: the name of the OAuth security scheme in Aurora's OpenAPI document, which points to the sign-in and token endpoints of the Aurora login."
+    }
+  },
+  "badges": {
+    "sessionJwt": {
+      "text": "Only the Session JWT: a signed pass naming the agent, the user and the Session. It gives no access to the account.",
+      "ref": {
+        "label": "Poppy §5.2 The Session header",
+        "spec": "session-header"
+      }
+    },
+    "accessToken": {
+      "text": "Session JWT plus an OAuth access token. The token says which account and permissions are allowed; the Session JWT ties the call to this agent and Session.",
+      "ref": {
+        "label": "Poppy §5.4 Signing in",
+        "spec": "sign-in"
+      }
+    },
+    "clientAssertion": {
+      "text": "A JWT signed by the agent's key that proves who it is to the login server when it exchanges codes or refreshes tokens.",
+      "ref": {
+        "label": "Poppy §4.1 Agent identity",
+        "spec": "agent-identity"
+      }
+    },
+    "password": {
+      "text": "Marta types her password on Aurora's own login page. The agent never sees it, and Poppy does not define it.",
+      "ref": {
+        "label": "Poppy §4.2 Direct Sign-In",
+        "spec": "direct-sign-in"
+      }
+    },
+    "cookie": {
+      "text": "The cookie of the store website, used by a browser that joined the Session.",
+      "ref": {
+        "label": "RFC 6265",
+        "rfc": "6265"
+      }
+    },
+    "internal": {
+      "text": "Internal context the gateway signs for Aurora's services (account, scopes, request). It is Aurora's own and not part of Poppy."
+    },
+    "chat": {
+      "text": "Conversation between Marta and her agent. It is private and not sent to Aurora."
+    },
+    "none": {
+      "text": "No credential: public documents such as poppy.json that anyone can read.",
+      "ref": {
+        "label": "Poppy §3 Discovery",
+        "spec": "discovery"
+      }
+    }
+  },
+  "phases": {
+    "discover": {
+      "text": "The agent reads poppy.json, finds who handles sign-ins and checks that they vouch for each other. All of it is public.",
+      "ref": {
+        "label": "Poppy §3 Discovery",
+        "spec": "discovery"
+      }
+    },
+    "guest": {
+      "text": "The agent calls the store signed out, with the Session JWT only: catalog, availability and cart need no account.",
+      "ref": {
+        "label": "Poppy §5.2 The Session header",
+        "spec": "session-header"
+      }
+    },
+    "access": {
+      "text": "The agent needs permissions. Marta signs in on Aurora's page with PKCE; the agent only gets back a one-time code.",
+      "ref": {
+        "label": "Poppy §4.2 Direct Sign-In",
+        "spec": "direct-sign-in"
+      }
+    },
+    "consent": {
+      "text": "Marta picks which permissions to grant. The agent receives tokens limited to them, and never more than it asked for.",
+      "ref": {
+        "label": "Poppy §4.7 Scopes and token responses",
+        "spec": "scopes"
+      }
+    },
+    "act": {
+      "text": "The agent calls with Session JWT and access token. The store enforces the granted scopes on each action.",
+      "ref": {
+        "label": "Poppy §7 APIs",
+        "spec": "apis"
+      }
+    }
+  },
+  "actors": {
+    "marta": {
+      "text": "Marta, the customer. She signs in and approves permissions herself on Aurora's pages."
+    },
+    "demo": {
+      "text": "Marta's personal agent. It acts for her, signs a Session JWT for each request and only holds the permissions she approved.",
+      "ref": {
+        "label": "Poppy §5.1 User IDs and Agent IDs",
+        "spec": "user-ids"
+      }
+    },
+    "login": {
+      "text": "Aurora's login server, the OAuth issuer. It authenticates Marta, records her consent and issues the tokens.",
+      "ref": {
+        "label": "Poppy §3.2 OAuth server",
+        "spec": "oauth-server"
+      }
+    },
+    "gwOutdoor": {
+      "text": "Aurora's gateway: the protected resource the agent calls. It verifies the Session JWT and token, then passes the call on inside.",
+      "ref": {
+        "label": "Poppy §5.3 Verifying the Session header",
+        "spec": "session-verification"
+      }
+    },
+    "internal": {
+      "text": "Aurora's own services behind the gateway. They trust the gateway's signed context and know nothing about Poppy."
+    },
+    "catalog": {
+      "text": "Aurora's Catalog service: products and prices. Internal to Aurora."
+    },
+    "inventory": {
+      "text": "Aurora's Warehouse service: stock by size and location. Internal to Aurora."
+    },
+    "orders": {
+      "text": "Aurora's Orders service: carts, checkout and orders. Internal to Aurora."
+    },
+    "returns": {
+      "text": "Aurora's Returns service: return requests and their progress. Internal to Aurora."
+    },
+    "payments": {
+      "text": "Aurora's Payments service: simulated charges and refunds. Internal to Aurora."
+    },
+    "shipping": {
+      "text": "Aurora's Carrier service: return labels and pickups, simulated. Internal to Aurora."
+    }
+  },
+  "origins": {
+    "poppy": "Defined by Poppy",
+    "std": "Existing standard",
+    "mcp": "Defined by MCP",
+    "company": "Chosen by Aurora"
+  }
+}

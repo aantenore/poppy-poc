@@ -52,6 +52,8 @@ Each participant has the shape, colour and label of its category: Person (orange
   - Credentials: session header, delegation and PA signature decoded in a table (field, value, meaning), signature redacted; of tokens, codes, PKCE verifiers and passwords only type and length;
   - Related: duration, pseudonymous Session, request id and the linked calls (the 401, the sign-in that follows, the successful retry, the internal calls), also highlighted in the diagram.
 
+  Hover any field (header, JSON key, claim) for its meaning and spec reference; Tab reaches them too, Escape closes the tooltip. Credential badges, phase labels and participant headers explain themselves the same way.
+
   ← and → move to the previous or next interaction; Esc, the ✕ or a click outside close it, and the row stays highlighted. "Copy as curl" copies the request with placeholders (`${ACCESS_TOKEN}`, `${POPPY_SESSION}`…) in place of the secrets. The details read only what is already recorded: they do not repeat the call.
 - **Tips**: the return at 1× shows the chain gateway → orders, returns, payments, warehouse, carrier; with "Internal services" expanded each service has its own column.
 - The sentences are in `src/panel/sequence-script.json`: change them there, without touching the code. With "reduce motion" on in the system the arrows appear without animation.

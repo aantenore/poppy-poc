@@ -294,3 +294,24 @@ td code { word-break: break-all; }
 .shop-card .lines li .reasons[hidden] { display: none; }
 .shop-card.label { max-width: 640px; }
 .shop-card > a.button { align-self: start; margin-top: var(--s1); }
+
+/* Tooltips for the protocol's vocabulary (tooltip.js): top layer, no pointer events, so they never
+   block a click. Their own dark colours, independent of the system theme: the panel is always light,
+   so a dark tooltip stands out from it in either theme. */
+.tip {
+  --tip-bg: #1C1917; --tip-ink: #FAFAF9; --tip-muted: #D6D3D1; --tip-line: #44403C;
+  position: fixed; inset: auto; margin: 0; max-width: min(360px, calc(100vw - 16px));
+  padding: var(--s2) var(--s3); border: 1px solid var(--tip-line); border-radius: var(--r1);
+  background: var(--tip-bg); color: var(--tip-ink); box-shadow: var(--shadow);
+  font: 400 var(--f-sm)/1.45 var(--font); pointer-events: none; overflow: visible;
+}
+.tip:popover-open { display: flex; flex-direction: column; gap: var(--s1); }
+.tip-head { display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; }
+.tip-name { font: 600 12px var(--mono); color: var(--tip-ink); }
+.tip-origin { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 999px; background: var(--tip-ink); }
+.tip-ref { font-size: 12px; color: var(--tip-muted); }
+.tip-ref::before { content: "↗ "; }
+.term { cursor: help; text-decoration: underline dotted 1px; text-underline-offset: 3px; border-radius: 2px; }
+.term:focus-visible, [data-tip]:focus-visible, [data-tip-focus]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#sq-body .pill.cred, #sq-phases li, #sq-head .col, #sq-body .phase-row { cursor: help; }
+#sq-head .col.group { cursor: pointer; }
