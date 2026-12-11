@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 const CONTROL = process.env.CONTROL_URL ?? "http://localhost:8088";
 
-type Reply = { reply?: string; error?: string; pause?: { id: string; kind: "consent" | "confirm"; scopes?: string[]; summary?: string }; calls: { method: string; url: string; status: number | "error" }[] };
+type Reply = { reply?: string; error?: string; cards?: { kind: string; [k: string]: unknown }[]; pause?: { id: string; kind: "consent" | "confirm"; scopes?: string[]; summary?: string }; calls: { method: string; url: string; status: number | "error" }[] };
 
 async function post<T>(path: string, body: unknown): Promise<T> {
     const res = await fetch(`${CONTROL}${path}`, { method: "POST", headers: { "content-type": "application/json", "x-panel-client": "e2e" }, body: JSON.stringify(body) });
@@ -14,7 +14,8 @@ async function post<T>(path: string, body: unknown): Promise<T> {
     return (await res.json()) as T;
 }
 
-// Marta writes, then says yes to every card; returns the cards seen, the shop's API calls and the answer.
+// Marta writes, then says yes to every card; returns the pauses seen, the shop's API calls, the answer
+// and the cards drawn under it (when cards show the data, the answer is one or two sentences, D66).
 async function say(text: string) {
     let r = await post<Reply>("/api/chat/message", { text });
     const pauses: string[] = [];
@@ -26,7 +27,7 @@ async function say(text: string) {
         r = await post<Reply>("/api/chat/resolve", { pauseId: r.pause.id, approve: true });
         record(r);
     }
-    return { pauses, api, reply: r.reply ?? r.error ?? "" };
+    return { pauses, api, reply: r.reply ?? r.error ?? "", cards: r.cards ?? [] };
 }
 
 describe("the four demo paths", () => {
@@ -39,32 +40,43 @@ describe("the four demo paths", () => {
         const r = await say("Search for a jacket");
         expect(r.pauses).toEqual([]);
         expect(r.api).toEqual(["GET /api/v1/products 200", "GET /api/v1/products/OUT-JKT-STORM/availability 200"]);
-        expect(r.reply).toMatch(/^Stormline Jacket: 189 EUR, sizes S, M, L, XL\. Stormline Insulated Jacket: 259 EUR, sizes S, M, L, XL\. Stormline/);
+        expect(r.reply).toBe("Here are 2 products.");
+        const products = r.cards.find((c) => c.kind === "products") as { products: { name: string; sizes: { code: string }[] }[] } | undefined;
+        expect(products?.products.map((p) => [p.name, p.sizes.map((s) => s.code).join(",")])).toEqual([
+            ["Stormline Jacket", "S,M,L,XL"],
+            ["Stormline Insulated Jacket", "S,M,L,XL"],
+        ]);
     });
 
     it("cart: add and view without signing in", async () => {
         expect((await say("Add the jacket in size M to the cart")).api).toContain("POST /api/v1/cart/items 201");
         const r = await say("Show me the cart");
         expect(r.pauses).toEqual([]);
-        expect(r.reply).toMatch(/Stormline Jacket \(M\) × 1\. Total 189 EUR/);
+        expect(r.reply).toBe("1 item in the cart, total 189 EUR.");
+        expect(r.cards.find((c) => c.kind === "cart")).toMatchObject({ items: [{ name: "Stormline Jacket", size: "M", quantity: 1 }] });
     });
 
-    it("checkout: consent for orders:create, confirmation, then a new order", async () => {
+    // The first sign-in asks every account scope the chat uses at once (chat.signInScopes "all", D65).
+    it("checkout: one sign-in for all account scopes, confirmation, then a new order", async () => {
         const r = await say("Proceed to checkout");
-        expect(r.pauses).toEqual(["consent:orders:create", "confirm"]);
+        expect(r.pauses).toEqual(["consent:orders:create orders:read returns:create", "confirm"]);
+        expect(r.api).toContain("GET /api/v1/checkout 200");
         expect(r.api).toContain("POST /api/v1/checkout 201");
         expect(r.reply).toMatch(/order #1043 created/);
     });
 
-    it("order history: consent for orders:read, the new order is there", async () => {
+    it("order history: no new sign-in, the new order is there", async () => {
         const r = await say("Show me my orders");
-        expect(r.pauses).toEqual(["consent:orders:read"]);
-        expect(r.reply).toMatch(/#1043/);
+        expect(r.pauses).toEqual([]);
+        expect(r.api).toEqual(["GET /api/v1/orders 200"]);
+        expect(r.reply).toBe("Here are your 3 orders.");
+        const orders = r.cards.find((c) => c.kind === "orders") as { orders: { orderId: string }[] } | undefined;
+        expect(orders?.orders.map((o) => o.orderId)).toContain("1043");
     });
 
-    it("return: consent for returns:create, confirmation, then the return", async () => {
+    it("return: already permitted, confirmation, then the return", async () => {
         const r = await say("I want to return the jacket from order 1042");
-        expect(r.pauses).toEqual(["consent:returns:create", "confirm"]);
+        expect(r.pauses).toEqual(["confirm"]);
         expect(r.api).toContain("POST /api/v1/orders/1042/returns 201");
         expect(r.reply).toMatch(/return RET-1 requested, awaiting pickup/);
     });
