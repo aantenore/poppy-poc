@@ -93,14 +93,23 @@
 <dialog id="signin" aria-labelledby="signin-title">
   <div class="signin-bar"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="9" width="10" height="8" rx="1.5"/><path d="M7 9V7a3 3 0 0 1 6 0v2"/></svg><span id="signin-host"></span></div>
   <form id="signin-form" method="dialog" class="signin-body">
-    <h2 id="signin-title">Aurora · Sign in</h2>
-    <p id="signin-agent"></p>
-    <p class="warn">Continue only if you just asked the agent to do this yourself.</p>
-    <label>Username <input id="signin-user" readonly></label>
-    <label>Password <input id="signin-password" type="password" value="xxxxxxxx" disabled aria-describedby="signin-password-note"></label>
-    <p id="signin-password-note" class="hint">The simulated browser on the server enters it: it never goes through the panel.</p>
-    <fieldset><legend>What it will be able to do</legend><div id="signin-scopes"></div></fieldset>
-    <div class="row"><button type="submit" class="primary" value="approve">Authorize</button><button type="submit" class="secondary" value="deny">Decline</button></div>
+    <section id="signin-step-login" class="signin-step">
+      <p class="step">Step 1 of 2 · Sign in</p>
+      <h2 id="signin-title">Aurora · Sign in</h2>
+      <p id="signin-agent"></p>
+      <p class="warn">Continue only if you just asked the agent to do this yourself.</p>
+      <label>Username <input id="signin-user" readonly></label>
+      <label>Password <input id="signin-password" type="password" value="xxxxxxxx" disabled aria-describedby="signin-password-note"></label>
+      <p id="signin-password-note" class="hint">The simulated browser on the server enters it: it never goes through the panel.</p>
+      <div class="row"><button type="button" class="primary" id="signin-next">Sign in</button><button type="submit" class="secondary" value="deny">Cancel</button></div>
+    </section>
+    <section id="signin-step-consent" class="signin-step" hidden>
+      <p class="step">Step 2 of 2 · Permissions</p>
+      <h2>Aurora · Allow access</h2>
+      <p id="signin-agent-2"></p>
+      <fieldset><legend>What it will be able to do</legend><div id="signin-scopes"></div></fieldset>
+      <div class="row"><button type="submit" class="primary" value="approve">Authorize</button><button type="submit" class="secondary" value="deny">Decline</button></div>
+    </section>
     <p class="note">Store page simulated in the panel: in reality Marta opens it in her own browser.</p>
   </form>
 </dialog>

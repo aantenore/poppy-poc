@@ -94,6 +94,17 @@ function openSignIn(c, p, opener) {
     const d = $("#signin");
     $("#signin-host").textContent = state.issuerHost ?? "";
     $("#signin-agent").textContent = `${state.info?.agent ?? "The agent"} wants to connect to your Aurora account`;
+    $("#signin-agent-2").textContent = `Signed in as ${state.info?.user ?? "Marta"}. Choose what ${state.info?.agent ?? "the agent"} may do.`;
+    // Two separate moments, as on the real pages: first Marta signs in, then she grants permissions.
+    const loginStep = $("#signin-step-login");
+    const consentStep = $("#signin-step-consent");
+    loginStep.hidden = false;
+    consentStep.hidden = true;
+    $("#signin-next").onclick = () => {
+        loginStep.hidden = true;
+        consentStep.hidden = false;
+        consentStep.querySelector("button.primary").focus();
+    };
     $("#signin-user").value = state.info?.user ?? "";
     const box = $("#signin-scopes");
     box.innerHTML = "";
@@ -119,7 +130,7 @@ function openSignIn(c, p, opener) {
         // Esc: the page was closed without an answer; the card stays open.
     };
     d.showModal();
-    d.querySelector("button.primary").focus();
+    $("#signin-next").focus();
 }
 
 function confirmCard(p) {

@@ -325,3 +325,4 @@ td code { word-break: break-all; }
 #sq-body .grouprow.g-login .group-lbl { fill: #1D4ED8; }
 #sq-body .grouprow.g-grant .group-bar { fill: #FFFBEB; stroke: var(--pause); }
 #sq-body .grouprow.g-grant .group-lbl { fill: #92400E; }
+.signin-step { display: flex; flex-direction: column; gap: var(--s2); } .signin-step[hidden] { display: none; } .signin-body .step { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
