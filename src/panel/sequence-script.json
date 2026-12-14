@@ -9,6 +9,7 @@
   "views": {"default": "compact", "options": {"compact": "Compact", "full": "Full"}},
   "groups": {
     "discovery": {"name": "Discovers the store", "count": "calls", "one": "Discovers the store · 1 call", "many": "Discovers the store · {count} calls"},
+    "authMeta": {"name": "Sign-in setup", "count": "calls", "one": "Checks who handles sign-in · 1 call", "many": "Checks who handles sign-in · {count} calls"},
     "login": {"name": "Sign-in on Aurora", "count": "calls", "one": "Marta signs in on Aurora's own page · 1 step", "many": "Marta signs in on Aurora's own page (password stays at Aurora) · {count} steps"},
     "grant": {"name": "Permissions", "count": "calls", "one": "Marta grants the permissions; the agent gets its key · 1 step", "many": "Marta grants the permissions; the agent gets its key · {count} steps"},
     "mcpOpen": {"name": "MCP channel", "count": "calls", "one": "MCP: opens the channel · 1 call", "many": "MCP: opens the channel · {count} calls"},
@@ -61,10 +62,10 @@
   "errorReplies": {"invalid_token": "Rejects: key expired or revoked", "session_ended": "Rejects: session expired"},
   "reasons": {"unauthorized": "needs the “{scopeLabel}” permission", "insufficient_scope": "missing the “{scopeLabel}” permission", "invalid_token": "key expired or revoked", "session_ended": "session expired", "invalid_session": "invalid pass", "invalid_client": "assistant blocked", "invalid_scope": "permission never granted", "idempotency_key_reused": "same key, different request", "request_id_conflict": "same number, different message", "timeout": "no reply in time", "error": "error", "default": "rejected"},
   "calls": [
-    {"when": {"path": "/\\.well-known/poppy\\.json$"}, "say": "Asks for the business card", "reply": "Returns the business card", "group": "discovery", "phase": "discover"},
-    {"when": {"path": "oauth-protected-resource"}, "say": "Asks who handles permissions", "reply": "Answers: the Aurora Login", "group": "discovery", "phase": "discover"},
-    {"when": {"path": "oauth-authorization-server"}, "say": "Checks the Aurora Login", "reply": "Confirms the group's stores", "group": "discovery", "phase": "discover"},
-    {"when": {"path": "/openapi\\.json$"}, "say": "Asks for the API list", "reply": "Returns the API list", "group": "discovery", "phase": "discover"},
+    {"when": {"path": "/\\.well-known/poppy\\.json$"}, "say": "Reads poppy.json (the store's business card)", "reply": "Returns who it is, its APIs, its sign-in", "phase": "discover"},
+    {"when": {"path": "oauth-protected-resource"}, "say": "Asks who handles permissions", "reply": "Answers: the Aurora Login", "group": "authMeta", "phase": "discover"},
+    {"when": {"path": "oauth-authorization-server"}, "say": "Checks the Aurora Login", "reply": "Confirms the group's stores", "group": "authMeta", "phase": "discover"},
+    {"when": {"path": "/openapi\\.json$"}, "say": "Reads the API description (OpenAPI)", "reply": "Returns the operations it can call", "phase": "discover"},
     {"when": {"path": "^/mcp$", "fields": {"requestBody.method": "^initialize$"}}, "say": "MCP: opens the channel (initialize)", "reply": "Answers: MCP server ready", "group": "mcpOpen"},
     {"when": {"path": "^/mcp$", "fields": {"requestBody.method": "^notifications/initialized$"}}, "say": "MCP: confirms the opening", "reply": "Takes note", "group": "mcpOpen"},
     {"when": {"path": "^/mcp$", "fields": {"requestBody.params.name": "^search_products$"}}, "say": "MCP: searches the catalog (search_products)", "reply": "Returns the products via MCP"},

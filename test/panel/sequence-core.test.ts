@@ -475,7 +475,9 @@ describe("rows", () => {
     });
 
     it("discovery and internal calls carry their group whatever the view", () => {
-        expect(seq.beatsForCall(call({ path: "/.well-known/poppy.json" })).map((b) => b.group)).toEqual(["discovery", "discovery"]);
+        // poppy.json and the API description are rows of their own; the sign-in metadata folds into one.
+        expect(seq.beatsForCall(call({ path: "/.well-known/poppy.json" })).map((b) => b.group)).toEqual([undefined, undefined]);
+        expect(seq.beatsForCall(call({ path: "/.well-known/oauth-protected-resource" })).map((b) => b.group)).toEqual(["authMeta", "authMeta"]);
         expect(seq.beatsForCall(call({ path: "/api/v1/orders" }))[0].group).toBeUndefined();
         const [internal] = seq.beatsForAudit({ at: at(1), component: "gateway-aurora-outdoor", target: "orders", action: "GET /orders", outcome: "ok", sid: "s" });
         expect(internal.group).toBe("internal");
@@ -498,20 +500,20 @@ describe("rows", () => {
         return t.queue;
     }
 
-    it("compact view: a search from the start fits in seven rows, bands included", () => {
+    it("compact view: a search from the start fits in nine rows, bands included: poppy.json and the API description on their own", () => {
         const queue = searchTurn();
         const full = layoutRows(queue, all(queue), new Set(), { grouped: false, phases: true });
         const compact = layoutRows(queue, all(queue), new Set(), { grouped: true, merge: true, phases: true });
         expect(full.filter(isStepRow)).toHaveLength(queue.length);
-        expect(compact.map(show)).toEqual([0, "[discover]", "discovery×8", "[guest]", "c9+13(10,11,12)", "c14+17(15,16)", 18]);
-        expect(compact).toHaveLength(7);
+        expect(compact.map(show)).toEqual([0, "[discover]", "c1+2", "authMeta×4", "c7+8", "[guest]", "c9+13(10,11,12)", "c14+17(15,16)", 18]);
+        expect(compact).toHaveLength(9);
         // Numbers: Marta's message has none; a call row gives its number to request and reply.
         const steps = numberRows(compact, queue);
-        expect([steps.get(0), steps.get(1), steps.get(9), steps.get(13), steps.get(14), steps.get(18)]).toEqual([undefined, 1, 2, 2, 3, 4]);
+        expect([steps.get(0), steps.get(1), steps.get(9), steps.get(13), steps.get(14), steps.get(18)]).toEqual([undefined, 1, 4, 4, 5, 6]);
         expect(currentPhase(compact)).toBe("guest");
         // Open, the internal calls of a request follow its row and are not steps.
         const open = layoutRows(queue, all(queue), new Set(["c:9"]), { grouped: true, merge: true, phases: true });
-        expect(open.map(show).slice(4, 8)).toEqual(["c9+13(10,11,12)", 10, 11, 12]);
+        expect(open.map(show).slice(6, 10)).toEqual(["c9+13(10,11,12)", 10, 11, 12]);
         expect(open.filter(isStepRow)).toHaveLength(compact.filter(isStepRow).length);
     });
 
