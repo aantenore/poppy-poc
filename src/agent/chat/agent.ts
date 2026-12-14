@@ -43,6 +43,7 @@ export type ChatLimits = {
     // "all": the first sign-in asks every account scope the tools use, so Marta signs in once and
     // unticks what she doesn't want; "needed": only what the action requires (least privilege).
     signInScopes?: "all" | "needed";
+    lightScopes?: string[];
 };
 
 export type TokenWeights = { input: number; cacheWrite: number; cacheRead: number; output: number };
@@ -57,7 +58,7 @@ export type StopReason = "max_model_calls" | "max_tool_calls" | "consecutive_err
 export type Stop = { reason: StopReason; message: string };
 
 // `scopes`: what the sign-in asks (Marta may untick some); `needed`: what this action requires.
-export type ConsentPause = { id: string; kind: "consent"; scopes: string[]; needed: string[]; reason: string; tool: string };
+export type ConsentPause = { id: string; kind: "consent"; scopes: string[]; needed: string[]; reason: string; tool: string; signedIn?: boolean };
 export type ConfirmPause = { id: string; kind: "confirm"; summary: string; tool: string };
 export type Pause = ConsentPause | ConfirmPause;
 export type Step = { tool: string; outcome: "ok" | "error" | "consent" | "confirm" | "declined" | "invalid" | "repeated" | "skipped"; detail?: string };
@@ -387,8 +388,10 @@ export class ChatAgent {
     // scopes the tools use that Marta has neither granted nor unticked before.
     private consentPause(needed: string[], reason: string, tool: string): ConsentPause {
         const granted = this.runtime.grantedScopes();
-        const extra = this.limits.signInScopes === "all" ? TOOLS.flatMap((t) => t.scopes).filter((s) => !granted.includes(s) && !this.unticked.has(s) && !this.refused.has(s)) : [];
-        return { id: id("pause"), kind: "consent", scopes: [...new Set([...needed, ...extra])], needed, reason, tool };
+        const light = needed.length > 0 && needed.every((s) => (this.limits.lightScopes ?? []).includes(s));
+        const extra = this.limits.signInScopes === "all" && !light ? TOOLS.flatMap((t) => t.scopes).filter((s) => !granted.includes(s) && !this.unticked.has(s) && !this.refused.has(s)) : [];
+        // `signedIn`: Marta already signed in on the Company's page in this Session; only the permissions page follows.
+        return { id: id("pause"), kind: "consent", scopes: [...new Set([...needed, ...extra])], needed, reason, tool, signedIn: granted.length > 0 };
     }
 
     private seenCall(callId: string): boolean {

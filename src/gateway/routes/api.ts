@@ -174,8 +174,8 @@ export function apiRoutes(app: FastifyInstance): void {
                 "/cart/items": {
                     post: {
                         operationId: "addToCart",
-                        summary: "Add a product to the Session's cart, also without sign-in",
-                        security: optionalAuth,
+                        summary: "Add a product to the Session's cart: needs sign-in with cart:write",
+                        security: [{ aurora: ["cart:write"] }],
                         parameters: [sessionHeader, versionHeader],
                         requestBody: {
                             required: true,

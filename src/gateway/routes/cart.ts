@@ -1,5 +1,6 @@
-// Cart and checkout (section 7). The cart belongs to the Poppy Session: like a visitor on the
-// website, the Personal Agent fills and reads it without an account. The purchase needs the
+// Cart and checkout (section 7). The cart belongs to the Poppy Session. Reading it needs no account;
+// filling it needs Marta signed in with the light cart:write permission (reversible, no personal
+// data), so login and permissions show early, before anything can be bought. The purchase needs the
 // account (orders:create): the gateway reads the cart, charges the method saved on the account
 // (simulated, no card data) and creates the order, all under one Idempotency-Key.
 import type { FastifyInstance } from "fastify";
@@ -12,6 +13,7 @@ import { withImage } from "../images.ts";
 import type { Brand } from "../../shared/config.ts";
 
 export const CHECKOUT_SCOPES = ["orders:create"];
+export const CART_SCOPES = ["cart:write"];
 const MAX_QUANTITY = 10;
 
 type Money = { amount: number; currency: string };
@@ -38,6 +40,7 @@ export function cartRoutes(app: FastifyInstance): void {
     // Name and price come from the catalog, never from the request.
     app.post(`${API_BASE}/cart/items`, async (req, reply) => {
         const poppy = await app.requireSession(req);
+        requireScopes(poppy, CART_SCOPES);
         const body = req.body as { sku?: unknown; size?: unknown; quantity?: unknown } | undefined;
         const quantity = body?.quantity ?? 1;
         if (typeof body?.sku !== "string" || (body.size !== undefined && typeof body.size !== "string") || !Number.isInteger(quantity) || (quantity as number) < 1 || (quantity as number) > MAX_QUANTITY)

@@ -44,6 +44,12 @@ function registry(limits = config.chat.runs, now = () => Date.now()) {
 
 const event = (e: Partial<AuditEvent>): AuditEvent => ({ at: new Date().toISOString(), component: "orders", action: "GET /orders", outcome: "ok", ...e });
 
+// Adding to the cart needs Marta signed in with the cart permission: she approves it.
+async function add(runs: RunRegistry, id: string, text: string) {
+    const r = await runs.chat(id).message(text);
+    return r.pause ? runs.chat(id).resolve(r.pause.id, true) : r;
+}
+
 function window(runs: RunRegistry, id: string) {
     const seen: StreamItem[] = [];
     const close = runs.open(id, (i) => seen.push(i));
@@ -57,12 +63,12 @@ describe("panel windows", () => {
         const a = window(runs, "a");
         const b = window(runs, "b");
         await runs.chat("a").message("Search for a jacket");
-        const added = await runs.chat("a").message("Add the jacket in size M to the cart");
+        const added = await add(runs, "a", "Add the jacket in size M to the cart");
         expect(added.reply).toMatch(/^Added\. 1 item in the cart/);
         const cartB = await runs.chat("b").message("Show me the cart");
         expect(cartB.reply).toBe("The cart is empty.");
 
-        expect(a.chat()).toEqual(["user: Search for a jacket", expect.stringMatching(/^reply: /), "user: Add the jacket in size M to the cart", expect.stringMatching(/^reply: Added/)]);
+        expect(a.chat()).toEqual(["user: Search for a jacket", expect.stringMatching(/^reply: /), "user: Add the jacket in size M to the cart", "consent: ", expect.stringMatching(/^reply: Added/)]);
         expect(b.chat()).toEqual(["user: Show me the cart", "reply: The cart is empty."]);
 
         const pause = await runs.chat("a").message("Proceed to checkout");
@@ -99,8 +105,8 @@ describe("panel windows", () => {
         const { runs, sids } = registry();
         const a = window(runs, "a");
         const b = window(runs, "b");
-        await runs.chat("a").message("Add the jacket in size M to the cart");
-        await runs.chat("b").message("Add the jacket in size M to the cart");
+        await add(runs, "a", "Add the jacket in size M to the cart");
+        await add(runs, "b", "Add the jacket in size M to the cart");
         await runs.restart("a", { brain: "rules" });
 
         expect(a.seen.at(-1)).toEqual({ kind: "act", status: "reset" });

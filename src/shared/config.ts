@@ -69,6 +69,9 @@ const ConfigFile = z.object({
         // "all": the first sign-in asks every account scope the chat's tools use (Marta can untick);
         // "needed": only what the action requires.
         signInScopes: z.enum(["all", "needed"]),
+        // Light scopes (reversible, no personal data) are asked on their own: a sign-in for them alone
+        // doesn't bundle the other account scopes, which come at the first consequential action.
+        lightScopes: z.array(z.string()).default([]),
         // Channel of the catalogue search: the OpenAPI API or the MCP server (if the shop offers it).
         catalogChannel: z.enum(["openapi", "mcp"]).default("openapi"),
         model: z.string(),

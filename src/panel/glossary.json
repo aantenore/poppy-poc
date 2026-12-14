@@ -1218,6 +1218,9 @@
         "label": "RFC 7518 §6.2.1.3",
         "rfc": "7518#section-6.2.1.3"
       }
+    },
+    "cart:write": {
+      "text": "Chosen by Aurora: scope to add products to the Session's cart. Light on purpose: reversible, no personal data, buys nothing."
     }
   },
   "badges": {
@@ -1677,6 +1680,9 @@
     },
     "method_not_allowed": {
       "text": "Chosen by Aurora: the HTTP method is not allowed on this path."
+    },
+    "cart:write": {
+      "text": "Chosen by Aurora: scope to add products to the Session's cart. Light on purpose: reversible, no personal data, buys nothing."
     }
   },
   "valueKeys": [

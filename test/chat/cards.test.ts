@@ -47,7 +47,9 @@ describe("cards come with the reply", () => {
 
     it("a card's sentence works with the rule engine: the exact product, then cart and orders cards", async () => {
         const a = agent();
-        const added = await a.send("Add Stormline Insulated Jacket in size M to the cart");
+        let added = await a.send("Add Stormline Insulated Jacket in size M to the cart");
+        expect(added.pause?.kind).toBe("consent"); // the cart needs Marta signed in with the cart permission
+        added = await a.resolve(added.pause!.id, { approve: true });
         expect(added.reply).toBe("Added. 1 item in the cart, total 259 EUR."); // the card shows the lines
         expect(added.cards?.[0]).toMatchObject({ kind: "cart", total: { amount: 259 } });
         let r = await a.send("Show me my orders");

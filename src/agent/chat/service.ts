@@ -34,6 +34,7 @@ export class ChatService {
     private onSend: ((credentials: CallRecord["credentials"]) => void) | undefined;
     private runtimeFactory: RuntimeFactory | undefined;
     private lock: Promise<unknown> = Promise.resolve();
+    private martaBrowser: ReturnType<Environment["userBrowser"]> | undefined;
 
     // `onSend`: the credentials of each call before it leaves (the run attributes audit events with it).
     constructor(opts: { config: AppConfig; env: Environment; audit: AuditPort; emit: ChatService["emit"]; apiKey: string | undefined; workspaceId?: string; onSend?: (credentials: CallRecord["credentials"]) => void; runtime?: RuntimeFactory }) {
@@ -73,6 +74,7 @@ export class ChatService {
             this.settings = next;
             this.agent = undefined;
             this.trace = undefined;
+            this.martaBrowser = undefined;
             return this.info();
         });
     }
@@ -148,7 +150,8 @@ export class ChatService {
             identity,
             brandId: this.config.brandsResolved[0].id,
             http: this.env.httpFor(trace, identity),
-            browser: () => this.env.userBrowser(trace),
+            // One browser for the run: Marta stays signed in on the Company's page, as in a real browser.
+            browser: () => (this.martaBrowser ??= this.env.userBrowser(trace)),
             catalogChannel: () => this.settings.catalogChannel,
         });
     }

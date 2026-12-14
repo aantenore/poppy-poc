@@ -32,10 +32,10 @@ export const TOOLS: ToolDef[] = [
     },
     {
         name: "add_to_cart",
-        description: "Adds a product to the session's cart, without account access. The size is needed if the product has more than one.",
+        description: "Adds a product to the session's cart. Needs Marta signed in with the cart permission (it buys nothing). The size is needed if the product has more than one.",
         input: obj({ product: str("Product name or code"), size: str("Size, e.g. 'M' or '42'"), quantity: { type: "integer", minimum: 1, maximum: 10, description: "Quantity, 1 if not given" } }, ["product"]),
         schema: z.object({ product: text(80), size: z.string().trim().min(1).max(8).optional(), quantity: z.number().int().min(1).max(10).optional() }).strict(),
-        scopes: [],
+        scopes: ["cart:write"],
         irreversible: false,
     },
     {

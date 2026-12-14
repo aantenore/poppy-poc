@@ -57,7 +57,7 @@
     {"match": "^shipping$", "id": "shipping"}
   ],
   "credentials": {"sessionJwt": "session pass", "accessToken": "pass + access key", "clientAssertion": "assistant signature", "cookie": "site cookie", "internal": "context signed by Aurora", "chat": "private chat", "password": "password (Aurora only)", "none": "no credential"},
-  "scopes": {"orders:read": "view orders", "orders:create": "make purchases", "returns:create": "open returns"},
+  "scopes": {"cart:write": "fill the cart", "orders:read": "view orders", "orders:create": "make purchases", "returns:create": "open returns"},
   "errorReplies": {"invalid_token": "Rejects: key expired or revoked", "session_ended": "Rejects: session expired"},
   "reasons": {"unauthorized": "needs the “{scopeLabel}” permission", "insufficient_scope": "missing the “{scopeLabel}” permission", "invalid_token": "key expired or revoked", "session_ended": "session expired", "invalid_session": "invalid pass", "invalid_client": "assistant blocked", "invalid_scope": "permission never granted", "idempotency_key_reused": "same key, different request", "request_id_conflict": "same number, different message", "timeout": "no reply in time", "error": "error", "default": "rejected"},
   "calls": [

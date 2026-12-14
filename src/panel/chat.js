@@ -74,7 +74,7 @@ function card(kind, title, body, primary, scopes) {
 }
 
 function consentCard(p) {
-    const { c, yes, no } = card("consent", "The store asks for Marta's permission", `${p.reason} Marta signs in on Aurora and chooses the permissions there: the password never goes through the agent.`, "Sign in on Aurora");
+    const { c, yes, no } = card("consent", "The store asks for Marta's permission", p.signedIn ? `${p.reason} Marta is already signed in on Aurora: she only chooses the permissions there.` : `${p.reason} Marta signs in on Aurora and chooses the permissions there: the password never goes through the agent.`, p.signedIn ? "Review on Aurora" : "Sign in on Aurora");
     const list = el("ul", "scopes");
     for (const s of p.scopes) {
         const li = el("li", "", label(s));
@@ -98,8 +98,9 @@ function openSignIn(c, p, opener) {
     // Two separate moments, as on the real pages: first Marta signs in, then she grants permissions.
     const loginStep = $("#signin-step-login");
     const consentStep = $("#signin-step-consent");
-    loginStep.hidden = false;
-    consentStep.hidden = true;
+    // Already signed in on Aurora in this run: only the permissions page.
+    loginStep.hidden = Boolean(p.signedIn);
+    consentStep.hidden = !p.signedIn;
     $("#signin-next").onclick = () => {
         loginStep.hidden = true;
         consentStep.hidden = false;
@@ -130,7 +131,7 @@ function openSignIn(c, p, opener) {
         // Esc: the page was closed without an answer; the card stays open.
     };
     d.showModal();
-    $("#signin-next").focus();
+    (p.signedIn ? consentStep.querySelector("button.primary") : $("#signin-next")).focus();
 }
 
 function confirmCard(p) {

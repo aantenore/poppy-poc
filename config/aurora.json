@@ -15,6 +15,13 @@
     }
   ],
   "scopes": {
+    "cart:write": {
+      "description": "Add products to your cart. Needed to fill the cart; it buys nothing",
+      "hints": {
+        "changes": "reversible",
+        "personal_data": false
+      }
+    },
     "orders:read": {
       "description": "See your orders and returns. Needed to follow an order or find one to return",
       "hints": {
@@ -95,6 +102,7 @@
   "chat": {
     "defaultBrain": "anthropic",
     "signInScopes": "all",
+    "lightScopes": ["cart:write"],
     "catalogChannel": "openapi",
     "model": "claude-sonnet-5-5",
     "apiUrl": "https://api.anthropic.com/v1/messages",

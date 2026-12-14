@@ -113,7 +113,7 @@ describe("session budget, weighted by cost", () => {
 });
 
 describe("one sign-in for the whole demo (signInScopes: all)", () => {
-    const limits = { ...DEFAULT_LIMITS, signInScopes: "all" as const };
+    const limits = { ...DEFAULT_LIMITS, signInScopes: "all" as const, lightScopes: ["cart:write"] };
     const answer = async (agent: ChatAgent, text: string, scopes?: string[]) => {
         let r = await agent.send(text);
         const pauses: string[] = [];
@@ -124,18 +124,19 @@ describe("one sign-in for the whole demo (signInScopes: all)", () => {
         return { pauses, reply: r.reply ?? r.error ?? "", cards: r.cards };
     };
 
-    it("the user's sequence: search, cart, checkout, cart, checkout, orders, with one sign-in", async () => {
+    it("the user's sequence: search, cart, checkout, cart, checkout, orders: a light permission, then one for the rest", async () => {
         const runtime = new FakeRuntime();
         const agent = new ChatAgent({ brain: new RulesBrain(), runtime, limits });
         expect((await answer(agent, "Search for a jacket")).pauses).toEqual([]);
-        expect((await answer(agent, "Add the jacket in size M to the cart")).pauses).toEqual([]);
+        // Filling the cart asks only the light cart permission; the first purchase asks the rest at once.
+        expect((await answer(agent, "Add the jacket in size M to the cart")).pauses).toEqual(["consent:cart:write"]);
         expect((await answer(agent, "Proceed to checkout")).pauses).toEqual(["consent:orders:create orders:read returns:create", "confirm"]);
         expect((await answer(agent, "Add the jacket in size M to the cart")).pauses).toEqual([]);
         expect((await answer(agent, "Proceed to checkout")).pauses).toEqual(["confirm"]); // no new sign-in
         const orders = await answer(agent, "Show me my orders");
         expect(orders.pauses).toEqual([]);
         expect(orders.cards?.[0].kind === "orders" && orders.cards[0].orders.map((o) => o.orderId)).toEqual(expect.arrayContaining(["1043", "1044"]));
-        expect(runtime.signIns).toHaveLength(1);
+        expect(runtime.signIns).toHaveLength(2);
         expect(runtime.purchases).toEqual(["1043", "1044"]);
     });
 
@@ -159,10 +160,15 @@ describe("words for Marta", () => {
         expect(r.pause?.kind === "confirm" && r.pause.summary).toMatch(/^Return "Trail 30 Backpack \(one size\)" from order #1042/);
         r = await agent.resolve(r.pause!.id, { approve: true });
         expect(r.reply).toMatch(/^Done: return RET-1 requested, awaiting pickup; refund of/);
-        const cart = await new ChatAgent({ brain: new RulesBrain(), runtime: new FakeRuntime(), limits: DEFAULT_LIMITS }).send("Add the backpack to the cart");
+        const fill = async (text: string) => {
+            const a = new ChatAgent({ brain: new RulesBrain(), runtime: new FakeRuntime(), limits: DEFAULT_LIMITS });
+            const first = await a.send(text); // the cart needs Marta signed in with the cart permission
+            return first.pause ? a.resolve(first.pause.id, { approve: true }) : first;
+        };
+        const cart = await fill("Add the backpack to the cart");
         expect(cart.reply).toBe("Added. 1 item in the cart, total 99 EUR.");
         expect(cart.cards?.[0].kind === "cart" && cart.cards[0].items[0]).toMatchObject({ name: "Trail 30 Backpack", size: "one size", quantity: 1 });
-        const jacket = await new ChatAgent({ brain: new RulesBrain(), runtime: new FakeRuntime(), limits: DEFAULT_LIMITS }).send("Add the jacket in size M to the cart");
+        const jacket = await fill("Add the jacket in size M to the cart");
         expect(jacket.cards?.[0].kind === "cart" && jacket.cards[0].items[0]).toMatchObject({ name: "Stormline Jacket", size: "M" });
     });
 });
