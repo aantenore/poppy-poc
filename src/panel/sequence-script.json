@@ -9,6 +9,9 @@
   "views": {"default": "compact", "options": {"compact": "Compact", "full": "Full"}},
   "groups": {
     "discovery": {"name": "Discovers the store", "count": "calls", "one": "Discovers the store · 1 call", "many": "Discovers the store · {count} calls"},
+    "login": {"name": "Sign-in on Aurora", "count": "calls", "one": "Marta signs in on Aurora's own page · 1 step", "many": "Marta signs in on Aurora's own page (password stays at Aurora) · {count} steps"},
+    "grant": {"name": "Permissions", "count": "calls", "one": "Marta grants the permissions; the agent gets its key · 1 step", "many": "Marta grants the permissions; the agent gets its key · {count} steps"},
+    "mcpOpen": {"name": "MCP channel", "count": "calls", "one": "MCP: opens the channel · 1 call", "many": "MCP: opens the channel · {count} calls"},
     "internal": {"name": "Internal services", "count": "services", "one": "The gateway calls an internal service: {names}", "many": "The gateway calls {count} internal services: {names}"}
   },
   "phases": {
@@ -33,7 +36,7 @@
     {"id": "marta", "name": "Marta", "role": "Aurora customer", "kind": "person", "icon": "person", "zone": "marta", "title": "Marta", "sub": "customer"},
     {"id": "demo", "name": "Demo Agent", "role": "Marta's personal assistant", "kind": "agent", "owner": "Marta's", "icon": "robot", "zone": "marta", "title": "Marta's AI agent", "sub": "Demo Agent"},
     {"id": "login", "name": "Aurora Login", "role": "Group sign-ins and permissions", "kind": "system", "icon": "key", "zone": "border", "title": "Aurora Login", "sub": "sign-ins"},
-    {"id": "gwOutdoor", "name": "Gateway Aurora Outdoor", "short": "Gateway Outdoor", "role": "Aurora Outdoor entry point", "kind": "system", "icon": "building", "zone": "border", "title": "Gateway", "sub": "Outdoor"},
+    {"id": "gwOutdoor", "name": "Aurora Outdoor", "short": "Aurora Outdoor", "role": "The store's API: its gateway checks every call, then passes it inside", "kind": "system", "icon": "building", "zone": "border", "title": "Aurora Outdoor", "sub": "store API · gateway"},
     {"id": "catalog", "name": "Catalog", "role": "Products service", "kind": "system", "icon": "book", "zone": "inside"},
     {"id": "inventory", "name": "Warehouse", "role": "Availability service", "kind": "system", "icon": "boxes", "zone": "inside"},
     {"id": "orders", "name": "Orders", "role": "Orders service", "kind": "system", "icon": "list", "zone": "inside"},
@@ -62,8 +65,8 @@
     {"when": {"path": "oauth-protected-resource"}, "say": "Asks who handles permissions", "reply": "Answers: the Aurora Login", "group": "discovery", "phase": "discover"},
     {"when": {"path": "oauth-authorization-server"}, "say": "Checks the Aurora Login", "reply": "Confirms the group's stores", "group": "discovery", "phase": "discover"},
     {"when": {"path": "/openapi\\.json$"}, "say": "Asks for the API list", "reply": "Returns the API list", "group": "discovery", "phase": "discover"},
-    {"when": {"path": "^/mcp$", "fields": {"requestBody.method": "^initialize$"}}, "say": "MCP: opens the channel (initialize)", "reply": "Answers: MCP server ready"},
-    {"when": {"path": "^/mcp$", "fields": {"requestBody.method": "^notifications/initialized$"}}, "say": "MCP: confirms the opening", "reply": "Takes note"},
+    {"when": {"path": "^/mcp$", "fields": {"requestBody.method": "^initialize$"}}, "say": "MCP: opens the channel (initialize)", "reply": "Answers: MCP server ready", "group": "mcpOpen"},
+    {"when": {"path": "^/mcp$", "fields": {"requestBody.method": "^notifications/initialized$"}}, "say": "MCP: confirms the opening", "reply": "Takes note", "group": "mcpOpen"},
     {"when": {"path": "^/mcp$", "fields": {"requestBody.params.name": "^search_products$"}}, "say": "MCP: searches the catalog (search_products)", "reply": "Returns the products via MCP"},
     {"when": {"path": "^/mcp$", "fields": {"requestBody.params.name": "^check_availability$"}, "has": ["size"]}, "say": "MCP: asks for size {size} (check_availability)", "reply": "Returns availability via MCP"},
     {"when": {"path": "^/mcp$", "fields": {"requestBody.params.name": "^check_availability$"}}, "say": "MCP: asks for availability (check_availability)", "reply": "Returns availability via MCP"},
@@ -87,17 +90,17 @@
     {"when": {"path": "/returns$"}, "say": "Starts the return for order #{order}", "reply": "Opens the return: refund on its way"},
     {"when": {"path": "^/api/v1/products", "error": "^invalid_session$"}, "say": "Asks for the catalog", "reply": "Rejects the pass"},
     {"when": {"path": "^/api/v1/products"}, "say": "Asks for the catalog", "reply": "Returns the products"},
-    {"when": {"path": "^/request$", "error": "^invalid_client$"}, "say": "Asks for access for Marta", "reply": "Rejects: assistant blocked", "phase": "access"},
-    {"when": {"path": "^/request$"}, "say": "Asks for access to: {reqScopeLabels}", "reply": "Records the access request", "phase": "access"},
+    {"when": {"path": "^/request$", "error": "^invalid_client$"}, "say": "Asks for access for Marta", "reply": "Rejects: assistant blocked", "phase": "access", "group": "login"},
+    {"when": {"path": "^/request$"}, "say": "Asks for access to: {reqScopeLabels}", "reply": "Records the access request", "phase": "access", "group": "login"},
     {"when": {"path": "^/token$", "error": "^invalid_scope$"}, "say": "Asks to extend to “{scopeLabel}”", "reply": "Rejects: permission never granted"},
     {"when": {"path": "^/token$", "fields": {"requestBody.grant_type": "^refresh_token$"}}, "say": "Renews the key", "reply": "Returns a new key"},
-    {"when": {"path": "^/token$"}, "say": "Asks for the access key", "reply": "Returns the key for: {grantedScopeLabels}", "phase": "consent"},
-    {"when": {"path": "^/auth$"}, "say": "Opens the sign-in page", "reply": "Shows the sign-in", "phase": "access"},
-    {"when": {"path": "^/auth/", "fields": {"responseHeaders.location": "/oauth/callback"}}, "say": "Resumes the authorization", "reply": "Sends back to the agent with the code", "phase": "consent"},
+    {"when": {"path": "^/token$"}, "say": "Asks for the access key", "reply": "Returns the key for: {grantedScopeLabels}", "phase": "consent", "group": "grant"},
+    {"when": {"path": "^/auth$"}, "say": "Opens the sign-in page", "reply": "Shows the sign-in", "phase": "access", "group": "login"},
+    {"when": {"path": "^/auth/", "fields": {"responseHeaders.location": "/oauth/callback"}}, "say": "Resumes the authorization", "reply": "Sends back to the agent with the code", "phase": "consent", "group": "grant"},
     {"when": {"path": "^/auth/"}, "skip": true},
     {"when": {"path": "^/interaction/[^/]+$", "method": "GET"}, "skip": true},
-    {"when": {"path": "/login$"}, "badge": "password", "say": "Signs in with the password", "reply": "Confirms the sign-in", "phase": "access"},
-    {"when": {"path": "/confirm$"}, "say": "Approves: {confirmScopeLabels}", "reply": "Records the consent", "phase": "consent"}
+    {"when": {"path": "/login$"}, "badge": "password", "say": "Signs in with the password", "reply": "Confirms the sign-in", "phase": "access", "group": "login"},
+    {"when": {"path": "/confirm$"}, "say": "Approves: {confirmScopeLabels}", "reply": "Records the consent", "phase": "consent", "group": "grant"}
   ],
   "callFallback": {"say": "Calls {toName}", "reply": "Answers: done"},
   "chatLines": {
@@ -105,7 +108,7 @@
     "reply": {"from": "agent", "to": "marta", "text": "{text}"},
     "error": {"from": "agent", "to": "marta", "text": "Reports an error: {text}"},
     "stopped": {"from": "agent", "to": "marta", "text": "Stops: {text}"},
-    "consent": {"from": "login", "to": "marta", "text": "Asks Marta for consent: {scopeLabels}", "phase": "access"},
+    "consent": {"from": "login", "to": "marta", "text": "Permission needed: Marta is asked to allow {scopeLabels}", "phase": "access"},
     "confirm": {"from": "agent", "to": "marta", "text": "Asks for confirmation: {text}"}
   },
   "audit": [

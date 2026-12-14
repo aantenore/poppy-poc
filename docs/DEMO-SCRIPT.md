@@ -1,6 +1,6 @@
 # Demo script (10 minutes)
 
-Preparation: `make up`, then open `http://localhost:8088` full screen. The sequence diagram is at the top; the chat is at the bottom, full width (about 40% of the height, adjustable by dragging the edge). Click an arrow: the details open.
+Preparation: `make up`, then open `http://localhost:8088` full screen. The sequence diagram is on the left; the chat is on the right (about 38% of the width, adjustable by dragging its edge). Click an arrow: the details open.
 
 Introduction (nothing to click): "Marta uses a personal assistant. Aurora has an online store and many systems behind it. Let's see what the assistant can do without custom integrations, with which permissions, and how Aurora stays in control." The panel is empty and the colour legend is available.
 
@@ -10,7 +10,7 @@ If something goes wrong: "Restart" in the top bar (a new chat for this window), 
 
 ## Live chat (recommended)
 
-The diagram is at the top, the chat at the bottom, and it collapses to a single text field. Products, cart and orders also arrive as cards with photos: size and "Add to cart", "Proceed to checkout", "Return" write the sentence in the chat as if Marta typed it, then consent and confirmations stay the usual ones. "Restart" starts a new chat for this window only: new conversation, Session, cart and sign-in, while the store's data (orders, stock) stays as it is. `make reset` puts everything back to the initial data. The ⚙ menu has Engine (model or rules), Catalogue channel, Diagram view (Compact, the default, or Full) and Instant.
+The diagram is on the left, the chat on the right, and it collapses to a single text field along the bottom, leaving the diagram the full width. Products, cart and orders also arrive as cards with photos: size and "Add to cart", "Proceed to checkout", "Return" write the sentence in the chat as if Marta typed it, then consent and confirmations stay the usual ones. "Restart" starts a new chat for this window only: new conversation, Session, cart and sign-in, while the store's data (orders, stock) stays as it is. `make reset` puts everything back to the initial data. The ⚙ menu has Engine (model or rules), Catalogue channel, Diagram view (Compact, the default, or Full) and Instant.
 
 The chat covers only four paths: catalog, cart and checkout, order history, return. Any other request gets "I can help with the catalog, cart and purchase, orders and returns." The examples follow the order of the demo.
 
@@ -30,18 +30,18 @@ The steps are in the diagram; the chat shows only the messages and the cards:
 
 Each turn opens with a separator row with the time and Marta's sentence. The example sentences are chips in the chat, above the text field: they show until Marta has written anything (also after "Restart") and stay disabled while a turn is running.
 
-The status is always written in the top bar: "The model is thinking · 6 s", "Your answer is needed: consent", "Paused · press ▶", "Diagram at step 12 of 38", with "Skip to end" drawing the remaining rows at once. A turn lasts at most about 6 s at 1×: the more steps it has, the shorter each one (the value is `pace` in `src/panel/sequence-script.json`). The diagram opens a numbered band at each change of phase of the flow (1 Discovers the store, 2 Guest session, 3 Sign-in at the store, 4 Consent, 5 Acts with permission); the top bar highlights the phase on screen, also with Rewind, Step and Skip to end. Phases, titles and texts are in `phases` in `src/panel/sequence-script.json`. In the Compact view (the default) discovery is a single row, request and reply share one row with the outcome, and the gateway's calls to the internal services for that request are a pill on the same row ("The gateway calls 2 internal services: …"): a click opens them. The counter counts the rows of the active view. The Full view (⚙ menu) has one row per step; the choice is kept in the browser. If another browser tab was in front, the diagram catches up on the missed steps when you come back.
+The status is always written in the top bar: "The model is thinking · 6 s", "Your answer is needed: consent", "Paused · press ▶", "Diagram at step 12 of 38", with "Skip to end" drawing the remaining rows at once. A turn lasts at most about 6 s at 1×: the more steps it has, the shorter each one (the value is `pace` in `src/panel/sequence-script.json`). The diagram opens a numbered band at each change of phase of the flow (1 Discovers the store, 2 Guest session, 3 Sign-in at the store, 4 Consent, 5 Acts with permission); the top bar highlights the phase on screen, also with Rewind, Step and Skip to end. Phases, titles and texts are in `phases` in `src/panel/sequence-script.json`. In the Compact view (the default) discovery is a single row, request and reply share one row with the outcome, and the gateway's calls to the internal services for that request are a pill on the same row ("The gateway calls 2 internal services: …"): a click opens them, and the internal services column appears only then. The sign-in is two rows, kept apart on purpose: a blue one where Marta signs in on Aurora's own page (her password stays at Aurora), and an amber one where she grants the permissions and the agent gets its key. Before them, the amber "Permission needed" row is the agent asking Marta in the chat. Opening the MCP channel is one row too. The counter counts the rows of the active view. The Full view (⚙ menu) has one row per step; the choice is kept in the browser. If another browser tab was in front, the diagram catches up on the missed steps when you come back.
 
 ## Sequence diagram
 
 The diagram fills the window, with the column headers fixed at the top; the chat fills it row by row, each with its step number. Columns, from the left:
 1. Marta (Person).
 2. Marta's AI agent (AI agent): the Demo Agent.
-3. Gateway (System).
+3. Aurora Outdoor (System): the store's API, served by its gateway, which checks every call.
 4. Aurora Login (System).
-5. Internal services (System): a single column. A click on the header expands it into one column per service involved (catalog, warehouse, orders, returns, payments, carrier); another click groups it.
+5. Internal services (System): a single column, in the Full view or once a "The gateway calls …" pill is open. A click on the header expands it into one column per service involved (catalog, warehouse, orders, returns, payments, carrier); another click groups it.
 
-Each participant has the shape, colour and label of its category: Person (orange circle), AI agent (purple rounded square), System (slate rectangle). A very light purple band behind Gateway and Login marks the store boundary.
+Each participant has the shape, colour and label of its category: Person (orange circle), AI agent (purple rounded square), System (slate rectangle). A very light purple band behind Aurora Outdoor and Login marks the store boundary.
 
 - **Arrows**: solid purple = Poppy protocol, crosses the store boundary; dashed grey = internal service call; dotted orange = chat between Marta and her assistant. The reply is a thinner arrow towards the caller. A system's decisions (for example "Rejects: pass already used") are notes on its column.
 - **Badges**: at the end of the arrow, first the credential type ("session pass", "pass + access key", "assistant signature", "context signed by Aurora"), never its value; then the outcome: green if it goes well, red with the short reason if refused, amber for a pause (consent or confirmation).

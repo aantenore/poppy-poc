@@ -81,12 +81,27 @@ const label = (b) => beatLabel(b, nameOf, kindOf);
 
 // ---- columns and layout ----------------------------------------------------------------------
 
+// Column groups (the internal services) left out of the compact view while no row on screen
+// draws to them: their calls live in the pill of the call that made them. Opening that pill, or
+// the full view, brings the column back.
+function hiddenGroups() {
+    if (view !== "compact") return new Set();
+    const out = new Set();
+    for (const c of script.columns) {
+        if (!c.group || expanded.has(c.group)) continue;
+        const members = new Set(c.members);
+        const beatsOf = (r) => (r.type === "beat" ? [r.index] : r.type === "group" ? r.indexes : []).map((i) => player.queue[i]);
+        if (!rows.some((r) => beatsOf(r).some((b) => b && (members.has(b.from) || members.has(b.to))))) out.add(c.group);
+    }
+    return out;
+}
+
 function layout() {
-    columns = visibleColumns(script, { seen, expanded });
+    rows = layoutRows(player.queue, shown, openRows, rowOpts());
+    columns = visibleColumns(script, { seen, expanded, hidden: hiddenGroups() });
     const room = Math.floor($("#sq-scroll").clientWidth || 800);
     pad = room >= 1000 ? 84 : 56; // side margin: the outer names must fit
     width = Math.max(room, GUTTER + 2 * pad + (columns.length - 1) * MIN_COL);
-    rows = layoutRows(player.queue, shown, openRows, rowOpts());
     steps = numberRows(rows, player.queue);
     let y = 6;
     tops = rows.map((r) => {
@@ -239,7 +254,7 @@ function groupRow(r, n) {
     const open = openRows.has(r.key);
     const num = steps.get(r.indexes[0]);
     const text = `${name} ${open ? "▾" : "▸"}`;
-    const g = svgEl("g", { class: `msg grouprow${ko ? " ko" : ""}`, "data-row": r.key, "data-covers": r.indexes.join(" "), tabindex: "0", role: "button", "aria-expanded": String(open), "aria-label": `${num ? `Step ${num}: ` : ""}${name}${ko ? `, ${ko} refused` : ""}. Enter to ${open ? "close" : "see the steps"}` });
+    const g = svgEl("g", { class: `msg grouprow g-${r.group}${ko ? " ko" : ""}`, "data-row": r.key, "data-covers": r.indexes.join(" "), tabindex: "0", role: "button", "aria-expanded": String(open), "aria-label": `${num ? `Step ${num}: ` : ""}${name}${ko ? `, ${ko} refused` : ""}. Enter to ${open ? "close" : "see the steps"}` });
     const w = Math.max(x2 - x1, text.length * 6.6 + 24);
     const left = Math.min(Math.max(GUTTER + 2, (x1 + x2) / 2 - w / 2), width - 4 - w);
     g.innerHTML = `<rect class="hit" x="0" y="${top}" width="${width}" height="${ROW - 2}"/><text class="num" x="${GUTTER - 6}" y="${top + 26}" text-anchor="end">${num ?? ""}</text><rect class="group-bar" x="${left}" y="${top + 9}" width="${w}" height="26" rx="13"/><text class="lbl group-lbl" x="${left + w / 2}" y="${top + 26}" text-anchor="middle">${esc(text)}</text>${ko ? badges(left + w + 6, top + 22, [{ text: `${ko} refused`, cls: "res ko" }], "after") : ""}`;

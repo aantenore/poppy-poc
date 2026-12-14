@@ -493,12 +493,12 @@ export function currentPhase(rows) {
 // ---- columns -------------------------------------------------------------------------------
 
 // The columns on screen, left to right. A group (the internal services) is one column, or,
-// expanded, one column per member that took part.
-export function visibleColumns(script, { seen = new Set(), expanded = new Set() } = {}) {
+// expanded, one column per member that took part; `hidden` groups are left out.
+export function visibleColumns(script, { seen = new Set(), expanded = new Set(), hidden = new Set() } = {}) {
     const out = [];
     for (const c of script.columns) {
         if (c.id) out.push({ id: c.id });
-        else if (c.group) {
+        else if (c.group && !hidden.has(c.group)) {
             const members = c.members.filter((m) => seen.has(m));
             if (expanded.has(c.group) && members.length) for (const id of members) out.push({ id, group: c.group });
             else out.push({ id: c.group, group: c.group, collapsed: true, name: c.name, sub: c.sub, icon: c.icon, members: c.members });

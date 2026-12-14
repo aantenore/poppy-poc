@@ -1,5 +1,5 @@
-// Chat with Marta's assistant: a band at the bottom of the screen, its height set by the splitter,
-// closable to a single input. Text from the assistant and the Company is always shown as text,
+// Chat with Marta's assistant: a column on the right of the screen, its width set by the splitter,
+// closable to a single input along the bottom. Text from the assistant and the Company is always shown as text,
 // never as HTML. Product, cart and order cards are drawn here from the structured data the agent's
 // code returns with the reply (never from the model's text); their buttons write a sentence in the
 // chat, so every action goes through the agent and the shop like a typed one. Consent and confirmation
@@ -501,58 +501,55 @@ function setOpen(on) {
     applyHeight();
 }
 
-// ---- the chat's height: a splitter between the diagram and the chat ------------------------
+// ---- the chat's width: a splitter between the diagram (left) and the chat (right) ----------
 
-const HEIGHT_KEY = "poppy.chatHeight"; // this browser only; storage may be unavailable
-const MIN_CHAT = 160; // px: the input and a few lines
-const MIN_DIAGRAM = 160; // px: the column heads and a few rows
-const DEFAULT_SHARE = 0.4; // of the window, until Marta drags the splitter
-let chatHeight = 0;
-let chosenHeight = false;
+const WIDTH_KEY = "poppy.chatWidth"; // this browser only; storage may be unavailable
+const MIN_CHAT = 320; // px: the cards and the input
+const MIN_DIAGRAM = 480; // px: the column heads and their arrows
+const DEFAULT_SHARE = 0.38; // of the window, until Marta drags the splitter
+let chatWidth = 0;
+let chosenWidth = false;
 
-function barHeight() {
-    return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bar")) || 44;
+function clampWidth(w) {
+    const max = Math.max(MIN_CHAT, window.innerWidth - MIN_DIAGRAM);
+    return Math.round(Math.min(max, Math.max(MIN_CHAT, w)));
 }
 
-function clampHeight(h) {
-    const max = Math.max(MIN_CHAT, window.innerHeight - barHeight() - MIN_DIAGRAM);
-    return Math.round(Math.min(max, Math.max(MIN_CHAT, h)));
-}
-
+// Open: the chat is a column on the right (--chat-w). Closed: only its input, along the bottom
+// (--chat-h), and the diagram takes the full width.
 function applyHeight() {
-    const open = $("#chat").classList.contains("open");
-    const h = open ? chatHeight : $("#chat-form").offsetHeight + 1;
-    document.documentElement.style.setProperty("--chat-h", `${h}px`);
+    document.documentElement.style.setProperty("--chat-w", `${chatWidth}px`);
+    document.documentElement.style.setProperty("--chat-h", `${$("#chat-form").offsetHeight + 1}px`);
     const s = $("#chat-splitter");
-    s.setAttribute("aria-valuenow", String(chatHeight));
+    s.setAttribute("aria-valuenow", String(chatWidth));
     s.setAttribute("aria-valuemin", String(MIN_CHAT));
-    s.setAttribute("aria-valuemax", String(clampHeight(Infinity)));
+    s.setAttribute("aria-valuemax", String(clampWidth(Infinity)));
 }
 
 function saveHeight() {
-    chosenHeight = true;
+    chosenWidth = true;
     try {
-        localStorage.setItem(HEIGHT_KEY, String(chatHeight));
+        localStorage.setItem(WIDTH_KEY, String(chatWidth));
     } catch {
-        // private window or storage off: the height lasts until reload
+        // private window or storage off: the width lasts until reload
     }
 }
 
 function initHeight() {
     let stored;
     try {
-        stored = Number(localStorage.getItem(HEIGHT_KEY)) || undefined;
+        stored = Number(localStorage.getItem(WIDTH_KEY)) || undefined;
     } catch {
         stored = undefined;
     }
-    chosenHeight = stored !== undefined;
-    chatHeight = clampHeight(stored ?? window.innerHeight * DEFAULT_SHARE);
+    chosenWidth = stored !== undefined;
+    chatWidth = clampWidth(stored ?? window.innerWidth * DEFAULT_SHARE);
     const s = $("#chat-splitter");
     s.addEventListener("pointerdown", (e) => {
         s.setPointerCapture(e.pointerId);
         document.body.classList.add("resizing");
         const move = (ev) => {
-            chatHeight = clampHeight(window.innerHeight - ev.clientY);
+            chatWidth = clampWidth(window.innerWidth - ev.clientX);
             applyHeight();
         };
         const up = () => {
@@ -566,15 +563,15 @@ function initHeight() {
     });
     s.addEventListener("keydown", (e) => {
         const step = e.shiftKey ? 96 : 24;
-        if (e.key === "ArrowUp") chatHeight = clampHeight(chatHeight + step);
-        else if (e.key === "ArrowDown") chatHeight = clampHeight(chatHeight - step);
+        if (e.key === "ArrowLeft") chatWidth = clampWidth(chatWidth + step);
+        else if (e.key === "ArrowRight") chatWidth = clampWidth(chatWidth - step);
         else return;
         e.preventDefault();
         applyHeight();
         saveHeight();
     });
     window.addEventListener("resize", () => {
-        chatHeight = clampHeight(chosenHeight ? chatHeight : window.innerHeight * DEFAULT_SHARE);
+        chatWidth = clampWidth(chosenWidth ? chatWidth : window.innerWidth * DEFAULT_SHARE);
         applyHeight();
     });
 }

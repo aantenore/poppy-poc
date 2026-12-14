@@ -30,7 +30,7 @@ export type Sequence = {
     cast: { id: string; name: string; title?: string; sub?: string; kind: string; zone: string; icon: string; owner?: string }[];
 };
 export type VisibleColumn = { id: string; group?: string; collapsed?: boolean; name?: string; sub?: string; icon?: string; members?: string[] };
-export function visibleColumns(script: unknown, opts?: { seen?: Set<string>; expanded?: Set<string> }): VisibleColumn[];
+export function visibleColumns(script: unknown, opts?: { seen?: Set<string>; expanded?: Set<string>; hidden?: Set<string> }): VisibleColumn[];
 export function displayColumn(script: unknown, columns: VisibleColumn[], id: string): string;
 export type Timeline = {
     queue: Beat[];

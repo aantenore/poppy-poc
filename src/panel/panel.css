@@ -83,8 +83,10 @@ body.working .progress::after { content: ""; position: absolute; inset: 0 auto 0
 .band-demo { width: 24px; height: 12px; background: #F5F3FF; border: 1px solid #E4DCFB; border-radius: 2px; }
 
 /* ---- the diagram ---- */
-/* The diagram above, the chat below: --chat-h is set by the splitter (chat.js). */
-#center { position: fixed; inset: var(--bar) 0 var(--chat-h, 40vh) 0; }
+/* The diagram on the left, the chat on the right: --chat-w is set by the splitter (chat.js).
+   Closed, the chat is only its input, at the bottom right, and the diagram takes the full width. */
+#center { position: fixed; inset: var(--bar) var(--chat-w, 38vw) 0 0; }
+body:not(.chat-open) #center { inset: var(--bar) 0 var(--chat-h, 56px) 0; }
 
 #sq-scroll { position: absolute; inset: 0; overflow: auto; }
 /* No border or padding on the svgs: their box must equal their viewBox, or the content is scaled. */
@@ -155,11 +157,12 @@ body.working .progress::after { content: ""; position: absolute; inset: 0 auto 0
 .pill-button { position: absolute; left: 50%; bottom: var(--s5); transform: translateX(-50%); padding: var(--s2) var(--s4); border: none; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 600; box-shadow: var(--shadow); }
 
 /* ---- chat: a card in the corner; closed, only the input ---- */
-.chat { position: fixed; left: 0; right: 0; bottom: 0; height: var(--chat-h, 40vh); display: flex; flex-direction: column; background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(28, 25, 23, .06); z-index: 5; }
-#chat-splitter { position: absolute; top: -5px; left: 0; right: 0; height: 10px; cursor: row-resize; z-index: 6; touch-action: none; }
-#chat-splitter::after { content: ""; position: absolute; left: 50%; top: 3px; width: 48px; height: 4px; margin-left: -24px; border-radius: 2px; background: var(--line); }
+.chat { position: fixed; top: var(--bar); right: 0; bottom: 0; width: var(--chat-w, 38vw); display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -4px 0 16px rgba(28, 25, 23, .06); z-index: 5; }
+.chat:not(.open) { top: auto; left: 0; width: auto; border-left: 0; border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(28, 25, 23, .06); }
+#chat-splitter { position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; cursor: col-resize; z-index: 6; touch-action: none; }
+#chat-splitter::after { content: ""; position: absolute; top: 50%; left: 3px; height: 48px; width: 4px; margin-top: -24px; border-radius: 2px; background: var(--line); }
 #chat-splitter:hover::after, #chat-splitter:focus-visible::after, body.resizing #chat-splitter::after { background: var(--muted); }
-body.resizing { cursor: row-resize; user-select: none; }
+body.resizing { cursor: col-resize; user-select: none; }
 .chat:not(.open) #chat-splitter { display: none; }
 .chat-head { display: flex; justify-content: space-between; align-items: center; padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line); }
 #chat-log { list-style: none; margin: 0; padding: var(--s3); flex: 1; overflow: auto; display: flex; flex-direction: column; gap: var(--s2); }
@@ -317,3 +320,8 @@ td code { word-break: break-all; }
 #sq-head .col.group { cursor: pointer; }
 .term.val { text-decoration-style: dashed; }
 .term.url { text-decoration-style: dotted; }
+/* The two moments Marta acts on Aurora's own pages: signing in, and granting permissions. */
+#sq-body .grouprow.g-login .group-bar { fill: #EFF6FF; stroke: #2563EB; }
+#sq-body .grouprow.g-login .group-lbl { fill: #1D4ED8; }
+#sq-body .grouprow.g-grant .group-bar { fill: #FFFBEB; stroke: var(--pause); }
+#sq-body .grouprow.g-grant .group-lbl { fill: #92400E; }

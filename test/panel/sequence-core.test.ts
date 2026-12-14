@@ -66,7 +66,7 @@ describe("who is who", () => {
         const [thought] = seq.beatsForAudit({ at: at(3), component: "gateway-aurora-outdoor", action: "session.rejected", outcome: "denied", detail: "invalid_session: Session JWT replayed" });
         const nameOf = (id: string) => seq.actor(id)?.name;
         const kindOf = (id: string) => seq.actor(id)?.kind;
-        expect(beatLabel(thought, nameOf, kindOf)).toBe("Gateway Aurora Outdoor registra"); // a system doesn't "think"
+        expect(beatLabel(thought, nameOf, kindOf)).toBe("Aurora Outdoor registra"); // a system doesn't "think"
     });
 });
 
@@ -129,6 +129,31 @@ describe("Marta's sign-in as beats", () => {
         // Of the two resumes, only the one that sends Marta back to the agent is drawn.
         expect(steps({ path: "/auth/u1", url: `${LOGIN}/auth/u1`, status: 303, responseHeaders: { location: `${LOGIN}/interaction/u1` } })).toEqual([]);
         expect(steps({ path: "/auth/u1", url: `${LOGIN}/auth/u1`, status: 303, responseHeaders: { location: "https://demo-agent.localhost/oauth/callback?code=[redacted]&state=s&iss=x" } })).toEqual(["marta>login:Resumes the authorization", "login>marta:Sends back to the agent with the code"]);
+    });
+});
+
+describe("signing in and granting permissions, two separate rows", () => {
+    it("the sign-in on Aurora's page is one group, the permissions and the key another", () => {
+        const LOGIN = "https://login.aurora-group.localhost";
+        const beats = (over: Record<string, unknown>) => seq.beatsForCall(call({ actor: "Demo Agent", target: "Login server", ...over } as never));
+        const browser = (over: Record<string, unknown>) => beats({ actor: "Marta's browser", ...over });
+        const groups = [
+            beats({ path: "/request", url: `${LOGIN}/request`, method: "POST", status: 201 }),
+            browser({ path: "/auth", url: `${LOGIN}/auth?client_id=x`, status: 303 }),
+            browser({ path: "/interaction/u1/login", url: `${LOGIN}/interaction/u1/login`, method: "POST", status: 303 }),
+            browser({ path: "/interaction/u2/confirm", url: `${LOGIN}/interaction/u2/confirm`, method: "POST", status: 303 }),
+            browser({ path: "/auth/u2", url: `${LOGIN}/auth/u2`, status: 303, responseHeaders: { location: "https://demo-agent.localhost/oauth/callback?code=x" } }),
+            beats({ path: "/token", url: `${LOGIN}/token`, method: "POST", status: 200, responseBody: { scope: "orders:read" } }),
+        ].map((bs) => bs[0].group);
+        expect(groups).toEqual(["login", "login", "login", "grant", "grant", "grant"]);
+        const queue = [
+            beats({ path: "/request", url: `${LOGIN}/request`, method: "POST", status: 201 }),
+            browser({ path: "/interaction/u1/login", url: `${LOGIN}/interaction/u1/login`, method: "POST", status: 303 }),
+            browser({ path: "/interaction/u2/confirm", url: `${LOGIN}/interaction/u2/confirm`, method: "POST", status: 303 }),
+            beats({ path: "/token", url: `${LOGIN}/token`, method: "POST", status: 200 }),
+        ].flat();
+        const rows = layoutRows(queue, queue.map((_, i) => i), new Set(), { grouped: true, merge: true, phases: true });
+        expect(rows.map((r) => (r.type === "group" ? r.group : r.type === "phase" ? `[${r.phase}]` : r.type))).toEqual(["[access]", "login", "[consent]", "grant"]);
     });
 });
 
@@ -316,6 +341,11 @@ describe("columns", () => {
         expect(displayColumn(script, open, "payments")).toBe("payments");
         // Expanded with no service yet: the group stays one column.
         expect(ids(visibleColumns(script, { expanded: new Set(["services"]) })).at(-1)).toBe("services");
+    });
+
+    it("the compact view can leave the services column out: four columns, the store's API as one", () => {
+        expect(ids(visibleColumns(script, { hidden: new Set(["services"]) }))).toEqual(["marta", "demo", "gwOutdoor", "login"]);
+        expect(seq.actor("gwOutdoor")).toMatchObject({ title: "Aurora Outdoor", sub: "store API · gateway" });
     });
 });
 
