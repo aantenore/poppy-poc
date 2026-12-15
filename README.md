@@ -60,7 +60,7 @@ Other commands:
 
 The demo has four paths, all driven by the chat with Marta's assistant:
 1. **Catalog**: searches products and checks availability, without signing in.
-2. **Cart and purchase**: adds to the cart and shows it, without signing in (the cart belongs to the Session). Checkout (`orders:create`, irreversible) asks for Marta's consent, shows a summary written by the code and runs only after her yes: simulated charge, new order, cart emptied.
+2. **Cart and purchase**: the cart belongs to the Session. Viewing it needs no sign-in; adding to it needs Marta signed in with the light `cart:write` permission (reversible, buys nothing). Checkout (`orders:create`, irreversible) asks for Marta's consent, shows a summary written by the code and runs only after her yes: simulated charge, new order, cart emptied.
 3. **Order history**: list and details, with `orders:read`.
 4. **Return**: `returns:create` and Marta's confirmation; the gateway coordinates orders, returns, payments (refund, retried with the same key if payments does not answer), warehouse and carrier (label).
 

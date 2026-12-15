@@ -37,12 +37,12 @@
      {
       "type": "openapi",
       "url": "https://aurora-outdoor.localhost/openapi.json",
-      "description": "Catalogue and availability, cart and checkout, orders and returns"
+      "description": "The store API: catalogue, cart, checkout, orders and returns"
      },
      {
       "type": "mcp",
       "url": "https://aurora-outdoor.localhost/mcp",
-      "description": "Product search and availability by size, without account access"
+      "description": "MCP tools over the same store data: product search, size availability and order history"
      }
     ],
     "web": {}
@@ -231,7 +231,7 @@
       },
       "Cart": {
        "type": "object",
-       "description": "Cart of the current Session (also without sign-in)",
+       "description": "Cart of the current Session",
        "properties": {
         "items": {
          "type": "array",
@@ -568,7 +568,7 @@
      "/cart": {
       "get": {
        "operationId": "getCart",
-       "summary": "The Session's cart: items and total, also without sign-in",
+       "summary": "The Session's cart: items and total",
        "security": [
         {},
         {
@@ -622,7 +622,7 @@
      "/cart/items": {
       "post": {
        "operationId": "addToCart",
-       "summary": "Add a product to the Session's cart, also without sign-in",
+       "summary": "Add a product to the Session's cart",
        "security": [
         {},
         {

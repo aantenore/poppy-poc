@@ -62,7 +62,7 @@ describe("MCP", () => {
 describe("cart and checkout", () => {
     it("every new call has its own explanation", () => {
         const title = (over: Record<string, unknown>) => explain(content, { kind: "call", data: call(over) })?.title;
-        expect(title({ url: `${GW}/api/v1/cart/items`, method: "POST", status: 201 })).toBe("Add to cart, no account");
+        expect(title({ url: `${GW}/api/v1/cart/items`, method: "POST", status: 201 })).toBe("Add to cart, signed in");
         expect(title({ url: `${GW}/api/v1/cart/items`, method: "POST", status: 400 })).toBe("Invalid size");
         expect(title({ url: `${GW}/api/v1/cart` })).toBe("Session cart");
         expect(title({ url: `${GW}/api/v1/checkout` })).toBe("Purchase summary");

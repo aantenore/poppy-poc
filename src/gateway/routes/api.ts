@@ -92,7 +92,7 @@ export function apiRoutes(app: FastifyInstance): void {
                     Money: { type: "object", properties: { amount: { type: "number" }, currency: { type: "string" } }, required: ["amount", "currency"] },
                     Cart: {
                         type: "object",
-                        description: "Cart of the current Session (also without sign-in)",
+                        description: "Cart of the current Session",
                         properties: {
                             items: {
                                 type: "array",
@@ -165,7 +165,7 @@ export function apiRoutes(app: FastifyInstance): void {
                 "/cart": {
                     get: {
                         operationId: "getCart",
-                        summary: "The Session's cart: items and total, also without sign-in",
+                        summary: "The Session's cart: items and total",
                         security: optionalAuth,
                         parameters: [sessionHeader, versionHeader],
                         responses: { "200": { description: "Cart", content: { "application/json": { schema: { $ref: "#/components/schemas/Cart" } } } }, "400": err },
@@ -174,7 +174,7 @@ export function apiRoutes(app: FastifyInstance): void {
                 "/cart/items": {
                     post: {
                         operationId: "addToCart",
-                        summary: "Add a product to the Session's cart: needs sign-in with cart:write",
+                        summary: "Add a product to the Session's cart",
                         security: [{ aurora: ["cart:write"] }],
                         parameters: [sessionHeader, versionHeader],
                         requestBody: {

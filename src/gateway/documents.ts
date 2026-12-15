@@ -28,8 +28,8 @@ export function buildPoppyJson(config: AppConfig, brand: Brand): Record<string, 
         organization: { name: brand.name, domain: brand.domain },
         auth: { issuer: config.issuer, scopes, scope_hints: hints },
         apis: [
-            { type: "openapi", url: `${brand.origin}${OPENAPI_PATH}`, description: "Catalogue and availability, cart and checkout, orders and returns" },
-            ...(brand.interfaces.includes("mcp") ? [{ type: "mcp", url: mcpUrl(brand), description: "Product search and availability by size without an account; order history with Marta's account (orders:read)" }] : []),
+            { type: "openapi", url: `${brand.origin}${OPENAPI_PATH}`, description: "The store API: catalogue, cart, checkout, orders and returns" },
+            ...(brand.interfaces.includes("mcp") ? [{ type: "mcp", url: mcpUrl(brand), description: "MCP tools over the same store data: product search, size availability and order history" }] : []),
         ],
         web: {},
     };

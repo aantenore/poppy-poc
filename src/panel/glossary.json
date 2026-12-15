@@ -157,7 +157,7 @@
       "text": "Chosen by Aurora: Courier that picks up the return parcel; the demo carrier is simulated."
     },
     "cart": {
-      "text": "Chosen by Aurora: The shopping cart of the Session: items and total. It belongs to the Poppy Session, so it works without an account."
+      "text": "Chosen by Aurora: The shopping cart of the Session: items and total. It belongs to the Poppy Session: viewing it needs no account; adding to it needs sign-in with cart:write."
     },
     "category": {
       "text": "Chosen by Aurora: Product group in the catalog, such as jackets or footwear."
@@ -1282,7 +1282,7 @@
       }
     },
     "guest": {
-      "text": "The agent calls the store signed out, with the Session JWT only: catalog, availability and cart need no account.",
+      "text": "The agent calls the store signed out, with the Session JWT only: catalog, availability and viewing the cart need no account.",
       "ref": {
         "label": "Poppy §5.2 The Session header",
         "spec": "session-header"
@@ -2013,7 +2013,7 @@
       "host": "gateway",
       "path": "/api/v1/cart",
       "origin": "company",
-      "text": "Chosen by Aurora: the Session's cart, also signed out.",
+      "text": "Chosen by Aurora: the Session's cart; viewing it needs no account.",
       "methods": {
         "GET": "Reads the cart.",
         "DELETE": "Empties the cart."
@@ -2025,7 +2025,7 @@
       "origin": "company",
       "text": "Chosen by Aurora: items in the Session's cart.",
       "methods": {
-        "POST": "Adds a product to the cart: changes only this Session."
+        "POST": "Adds a product to the cart: needs Marta signed in with cart:write; changes only this Session."
       }
     },
     {

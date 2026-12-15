@@ -18,7 +18,7 @@
   "phases": {
     "list": [
       {"id": "discover", "title": "Discovers the store", "short": "Discover", "hint": "Reads poppy.json, who handles sign-ins and the API list: public documents"},
-      {"id": "guest", "title": "Guest session", "short": "Guest", "hint": "Calls with the session pass only: catalog, availability, cart, no account"},
+      {"id": "guest", "title": "Guest session", "short": "Guest", "hint": "Calls with the session pass only: catalog, availability, no account"},
       {"id": "access", "title": "Sign-in at the store", "short": "Sign-in", "hint": "The agent asks for permission; Marta opens the store page and signs in there, the password stays with Aurora"},
       {"id": "consent", "title": "Consent", "short": "Consent", "hint": "Marta picks the permissions; the agent gets an access key tied to it"},
       {"id": "act", "title": "Acts with permission", "short": "Permission", "hint": "Calls with pass and key: purchase, orders, returns"}
