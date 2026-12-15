@@ -95,8 +95,9 @@ export class OAuthClient {
         return this.parse(res, scopes);
     }
 
-    async refresh(refreshToken: string): Promise<Tokens> {
-        const res = await this.token({ grant_type: "refresh_token", refresh_token: refreshToken, ...(await this.assertion()) });
+    // `resource`: a token for that resource alone (4.5, RFC 8707), such as the Company's MCP server.
+    async refresh(refreshToken: string, resource?: string): Promise<Tokens> {
+        const res = await this.token({ grant_type: "refresh_token", refresh_token: refreshToken, ...(resource ? { resource } : {}), ...(await this.assertion()) });
         const t = await this.parse(res);
         // 4.4: keep the old refresh token when the response has no new one.
         return { ...t, refreshToken: t.refreshToken || refreshToken };

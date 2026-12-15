@@ -1,5 +1,6 @@
 // MCP server (section 7): Streamable HTTP, stateless, with the catalogue search and availability of
-// the OpenAPI API, through the same functions. Its tools need no account. A request with the Session
+// the OpenAPI API, through the same functions, which need no account, and the order history, which
+// needs an access token issued for this server with orders:read. A request with the Session
 // header is verified and belongs to that Session (signed out); one without it uses no Session claims.
 // An access token is accepted only if issued for this server's url (4.5): any other is invalid_token,
 // with the challenge pointing at this server's metadata.
@@ -11,6 +12,7 @@ import { buildMcpResourceMetadata, MCP_PATH, mcpMetadataUrl, mcpUrl } from "../d
 import { bearerToken, header, HttpError, invalidToken } from "../app.ts";
 import { contextFrom, type CallContext } from "../services.ts";
 import { availability, searchProducts } from "./api.ts";
+import { withImage } from "../images.ts";
 
 export function mcpRoutes(app: FastifyInstance): void {
     const { config, brand, services, introspector } = app.gatewayDeps;
@@ -44,6 +46,16 @@ export function mcpRoutes(app: FastifyInstance): void {
             "check_availability",
             { description: "Availability of a product, also by size, in the central warehouse and in the stores", inputSchema: { sku: z.string().max(40), size: z.string().max(8).optional() } },
             async ({ sku, size }) => result(await availability(services, sku, size, ctx)),
+        );
+        // Signed in: Marta's orders, with a token for this server (4.5) that carries orders:read.
+        server.registerTool(
+            "list_orders",
+            { description: "Marta's orders, newest first: needs an access token for this server with orders:read", inputSchema: {} },
+            async () => {
+                if (!ctx.accountId || !ctx.scopes?.includes("orders:read")) return { content: [{ type: "text" as const, text: "insufficient_scope: orders:read" }], isError: true };
+                const res = await services.call<{ orders: { items: { image?: unknown }[] }[] }>("orders", "GET", "/orders", ctx);
+                return result({ orders: res.orders.map((o) => ({ ...o, items: o.items.map((i) => withImage(brand, i)) })) });
+            },
         );
         return server;
     }

@@ -6,7 +6,7 @@ import { loadConfig } from "../shared/config.ts";
 import { createLogger } from "../shared/log.ts";
 import { readSeed, type Account } from "../shared/seed.ts";
 import { HttpAudit, NoopAudit, type AuditPort } from "../shared/audit.ts";
-import { createProvider } from "./provider.ts";
+import { createProvider, mcpResources } from "./provider.ts";
 import { handleInteraction, readForm, type GrantRecord } from "./interactions.ts";
 
 const log = createLogger("login");
@@ -38,7 +38,8 @@ const provider = await createProvider({
     gatewayClientSecret,
     findAccount: (id) => accounts.find((a) => a.accountId === id),
 });
-const resources = () => [config.group.defaultAudience];
+// 4.5: the group-wide API audience, plus each MCP server, whose tokens are issued for it alone.
+const resources = () => [config.group.defaultAudience, ...mcpResources(config)];
 
 provider.on("server_error", (_ctx: unknown, err: Error) => log.error({ err: err.message }, "server_error"));
 provider.on("grant.success", (ctx: { oidc: { client?: { clientId: string }; params?: { grant_type?: string } } }) =>

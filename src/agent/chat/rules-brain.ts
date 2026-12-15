@@ -109,7 +109,7 @@ function briefFor(r: ToolResult, d: any): string | undefined {
         case "view_cart":
             return d?.items?.length ? `${pieces(d.items)} in the cart, total ${eur(d.total)}.` : undefined;
         case "list_orders":
-            return (d?.orders ?? []).length === 1 ? "Here is your order." : `Here are your ${(d?.orders ?? []).length} orders.`;
+            return `${(d?.orders ?? []).length === 1 ? "Here is your order" : `Here are your ${(d?.orders ?? []).length} orders`}${d?.channel ? ` (via ${d.channel})` : ""}.`;
         case "order_details":
             return d ? `Here is order #${d.orderId}, ${d.status}.` : undefined;
         case "start_return":

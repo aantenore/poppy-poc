@@ -38,7 +38,7 @@ const companyError = (res: AgentResponse) =>
 const challengeScopes = (res: AgentResponse) => (res.headers["www-authenticate"]?.match(/scope="([^"]+)"/)?.[1] ?? "").split(" ").filter(Boolean);
 const errorOf = (res: AgentResponse) => (res.json as { error?: string } | undefined)?.error;
 
-type CallOptions = { json?: unknown; headers?: Record<string, string>; timeoutMs?: number; withoutToken?: boolean };
+type CallOptions = { json?: unknown; headers?: Record<string, string>; timeoutMs?: number; withoutToken?: boolean; token?: string };
 export type CatalogChannel = "openapi" | "mcp";
 type Catalog = { products: any[] } | { error: string };
 
@@ -59,13 +59,17 @@ export class PoppyRuntime implements ToolRuntime {
     private notices: string[] = []; // said with the next tool result, in code's words
     private mcpUrl: string | undefined;
     private catalogChannel: () => CatalogChannel;
+    private ordersChannel: CatalogChannel;
+    private mcpToken: string | undefined; // for the MCP server alone (4.5), from the refresh token
     private mcp: McpClient | undefined; // one per Session: initialized once, then tool calls
 
     // `newSession`: a Session with a new, never reused sid (5.2), for when the Company ended the old one.
     // `catalogChannel`: where the catalogue search goes unless Marta names a channel.
-    constructor(init: { company: Company; newSession: () => CompanySession; oauth: OAuthClient; apiBase: string; browser: () => MartaBrowser; profile: BrandProfile; catalogChannel?: () => CatalogChannel }) {
+    // `ordersChannel`: where the order history goes (chat.ordersChannel).
+    constructor(init: { company: Company; newSession: () => CompanySession; oauth: OAuthClient; apiBase: string; browser: () => MartaBrowser; profile: BrandProfile; catalogChannel?: () => CatalogChannel; ordersChannel?: CatalogChannel }) {
         this.mcpUrl = ((init.company.document.apis ?? []) as { type: string; url: string }[]).find((a) => a.type === "mcp")?.url;
         this.catalogChannel = init.catalogChannel ?? (() => "openapi");
+        this.ordersChannel = init.ordersChannel ?? "openapi";
         this.company = init.company;
         this.newSession = init.newSession;
         this.session = init.newSession();
@@ -85,7 +89,7 @@ export class PoppyRuntime implements ToolRuntime {
         const desc = await opts.http.send("GET", openapi.url);
         const apiBase = (desc.json as { servers: { url: string }[] }).servers[0].url;
         const profile: BrandProfile = { name: brand.name, domain: company.domain };
-        return new PoppyRuntime({ company, newSession: () => new CompanySession(opts.identity, company, opts.http), oauth, apiBase, browser: opts.browser, profile, catalogChannel: opts.catalogChannel });
+        return new PoppyRuntime({ company, newSession: () => new CompanySession(opts.identity, company, opts.http), oauth, apiBase, browser: opts.browser, profile, catalogChannel: opts.catalogChannel, ordersChannel: opts.config.chat.ordersChannel });
     }
 
     profile(): BrandProfile {
@@ -102,6 +106,7 @@ export class PoppyRuntime implements ToolRuntime {
         browser.approve = (requested) => requested.filter((s) => wanted.includes(s)); // Marta approves only these
         this.tokens = await this.oauth.signIn(wanted, browser);
         this.session.accessToken = this.tokens.accessToken;
+        this.mcpToken = undefined;
         return { granted: this.tokens.scopes };
     }
 
@@ -165,6 +170,7 @@ export class PoppyRuntime implements ToolRuntime {
                 return this.outcome(name, res, (b: any) => ({ order_id: b.order_id, status: b.status, ...this.cart(b), shipping_address: b.shipping_address, payment: { method: b.payment?.method, simulated: b.payment?.simulated } }));
             }
             case "list_orders": {
+                if (this.ordersChannel === "mcp" && this.mcpUrl) return this.mcpOrders(name);
                 const res = await this.call("GET", `${this.apiBase}/orders`);
                 return this.outcome(name, res, (b: any) => ({ orders: (b.orders ?? []).map((o: Order) => this.order(o)) }), (b: any) => ordersCard(b.orders ?? [], this.origin, sizeText, statusLabel));
             }
@@ -324,11 +330,39 @@ export class PoppyRuntime implements ToolRuntime {
     private async mcpClient(): Promise<McpClient | { error: string }> {
         if (!this.mcpUrl) return { error: "The store does not offer the MCP server." };
         if (this.mcp?.initialized) return this.mcp;
-        const client = new McpClient((m, u, o) => this.call(m, u, { ...o, withoutToken: true }), this.mcpUrl);
+        // Signed out, or with a token issued for the MCP server alone (4.5): never the API's token.
+        const client = new McpClient((m, u, o) => this.call(m, u, { ...o, ...(this.mcpToken ? { token: this.mcpToken } : { withoutToken: true }) }), this.mcpUrl);
         const res = await client.initialize();
         if (res.status !== 200) return { error: `I cannot open the MCP server: ${companyError(res)}` };
         this.mcp = client;
         return client;
+    }
+
+    // Marta's orders through the MCP server: signed in with orders:read, the agent gets a token for
+    // the MCP server alone with its refresh token (4.5, RFC 8707), with no new sign-in for Marta.
+    private async mcpOrders(name: string): Promise<ToolOutcome> {
+        if (!this.grantedScopes().includes("orders:read")) return { kind: "consent", scopes: ["orders:read"], reason: "The store asks for Marta's permission for this information." };
+        for (let attempt = 0; attempt < 2; attempt++) {
+            if (!this.mcpToken) {
+                try {
+                    const t = await this.oauth.refresh(this.tokens!.refreshToken, this.mcpUrl);
+                    this.mcpToken = t.accessToken;
+                    if (t.refreshToken && this.tokens) this.tokens = { ...this.tokens, refreshToken: t.refreshToken };
+                } catch (e) {
+                    return { kind: "error", message: `I cannot get a key for the MCP server: ${(e as Error).message}` };
+                }
+            }
+            const client = await this.mcpClient();
+            if ("error" in client) return { kind: "error", message: client.error };
+            const { res, result, failed } = await client.callTool("list_orders", {});
+            if (!failed) {
+                const orders = ((result as any)?.orders ?? []) as Order[];
+                return { kind: "ok", data: { channel: "MCP", orders: orders.map((o) => this.order(o)) }, source: this.source("list_orders (MCP)"), card: ordersCard(orders, this.origin, sizeText, statusLabel) };
+            }
+            if (res.status !== 401) return { kind: "error", message: `I cannot read the orders via MCP: ${res.status === 200 ? "the tool replied with an error." : companyError(res)}` };
+            this.mcpToken = undefined; // expired: one new key, then once more
+        }
+        return { kind: "error", message: "I cannot read the orders via MCP." };
     }
 
     private async mcpProducts(text: string): Promise<Catalog> {

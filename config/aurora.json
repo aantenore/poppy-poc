@@ -104,6 +104,7 @@
     "signInScopes": "all",
     "lightScopes": ["cart:write"],
     "catalogChannel": "openapi",
+    "ordersChannel": "mcp",
     "model": "claude-sonnet-5-5",
     "apiUrl": "https://api.anthropic.com/v1/messages",
     "apiVersion": "2023-06-01",

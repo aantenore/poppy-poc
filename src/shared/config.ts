@@ -74,6 +74,8 @@ const ConfigFile = z.object({
         lightScopes: z.array(z.string()).default([]),
         // Channel of the catalogue search: the OpenAPI API or the MCP server (if the shop offers it).
         catalogChannel: z.enum(["openapi", "mcp"]).default("openapi"),
+        // Channel of the order history: the OpenAPI API or the MCP server, with a token for it alone.
+        ordersChannel: z.enum(["openapi", "mcp"]).default("openapi"),
         model: z.string(),
         apiUrl: z.string().url(),
         apiVersion: z.string(),

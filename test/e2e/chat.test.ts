@@ -65,11 +65,12 @@ describe("the four demo paths", () => {
         expect(r.reply).toMatch(/order #1043 created/);
     });
 
-    it("order history: no new sign-in, the new order is there", async () => {
+    // The order history goes through the MCP server (chat.ordersChannel), with a token for it alone.
+    it("order history: no new sign-in, via MCP, the new order is there", async () => {
         const r = await say("Show me my orders");
         expect(r.pauses).toEqual([]);
-        expect(r.api).toEqual(["GET /api/v1/orders 200"]);
-        expect(r.reply).toBe("Here are your 3 orders.");
+        expect(r.api).toEqual([]);
+        expect(r.reply).toBe("Here are your 3 orders (via MCP).");
         const orders = r.cards.find((c) => c.kind === "orders") as { orders: { orderId: string }[] } | undefined;
         expect(orders?.orders.map((o) => o.orderId)).toContain("1043");
     });

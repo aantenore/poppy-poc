@@ -82,10 +82,13 @@ describe("MCP server", () => {
         }
     });
 
-    it("offers only the signed-out catalogue tools; GET and DELETE are not allowed", async () => {
+    it("offers the catalogue tools and the order history; GET and DELETE are not allowed", async () => {
         const { app } = gateway();
         const list = await app.inject({ method: "POST", url: "/mcp", headers: { ...MCP_HEADERS, "mcp-protocol-version": "2025-06-18" }, payload: rpc("tools/list", {}) });
-        expect(list.json().result.tools.map((t: { name: string }) => t.name)).toEqual(["search_products", "check_availability"]);
+        expect(list.json().result.tools.map((t: { name: string }) => t.name)).toEqual(["search_products", "check_availability", "list_orders"]);
+        // Signed out, the order history is refused: it needs a token for this server with orders:read.
+        const orders = await app.inject({ method: "POST", url: "/mcp", headers: { ...MCP_HEADERS, "mcp-protocol-version": "2025-06-18" }, payload: rpc("tools/call", { name: "list_orders", arguments: {} }) });
+        expect(orders.json().result).toMatchObject({ isError: true, content: [{ text: "insufficient_scope: orders:read" }] });
         expect((await app.inject({ method: "GET", url: "/mcp" })).statusCode).toBe(405);
         expect((await app.inject({ method: "DELETE", url: "/mcp" })).statusCode).toBe(405);
     });

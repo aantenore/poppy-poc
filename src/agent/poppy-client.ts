@@ -32,10 +32,11 @@ export class CompanySession {
     async send(
         method: string,
         url: string,
-        opts: { json?: unknown; headers?: Record<string, string>; timeoutMs?: number; withoutToken?: boolean } = {},
+        opts: { json?: unknown; headers?: Record<string, string>; timeoutMs?: number; withoutToken?: boolean; token?: string } = {},
     ): Promise<AgentResponse> {
         // withoutToken: a signed-out call, e.g. at a service whose tokens are issued for it alone (4.5).
-        const token = opts.withoutToken ? undefined : this.accessToken;
+        // `token`: a token for another resource of the Company, such as its MCP server (4.5).
+        const token = opts.withoutToken ? undefined : (opts.token ?? this.accessToken);
         const headers: Record<string, string> = { ...(opts.headers ?? {}), "poppy-session": await this.sessionHeader(method, url, token), "poppy-version": PROTOCOL_VERSION };
         if (token) headers.authorization = `Bearer ${token}`;
         return this.http.send(method, url, { headers, json: opts.json, timeoutMs: opts.timeoutMs });

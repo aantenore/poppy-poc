@@ -2,6 +2,7 @@
 // Poppy-specific behaviour (spec section 4) is added through the library's documented hooks:
 // client_id metadata documents (4.1), assertion audience = issuer (4.1), a refresh token from every
 // sign-in (4.4), one sign-in covering every resource (4.5), and protected_resources (3.2).
+import { mcpUrl } from "../gateway/documents.ts";
 import { randomBytes } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { exportJWK, generateKeyPair } from "jose";
@@ -9,6 +10,9 @@ import Provider, { errors, type Configuration, type KoaContextWithOIDC } from "o
 import type { AppConfig } from "../shared/config.ts";
 import { hostAllowedPrivate, isNonPublicAddress } from "../shared/safe-fetch.ts";
 import { validateClientMetadata } from "../shared/client-metadata.ts";
+
+// The MCP servers the brands list in poppy.json (section 7): each is a resource with its own tokens (4.5).
+export const mcpResources = (config: AppConfig): string[] => config.brandsResolved.filter((b) => b.interfaces.includes("mcp")).map((b) => mcpUrl(b));
 
 export type LoginDeps = {
     config: AppConfig;
@@ -84,7 +88,7 @@ export async function createProvider(deps: LoginDeps): Promise<Provider> {
         },
         discovery: {
             // 3.2: every domain whose issuer this is, plus resources with their own tokens.
-            protected_resources: config.brandsResolved.map((b) => b.origin),
+            protected_resources: [...config.brandsResolved.map((b) => b.origin), ...mcpResources(config)],
         },
         // 4.1: aud is the issuer, as a single string; iat and a jti are present; at most 5 minutes.
         assertJwtClientAuthClaimsAndHeader: async (ctx: Ctx, claims: Record<string, unknown>) => {
@@ -136,12 +140,13 @@ export async function createProvider(deps: LoginDeps): Promise<Provider> {
             },
             resourceIndicators: {
                 enabled: true,
-                // 4.5: one resource offered to Personal Agents, the default (group-wide) audience.
+                // 4.5: a sign-in without resource covers every resource offered to Personal Agents (the
+                // group-wide API audience and each MCP server); a token without resource is for the API.
                 defaultResource: async (_ctx: Ctx, _client: Any, oneOf?: string[]) =>
-                    oneOf ? (oneOf.includes(config.group.defaultAudience) ? config.group.defaultAudience : oneOf) : config.group.defaultAudience,
+                    oneOf ? (oneOf.includes(config.group.defaultAudience) ? config.group.defaultAudience : oneOf) : [config.group.defaultAudience, ...mcpResources(config)],
                 useGrantedResource: async () => true,
                 getResourceServerInfo: async (_ctx: Ctx, resource: string) => {
-                    if (resource === config.group.defaultAudience) {
+                    if (resource === config.group.defaultAudience || mcpResources(config).includes(resource)) {
                         return {
                             scope: allScopes.join(" "),
                             audience: resource,
