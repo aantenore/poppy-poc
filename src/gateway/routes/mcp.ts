@@ -47,11 +47,14 @@ export function mcpRoutes(app: FastifyInstance): void {
             { description: "Availability of a product, also by size, in the central warehouse and in the stores", inputSchema: { sku: z.string().max(40), size: z.string().max(8).optional() } },
             async ({ sku, size }) => result(await availability(services, sku, size, ctx)),
         );
-        // Signed in: Marta's orders, with a token for this server (4.5) that carries orders:read.
+        // Signed in: Marta's orders, with a token for this server (4.5) that carries orders:read, and only
+        // in a verified Poppy Session: a bearer-only request skips the Session checks (blocked agents,
+        // ended Sessions), so it reaches no account data.
         server.registerTool(
             "list_orders",
             { description: "Marta's orders, newest first: needs an access token for this server with orders:read", inputSchema: {} },
             async () => {
+                if (!ctx.sid) return { content: [{ type: "text" as const, text: "invalid_session: the order history needs the Poppy-Session header" }], isError: true };
                 if (!ctx.accountId || !ctx.scopes?.includes("orders:read")) return { content: [{ type: "text" as const, text: "insufficient_scope: orders:read" }], isError: true };
                 const res = await services.call<{ orders: { items: { image?: unknown }[] }[] }>("orders", "GET", "/orders", ctx);
                 return result({ orders: res.orders.map((o) => ({ ...o, items: o.items.map((i) => withImage(brand, i)) })) });
