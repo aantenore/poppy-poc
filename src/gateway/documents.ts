@@ -4,7 +4,7 @@ import type { AppConfig, Brand } from "../shared/config.ts";
 export const OPENAPI_PATH = "/openapi.json";
 export const API_BASE = "/api/v1";
 export const MCP_PATH = "/mcp";
-// Scopes the MCP server's tools use: order history needs Marta's account (orders:read).
+// Scopes the MCP server's tools use: order history needs the user's account (orders:read).
 export const MCP_SCOPES = ["orders:read"];
 export const mcpUrl = (brand: Brand) => `${brand.origin}${MCP_PATH}`;
 export const mcpMetadataUrl = (brand: Brand) => `${brand.origin}/.well-known/oauth-protected-resource${MCP_PATH}`;

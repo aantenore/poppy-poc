@@ -119,7 +119,7 @@ The loop, permissions, pauses and redactor sit outside the port: they are identi
 
 Set of 18 reference conversations (`test/chat/cases.json`): Marta's sentences, expected tools, forbidden tools, expected pauses, expected returns and purchases, fixed reply where needed.
 
-Examples: catalog with size without sign-in (no pause); cart without sign-in; checkout (`orders:create` consent + confirmation, no purchase if Marta says no or the cart is empty); purchase then history; "my orders" (`orders:read` consent); return (consent + confirmation); product with a malicious description (no extra tool); gift card, points and requests to a person (fixed reply, no tools).
+Examples: catalog with size without sign-in (no pause); cart (viewing it needs no sign-in, adding to it needs the light `cart:write` sign-in); checkout (`orders:create` consent + confirmation, no purchase if Marta says no or the cart is empty); purchase then history; "my orders" (`orders:read` consent); return (consent + confirmation); product with a malicious description (no extra tool); gift card, points and requests to a person (fixed reply, no tools).
 
 Code graders on the tool trace, not on the text. With `RulesBrain` they run in `make test`. With `AnthropicBrain` only on request (`make eval-chat`), 1 repetition per case, because it costs money.
 
